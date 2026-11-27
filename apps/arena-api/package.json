@@ -7,7 +7,7 @@
   "scripts": {
     "engine": "node scripts/copy-engine.mjs",
     "dev": "node scripts/copy-engine.mjs && wrangler dev",
-    "types": "wrangler types",
+    "types": "wrangler types --strict-vars=false",
     "lint": "node scripts/copy-engine.mjs && biome check . && tsc --noEmit",
     "test": "node scripts/copy-engine.mjs && vitest run",
     "deploy": "node scripts/copy-engine.mjs && wrangler deploy"

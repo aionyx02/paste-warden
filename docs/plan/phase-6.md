@@ -96,6 +96,8 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 - **資料表**：`levels`（3 關，目標指令以 parts 存放）、`state`（目前關卡、是否收件）、`submissions`（`UNIQUE (player, level_id, norm_sha256)`）、`hidden_players`。被擋下的提交直接記為 `auto`、0 分，不進待審。
 - **保存期限**：每天的 cron 把超過 `ARENA_RETENTION_DAYS` 的原文設成 NULL，分數保留。
 - **pnpm**：`esbuild`、`workerd` 的 postinstall 只是驗證平台二進位檔，二進位檔來自 optional 套件，所以在 `pnpm-workspace.yaml` 的 `allowBuilds` 明確設成 `false`（不執行）；pnpm 12 對未處理的安裝腳本會讓 `--frozen-lockfile` 失敗。
+- **部署**（2026-11-28）：`ntust.org` zone 所在的 account；D1 在 APAC；Turnstile 限定 `pastewarden.ntust.org`；secret 用 `wrangler deploy --secrets-file` 從只有本人可讀的暫存檔上傳後刪除；關掉 workers.dev 與預覽網址，只能從自訂網域進入。
+- **Access**：team domain `pastewarden.cloudflareaccess.com`；登入方式是一次性密碼（驗證碼寄到信箱，成員不需要 Cloudflare 帳號）；可重複使用的 policy 只允許 4 位成員的信箱（信箱只在 Access 裡）；應用程式保護 `pastewarden.ntust.org/admin` 和底下所有路徑，session 12 小時。實測未登入、或自己偽造 `cf-access-jwt-assertion` 標頭，都會被導到登入頁、到不了 Worker。`wrangler types` 用 `--strict-vars=false`，vars 的型別是一般字串，測試才能模擬沒設定 Access 的情況。
 - **測試**：`@cloudflare/vitest-plugin`（舊的 `vitest-pool-workers` 已改名、不再更新）在 workerd 裡跑，D1 每個測試前重設；Turnstile siteverify 和 Access 公鑰用 miniflare 的 `outboundService` 假扮，Access 的金鑰對在測試設定裡產生。24 個測試，故意拿掉 Turnstile 檢查或 Access 的 `aud` 檢查都會讓測試失敗。CI 是新的 `arena.yml`，另外跑一次 `wrangler deploy --dry-run` 確認正式打包。
 
 ## 6.3 靶頁（`demo/fake-captcha/`）

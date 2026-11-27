@@ -37,8 +37,8 @@
   "preview_urls": false,
   "vars": {
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGWSgqtRUnIJW8pG",
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": "",
+    "ACCESS_TEAM_DOMAIN": "https://pastewarden.cloudflareaccess.com",
+    "ACCESS_AUD": "12b8aa146f9f57cf80671e99d832e56b205491fdaad90b06aeb7ab5873cc66b0",
     "ALLOWED_ORIGIN": "https://pastewarden.ntust.org"
   },
   // Set with `wrangler secret put <NAME>`; never in this file.
