@@ -34,6 +34,13 @@
   "routes": [{ "pattern": "pastewarden.ntust.org", "custom_domain": true }],
   // No workers.dev URL: the only way in is the custom domain (and Access for /admin).
   "workers_dev": false,
+  // The arena page (apps/arena, built first). Static files are served without running the Worker;
+  // the API paths always reach it. Unknown paths (/board, /admin) fall back to index.html.
+  "assets": {
+    "directory": "../arena/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/admin/api/*"]
+  },
   "preview_urls": false,
   "vars": {
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGWSgqtRUnIJW8pG",

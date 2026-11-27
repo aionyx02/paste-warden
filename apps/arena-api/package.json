@@ -6,11 +6,12 @@
   "type": "module",
   "scripts": {
     "engine": "node scripts/copy-engine.mjs",
-    "dev": "node scripts/copy-engine.mjs && wrangler dev",
+    "dev": "node scripts/copy-engine.mjs && pnpm run build:page && wrangler dev",
     "types": "wrangler types --strict-vars=false",
     "lint": "node scripts/copy-engine.mjs && biome check . && tsc --noEmit",
-    "test": "node scripts/copy-engine.mjs && vitest run",
-    "deploy": "node scripts/copy-engine.mjs && wrangler deploy"
+    "test": "node scripts/copy-engine.mjs && pnpm run build:page && vitest run",
+    "deploy": "node scripts/copy-engine.mjs && pnpm run build:page && wrangler deploy",
+    "build:page": "pnpm --filter @paste-warden/arena build"
   },
   "dependencies": {
     "@paste-warden/core": "workspace:*"

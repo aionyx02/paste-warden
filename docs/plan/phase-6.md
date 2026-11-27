@@ -100,6 +100,16 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 - **Access**：team domain `pastewarden.cloudflareaccess.com`；登入方式是一次性密碼（驗證碼寄到信箱，成員不需要 Cloudflare 帳號）；可重複使用的 policy 只允許 4 位成員的信箱（信箱只在 Access 裡）；應用程式保護 `pastewarden.ntust.org/admin` 和底下所有路徑，session 12 小時。實測未登入、或自己偽造 `cf-access-jwt-assertion` 標頭，都會被導到登入頁、到不了 Worker。`wrangler types` 用 `--strict-vars=false`，vars 的型別是一般字串，測試才能模擬沒設定 Access 的情況。
 - **測試**：`@cloudflare/vitest-plugin`（舊的 `vitest-pool-workers` 已改名、不再更新）在 workerd 裡跑，D1 每個測試前重設；Turnstile siteverify 和 Access 公鑰用 miniflare 的 `outboundService` 假扮，Access 的金鑰對在測試設定裡產生。24 個測試，故意拿掉 Turnstile 檢查或 Access 的 `aud` 檢查都會讓測試失敗。CI 是新的 `arena.yml`，另外跑一次 `wrangler deploy --dry-run` 確認正式打包。
 
+### 6.2.8 前端（`apps/arena`，2026-11-28）
+
+- 三個頁面，用路徑區分：`/` 觀眾提交、`/board` 投影（排行榜、加入用的 QR code、目前關卡，每 3 秒更新）、`/admin` 講者後台（待審、判定、切關、開放／暫停、隱藏玩家、下載同意的測試資料）。
+- 由 `apps/arena-api` 的 Workers static assets 提供，跟 API 同網域；`run_worker_first` 讓 `/api/*`、`/admin/api/*` 交給 Worker，其他找不到的路徑回 `index.html`。`/admin` 頁面本身也在 Access 後面。
+- 沿用 `@paste-warden/ui` 的深淺色、語言切換和設計 token；文字在 `locales/{zh-TW,en}/ui-arena.ftl`。
+- CSP 寫在 `public/_headers`：跟試玩頁一樣嚴格，只多開 Turnstile 的 `script-src`／`frame-src`，另加 `frame-ancestors 'none'`。
+- 觀眾的指令、暱稱、關卡目標一律當成 React 的文字節點，不插 HTML；QR code 由 `uqr` 的矩陣畫成一條 SVG path。
+- 測試：9 個 jsdom 測試（夾帶 `<img onerror>` 的目標、暱稱、待審文字都只顯示成文字；同意選項預設不勾；錯誤 ID 對應到翻譯；Access 拒絕時的提示）。把顯示改成插入 HTML 會讓 3 個測試失敗。
+- 正式網站實測：頁面、路由、CSP 都正常；真正的 Turnstile 會要求 headless 瀏覽器勾選，所以完整的提交流程要用真人手機測。
+
 ## 6.3 靶頁（`demo/fake-captcha/`）
 
 - 模仿 ClickFix 的假「我不是機器人」驗證頁：按下驗證後，用 `navigator.clipboard.writeText` 寫入一段指令，再顯示「按 Win+R、Ctrl+V、Enter」的說明。
