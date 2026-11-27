@@ -2,7 +2,7 @@
 
 roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發表日是 **2026-12-08**；Phase 4、5 還在收尾，所以本 Phase 從 11/29 開始、**12/06 凍結**，留兩天彩排。
 
-> 狀態：**草稿，等使用者確認**（2026-11-28）。§6.9 的待決問題確認前不動工。
+> 狀態：**已確認**（2026-11-28）。§6.9 的問題都已回答，見 §6.9。
 
 ## 6.1 範圍
 
@@ -14,6 +14,10 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 | 第一個 Release | 桌面三平台（Windows msi／nsis、macOS dmg、Linux AppImage／deb）＋ Chrome／Edge zip ＋ userscript | desktop CI 已經在產這些檔案；Firefox AMO 審核時間不確定，先不放 |
 | 簽章與供應鏈 | 只做免費、當天能完成的：`SHA256SUMS` ＋ GitHub Artifact Attestations | SignPath 申請要等數週；minisign、Tauri updater、規則包簽章都要管理私鑰，移到發表後 |
 | Demo 場景 | ① ClickFix 靶頁被攔 ② 機密外洩被擋 ③ 紅藍隊閉環與報表 | AI agent hook 的場景不放進主腳本（見 §6.5） |
+| 網域與部署 | `pastewarden.ntust.org` 由使用者管理，用使用者本機的 Cloudflare 工具（wrangler／cf）直接部署 | §6.9-1 |
+| 競技場提交當紅隊種子 | 要，但觀眾必須另外勾選同意（預設不勾） | §6.9-3 |
+| Demo 電腦 | Windows | §6.9-5 |
+| 分工 | 全部由使用者（D）負責 | §6.9-6 |
 
 **不做**（移到發表後，寫進 roadmap）：Firefox AMO xpi、Greasy Fork、SignPath、minisign、Tauri updater、規則包 ed25519 簽章、Android（Phase 4 §4.9.5 已決定）。
 
@@ -58,7 +62,8 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 - 競技場是 CLAUDE.md 允許連網的兩個例外之一（另一個是使用者自己啟用的 LLM）。桌面版、擴充功能、試玩頁都不會連到競技場。
 - **保存的內容**：暱稱（使用者自填，`ARENA_NICK_MAX_CHARS`）、提交原文（評分與人工確認要用）、引擎判定、時間。**不收集**：email、帳號、cookie 以外的追蹤。IP 只存 `HMAC-SHA256(每日輪換的 salt, IP)`，用來限速，salt 每天換、舊的丟掉。
 - **原文只在後台顯示**：排行榜和公開頁面只顯示分數、判定和 technique，**不顯示任何提交的指令**，避免競技場變成散播混淆指令的地方。
-- **保存期限**：發表後 `ARENA_RETENTION_DAYS` 天刪除原文，只留匿名統計。確認等價的提交可以在刪除前匯出成 Phase 5 的種子（parts 格式），需要使用者另外決定（§6.9）。
+- **保存期限**：發表後 `ARENA_RETENTION_DAYS` 天刪除原文，只留匿名統計。
+- **當作紅隊種子**（§6.9-3）：提交頁有一個「同意把我的提交用於改進偵測規則」的選項，**預設不勾**。只有勾選、而且確認等價的提交，才能在刪除前用後台匯出成 Phase 5 的種子（parts 格式，`source: arena:<提交 id>`）；匯出檔不含暱稱和 IP 雜湊。沒勾選的提交到期就刪除，不匯出。
 - 頁面全部用文字節點顯示，不 render HTML；CSP 與 `apps/web` 同等嚴格，只多開 `connect-src` 到 API 和 Turnstile。
 
 ### 6.2.5 防濫用
@@ -69,7 +74,7 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 | 限速 | 每個 IP 雜湊每分鐘最多 `ARENA_RATE_PER_MIN` 次；全站超過 `ARENA_GLOBAL_RATE_PER_MIN` 時暫停收件並顯示提示 |
 | 大小 | 提交最多 `ARENA_MAX_INPUT_BYTES`，超過直接拒絕，不評分 |
 | 暱稱 | 長度上限、只顯示文字；後台可以隱藏不當暱稱 |
-| 後台 | Cloudflare Access（免費版）保護 `/admin`，只有講者的帳號能進 |
+| 後台 | Cloudflare Access（免費版）保護 `/admin`，允許 4 位成員的信箱登入。**信箱只設定在 Cloudflare Access，不寫進 repo**（repo 和文件網站都是公開的） |
 
 ### 6.2.6 常數
 
@@ -135,20 +140,22 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 - [ ] 備用影片錄好。
 - [ ] CI 全綠。
 
-## 6.9 待決問題
+## 6.9 已回答的問題（2026-11-28）
 
-1. **網域與 Cloudflare 帳號**：`pastewarden.ntust.org` 的 DNS 由誰管？要能把子網域指到 Cloudflare（CNAME 或把子網域委派給 Cloudflare）。拿不到的話，改用 `*.workers.dev` 網址。用誰的 Cloudflare 帳號？
-2. **後台登入**：Cloudflare Access 要用講者的 email 登入，用哪個信箱？
-3. **競技場提交要不要變成 Phase 5 的種子**：確認等價的提交是很好的紅隊資料，但觀眾提交時要先同意。要的話，提交頁加一個同意選項（預設不勾）。
-4. **發表現場網路**：會場的 Wi-Fi 能不能讓觀眾連外？若不穩，觀眾改用手機網路，或講者用預錄的排行榜。
-5. **Demo 用的電腦**：場景 ① 要 Windows（Win+R 是 ClickFix 的經典入口）。發表用電腦是 Windows 還是 Mac？若是 Mac，場景 ① 改用終端機版本。
-6. **分工**：roadmap §9 的 C（競技場、web、docs）、D（主講）由誰負責？競技場若由 aionyx02 以外的人做，需要 Cloudflare 帳號的權限。
+| # | 問題 | 回答 |
+|---|---|---|
+| 1 | 網域與 Cloudflare 帳號 | `pastewarden.ntust.org` 是使用者的，用使用者本機的工具直接部署 |
+| 2 | 後台登入 | 4 位成員的信箱，只設定在 Cloudflare Access，不進版控 |
+| 3 | 提交當紅隊種子 | 要，觀眾另外勾選同意才算（§6.2.4） |
+| 4 | 會場網路 | 能讓觀眾連外；備案仍保留（§6.5） |
+| 5 | Demo 電腦 | Windows，場景 ① 用 Win+R |
+| 6 | 分工 | 目前全部由使用者負責 |
 
 ## 6.10 時程
 
 | 日期 | 里程碑 |
 |---|---|
-| 11/29 | §6.9 確認；Phase 4、5 合進 `dev`；開 `feature/phase-6-launch` |
+| 11/29 | Phase 4、5 合進 `dev`；`feature/phase-6-launch` 從更新後的 `dev` 重新開始（rebase） |
 | 11/29–12/02 | 競技場 API 與前端（最大的一塊）；同時做靶頁、Release CI |
 | 12/03 | 競技場部署、實測防濫用；`v0.1.0-rc1` 跑 Release 流程 |
 | 12/04 | Demo 腳本初版；文件網站下載頁、README |
