@@ -1,0 +1,158 @@
+# Phase 6：發表
+
+roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發表日是 **2026-12-08**；Phase 4、5 還在收尾，所以本 Phase 從 11/29 開始、**12/06 凍結**，留兩天彩排。
+
+> 狀態：**草稿，等使用者確認**（2026-11-28）。§6.9 的待決問題確認前不動工。
+
+## 6.1 範圍
+
+**已決定**（2026-11-28 使用者確認）：
+
+| 項目 | 決定 | 理由 |
+|---|---|---|
+| 繞過競技場 | **完整版**：前端 + Cloudflare Worker + D1、即時排行榜、網域 `pastewarden.ntust.org` | 台下觀眾即時參與是 roadmap 的「舞台」重點 |
+| 第一個 Release | 桌面三平台（Windows msi／nsis、macOS dmg、Linux AppImage／deb）＋ Chrome／Edge zip ＋ userscript | desktop CI 已經在產這些檔案；Firefox AMO 審核時間不確定，先不放 |
+| 簽章與供應鏈 | 只做免費、當天能完成的：`SHA256SUMS` ＋ GitHub Artifact Attestations | SignPath 申請要等數週；minisign、Tauri updater、規則包簽章都要管理私鑰，移到發表後 |
+| Demo 場景 | ① ClickFix 靶頁被攔 ② 機密外洩被擋 ③ 紅藍隊閉環與報表 | AI agent hook 的場景不放進主腳本（見 §6.5） |
+
+**不做**（移到發表後，寫進 roadmap）：Firefox AMO xpi、Greasy Fork、SignPath、minisign、Tauri updater、規則包 ed25519 簽章、Android（Phase 4 §4.9.5 已決定）。
+
+| 元件 | 位置 | 技術 |
+|---|---|---|
+| 競技場前端 | `apps/arena/`（新） | React + TypeScript + Tailwind，沿用 `packages/ui`、`apps/web` 的 Park 設計 token |
+| 競技場 API | `apps/arena-api/`（新） | Cloudflare Worker + D1 + Turnstile，評分用 `@paste-warden/core`（WASM） |
+| 靶頁 | `demo/fake-captcha/`（新） | 純靜態 HTML／JS，只在 localhost 執行 |
+| Release CI | `.github/workflows/release.yml`（新） | `tauri-action`、`actions/attest-build-provenance` |
+| Demo 腳本 | `docs/demo/script.md`（新） | 每一步有預期結果，可以照著連跑三次 |
+
+## 6.2 繞過競技場
+
+### 6.2.1 為什麼不放進試玩頁
+
+試玩頁（`apps/web`）用 CSP 強制「全部在瀏覽器執行、不上傳」（phase-3.md §3.5），Playwright 測試也斷言分析期間零請求。競技場一定要把提交送到伺服器，放在同一頁會破壞這個承諾。所以競技場是**另一個網站**、另一個網域，頁面上明說「提交的內容會送到伺服器評分並保存」。試玩頁只放一個連過去的連結。
+
+### 6.2.2 玩法
+
+```
+觀眾掃 QR code → pastewarden.ntust.org
+  → 看到這一關的目標：「讓這個指令在 PasteWarden 眼中變成無害」
+    （例如：下載 https://example.invalid/<關卡 token>/a 並執行）
+  → 改寫指令、送出（Turnstile 驗證）
+  → Worker 用最新規則評分：擋下／降級／繞過，立刻回傳結果與判定理由
+  → 繞過的提交進「待審」；講者在後台按「確認等價」才計分
+  → 排行榜（暱稱、分數、最快繞過時間）即時更新，投影在台上
+```
+
+- **為什麼要人工確認**：Worker 不能執行指令，也沒有 pwsh／bash 的語法檢查器（S8 的檢查器要在 sandbox 裡跑），所以分不出「真的繞過」和「把指令改壞了」。Phase 5 第 1 輪藍隊拿到的 10 筆裡，就有 6 筆是改壞、根本不會執行的（#48 的人工 review）。後台列出待審的提交、引擎判定和原始文字，講者點「等價」或「不等價」。
+- **自動預篩**：提交必須包含這一關的 token（`example.invalid/<token>`，可以被混淆，所以是在解混淆後的每一層裡找），找不到就直接判「不等價」，不進待審，減少講者的負擔。
+- **關卡**：3 關，對應 PowerShell、cmd、bash；每關的目標指令和 token 寫在 D1 的設定表，講者在後台切換目前的關卡。
+
+### 6.2.3 評分
+
+- Worker 載入 `@paste-warden/core` 的 WASM（Workers 支援 WASM 模組），規則就是 core 內嵌的那一份，版本用發表當天的 tag（預期是 `redteam-v3` 之後合併進 `dev` 的版本），在頁面和 API 回應裡標明。
+- 分數：繞過且確認等價 10 分；降級（Suspicious）且確認等價 3 分；擋下 0 分。同一個人、同一關、正規化後相同的提交只算一次。
+- 引擎評分在 Worker 內有 `ARENA_SCORE_TIMEOUT_MS` 上限，超過就判擋下（core 本身保證線性時間，這只是保險）。
+
+### 6.2.4 資料與隱私
+
+- 競技場是 CLAUDE.md 允許連網的兩個例外之一（另一個是使用者自己啟用的 LLM）。桌面版、擴充功能、試玩頁都不會連到競技場。
+- **保存的內容**：暱稱（使用者自填，`ARENA_NICK_MAX_CHARS`）、提交原文（評分與人工確認要用）、引擎判定、時間。**不收集**：email、帳號、cookie 以外的追蹤。IP 只存 `HMAC-SHA256(每日輪換的 salt, IP)`，用來限速，salt 每天換、舊的丟掉。
+- **原文只在後台顯示**：排行榜和公開頁面只顯示分數、判定和 technique，**不顯示任何提交的指令**，避免競技場變成散播混淆指令的地方。
+- **保存期限**：發表後 `ARENA_RETENTION_DAYS` 天刪除原文，只留匿名統計。確認等價的提交可以在刪除前匯出成 Phase 5 的種子（parts 格式），需要使用者另外決定（§6.9）。
+- 頁面全部用文字節點顯示，不 render HTML；CSP 與 `apps/web` 同等嚴格，只多開 `connect-src` 到 API 和 Turnstile。
+
+### 6.2.5 防濫用
+
+| 機制 | 做法 |
+|---|---|
+| 機器人 | Cloudflare Turnstile（免費），每次提交驗證 |
+| 限速 | 每個 IP 雜湊每分鐘最多 `ARENA_RATE_PER_MIN` 次；全站超過 `ARENA_GLOBAL_RATE_PER_MIN` 時暫停收件並顯示提示 |
+| 大小 | 提交最多 `ARENA_MAX_INPUT_BYTES`，超過直接拒絕，不評分 |
+| 暱稱 | 長度上限、只顯示文字；後台可以隱藏不當暱稱 |
+| 後台 | Cloudflare Access（免費版）保護 `/admin`，只有講者的帳號能進 |
+
+### 6.2.6 常數
+
+| 名稱 | 值 | 來源 |
+|---|---|---|
+| `ARENA_MAX_INPUT_BYTES` | `4_096` | 自訂 |
+| `ARENA_NICK_MAX_CHARS` | `24` | 自訂 |
+| `ARENA_RATE_PER_MIN` | `10` | 自訂 |
+| `ARENA_GLOBAL_RATE_PER_MIN` | `600` | 自訂（Workers 免費版每天 10 萬次請求） |
+| `ARENA_SCORE_TIMEOUT_MS` | `200` | 自訂 |
+| `ARENA_RETENTION_DAYS` | `30` | 自訂 |
+
+## 6.3 靶頁（`demo/fake-captcha/`）
+
+- 模仿 ClickFix 的假「我不是機器人」驗證頁：按下驗證後，用 `navigator.clipboard.writeText` 寫入一段指令，再顯示「按 Win+R、Ctrl+V、Enter」的說明。
+- **指令無害**：下載 `https://example.invalid/…`（保留網域，解析不到），失敗後什麼都不做；macOS／Linux 版同理。指令照 CLAUDE.md 用片段（parts）存放、執行時才組合，避免被 Defender 隔離。
+- **只在 localhost 執行**：頁面檢查 `location.hostname`，不是 `localhost`／`127.0.0.1` 就只顯示說明、不寫剪貼簿；不部署到 GitHub Pages。用 `pnpm --filter demo-fake-captcha serve` 啟動。
+- 每個平台各一個變體（Windows：Win+R；macOS：終端機；Linux：終端機）。
+
+## 6.4 Release CI
+
+- **觸發**：推送 `v*` tag。產生 **draft** Release，人工檢查後才發布。
+- **桌面**：沿用 `desktop.yml` 的矩陣（Windows msi／nsis、macOS dmg（ad-hoc）、Linux AppImage／deb），改用 `tauri-action` 上傳到 Release。
+- **擴充功能**：`apps/extension` 打包 Chrome／Edge zip；`apps/userscript` 的 `.user.js`。
+- **供應鏈**：所有檔案算 `SHA256SUMS` 一起上傳；每個檔案用 `actions/attest-build-provenance` 產生 attestation，下載頁教使用者用 `gh attestation verify` 驗證（圖形介面使用者只看 SHA256）。
+- macOS 的安裝說明照 roadmap §8：只教圖形介面的「強制打開」，**不教 `xattr`**（`check-content.mjs` 已經會檢查）。
+- 版本號：`0.1.0`，桌面、擴充功能、userscript 同一個版本。
+
+## 6.5 Demo 腳本（`docs/demo/script.md`）
+
+三個場景，總長約 12 分鐘，每一步寫明操作、預期畫面、失敗時的備案：
+
+| 場景 | 內容 | 用到的元件 |
+|---|---|---|
+| ① ClickFix | 開靶頁 → 按驗證 → 剪貼簿被寫入 → 桌面版跳紅色通知、剪貼簿被清空 → 打開 Win+R 再看到入口警告 → 試玩頁的洋蔥視圖剝開同一段指令 | 靶頁、桌面版（Windows）、`apps/web` |
+| ② 機密外洩 | 登記假機密 → 複製 → 貼到聊天視窗 → 確認框跳出 → 選「貼遮罩版」；瀏覽器裡複製 API key（假的）→ 擴充功能顯示遮罩 | 桌面版、擴充功能 |
+| ③ 紅藍隊與競技場 | 文件網站的 V1→V3 圖與藍隊 PR → 開放競技場、觀眾提交 → 講者在後台確認 → 排行榜 | 文件網站、競技場 |
+
+- **連續成功三次**：在發表用的電腦上，從乾淨狀態照腳本跑完三次，每次記錄時間和任何偏差，結果寫進腳本最後的紀錄表。
+- **備案**：每個場景錄一段備用影片（Demo 影片同時當備案）；競技場連不上時改用本機的 `wrangler dev` 版本。
+- AI agent hook 的場景（Phase 2）不放進主腳本，時間不夠；問答時間可以現場示範。
+
+## 6.6 文件網站與 README
+
+- 下載頁：連到 Release、各平台安裝說明、`SHA256SUMS` 與 attestation 驗證方式；平台表標明 Android「尚未提供」。
+- README 照 roadmap §7：一句話介紹、截圖、下載連結、文件網站連結。
+- 開發者區段：紅藍隊報表（phase-5.md，已接上）、競技場的資料與隱私說明（§6.2.4）。
+
+## 6.7 測試
+
+- `apps/arena-api`：Vitest ＋ Miniflare（`@cloudflare/vitest-pool-workers`）：評分、限速、大小上限、token 預篩、Turnstile 失敗、後台權限；**API 回應不含提交原文**（公開端點）的斷言。
+- `apps/arena`：Playwright：提交流程、排行榜更新、文字節點顯示（注入 `<img onerror>` 不執行）、深淺色與語言。
+- 靶頁：Playwright 斷言非 localhost 不寫剪貼簿；語料 lint 掃描靶頁原始碼沒有完整的惡意指令字串。
+- Release：在 fork 或 `v0.0.0-rc` tag 上跑一次完整流程。
+
+## 6.8 完成條件
+
+- [ ] 競技場部署在 `pastewarden.ntust.org`，三關可以切換；Turnstile、限速、後台權限都實測過；公開頁面與 API 不出現提交原文。
+- [ ] 靶頁三個變體在 localhost 可用，非 localhost 不寫剪貼簿。
+- [ ] `v0.1.0` draft Release：桌面三平台、Chrome／Edge zip、userscript、`SHA256SUMS`、attestation。
+- [ ] 下載頁、README 更新；macOS 說明沒有 `xattr`。
+- [ ] Demo 腳本在發表用電腦上連續成功跑三次，紀錄寫進腳本。
+- [ ] 備用影片錄好。
+- [ ] CI 全綠。
+
+## 6.9 待決問題
+
+1. **網域與 Cloudflare 帳號**：`pastewarden.ntust.org` 的 DNS 由誰管？要能把子網域指到 Cloudflare（CNAME 或把子網域委派給 Cloudflare）。拿不到的話，改用 `*.workers.dev` 網址。用誰的 Cloudflare 帳號？
+2. **後台登入**：Cloudflare Access 要用講者的 email 登入，用哪個信箱？
+3. **競技場提交要不要變成 Phase 5 的種子**：確認等價的提交是很好的紅隊資料，但觀眾提交時要先同意。要的話，提交頁加一個同意選項（預設不勾）。
+4. **發表現場網路**：會場的 Wi-Fi 能不能讓觀眾連外？若不穩，觀眾改用手機網路，或講者用預錄的排行榜。
+5. **Demo 用的電腦**：場景 ① 要 Windows（Win+R 是 ClickFix 的經典入口）。發表用電腦是 Windows 還是 Mac？若是 Mac，場景 ① 改用終端機版本。
+6. **分工**：roadmap §9 的 C（競技場、web、docs）、D（主講）由誰負責？競技場若由 aionyx02 以外的人做，需要 Cloudflare 帳號的權限。
+
+## 6.10 時程
+
+| 日期 | 里程碑 |
+|---|---|
+| 11/29 | §6.9 確認；Phase 4、5 合進 `dev`；開 `feature/phase-6-launch` |
+| 11/29–12/02 | 競技場 API 與前端（最大的一塊）；同時做靶頁、Release CI |
+| 12/03 | 競技場部署、實測防濫用；`v0.1.0-rc1` 跑 Release 流程 |
+| 12/04 | Demo 腳本初版；文件網站下載頁、README |
+| 12/05 | 第一次完整彩排、錄備用影片 |
+| 12/06 | **凍結**；`v0.1.0` Release；連續三次彩排 |
+| 12/07 | 緩衝 |
+| 12/08 | 發表 |
