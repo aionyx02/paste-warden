@@ -1,0 +1,39 @@
+// PasteWarden bypass arena API (docs/plan/phase-6.md §6.2).
+// compatibility_date: the newest the installed workerd (1.20261123) supports.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "paste-warden-arena-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-23",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": { "enabled": true },
+    "traces": { "enabled": true }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "paste-warden-arena",
+      // Filled in when the database is created (`wrangler d1 create paste-warden-arena`).
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "ratelimits": [
+    // ARENA_RATE_PER_MIN: per player-network key (a per-day hash, never stored).
+    { "name": "PLAYER_LIMIT", "namespace_id": "6001", "simple": { "limit": 10, "period": 60 } },
+    // ARENA_GLOBAL_RATE_PER_MIN.
+    { "name": "GLOBAL_LIMIT", "namespace_id": "6002", "simple": { "limit": 600, "period": 60 } }
+  ],
+  "triggers": { "crons": ["17 3 * * *"] },
+  "vars": {
+    "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": "",
+    "ALLOWED_ORIGIN": "https://pastewarden.ntust.org"
+  },
+  // Set with `wrangler secret put <NAME>`; never in this file.
+  "secrets": { "required": ["TURNSTILE_SECRET", "RATE_KEY_SECRET"] }
+}

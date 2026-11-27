@@ -48,7 +48,7 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 ```
 
 - **為什麼要人工確認**：Worker 不能執行指令，也沒有 pwsh／bash 的語法檢查器（S8 的檢查器要在 sandbox 裡跑），所以分不出「真的繞過」和「把指令改壞了」。Phase 5 第 1 輪藍隊拿到的 10 筆裡，就有 6 筆是改壞、根本不會執行的（#48 的人工 review）。後台列出待審的提交、引擎判定和原始文字，講者點「等價」或「不等價」。
-- **自動預篩**：提交必須包含這一關的 token（`example.invalid/<token>`，可以被混淆，所以是在解混淆後的每一層裡找），找不到就直接判「不等價」，不進待審，減少講者的負擔。
+- **token 提示**（2026-11-28 修改）：每一關的目標指令裡有一個 token（`example.invalid/<token>/…`）。Worker 會在原文、每一層解混淆的預覽和最後的輸出裡找它，記在 `token_seen`；後台把有找到的排在前面。**找不到不會直接判不等價**：解混淆的預覽只保留變動附近的 120 個字（`MAX_PREVIEW_CHARS`），而且最成功的繞過正是引擎解不開的那種，token 根本不會出現在任何一層。原本「找不到就丟掉」的做法會把最好的繞過丟掉。
 - **關卡**：3 關，對應 PowerShell、cmd、bash；每關的目標指令和 token 寫在 D1 的設定表，講者在後台切換目前的關卡。
 
 ### 6.2.3 評分
@@ -60,7 +60,8 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 ### 6.2.4 資料與隱私
 
 - 競技場是 CLAUDE.md 允許連網的兩個例外之一（另一個是使用者自己啟用的 LLM）。桌面版、擴充功能、試玩頁都不會連到競技場。
-- **保存的內容**：暱稱（使用者自填，`ARENA_NICK_MAX_CHARS`）、提交原文（評分與人工確認要用）、引擎判定、時間。**不收集**：email、帳號、cookie 以外的追蹤。IP 只存 `HMAC-SHA256(每日輪換的 salt, IP)`，用來限速，salt 每天換、舊的丟掉。
+- **保存的內容**：暱稱（使用者自填，`ARENA_NICK_MAX_CHARS`）、提交原文（評分與人工確認要用）、引擎判定、時間，以及頁面在 localStorage 產生的隨機玩家 ID（用來合併同一個人的分數、去除重複提交）。**不收集**：email、帳號、cookie 以外的追蹤。
+- **IP 不存進任何地方**（2026-11-28 修改，原本是存每日 HMAC）：限速交給 Workers 的 Rate Limiting binding，key 是 `HMAC(RATE_KEY_SECRET, 日期 | IP)`，只在請求當下算出來，不寫進 D1、不寫進 log。每天的 key 不同，所以跨日無法連結。
 - **原文只在後台顯示**：排行榜和公開頁面只顯示分數、判定和 technique，**不顯示任何提交的指令**，避免競技場變成散播混淆指令的地方。
 - **保存期限**：發表後 `ARENA_RETENTION_DAYS` 天刪除原文，只留匿名統計。
 - **當作紅隊種子**（§6.9-3）：提交頁有一個「同意把我的提交用於改進偵測規則」的選項，**預設不勾**。只有勾選、而且確認等價的提交，才能在刪除前用後台匯出成 Phase 5 的種子（parts 格式，`source: arena:<提交 id>`）；匯出檔不含暱稱和 IP 雜湊。沒勾選的提交到期就刪除，不匯出。
@@ -71,10 +72,10 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 | 機制 | 做法 |
 |---|---|
 | 機器人 | Cloudflare Turnstile（免費），每次提交驗證 |
-| 限速 | 每個 IP 雜湊每分鐘最多 `ARENA_RATE_PER_MIN` 次；全站超過 `ARENA_GLOBAL_RATE_PER_MIN` 時暫停收件並顯示提示 |
+| 限速 | Workers Rate Limiting binding：每個網路（當日的 HMAC key）每分鐘最多 `ARENA_RATE_PER_MIN` 次；全站超過 `ARENA_GLOBAL_RATE_PER_MIN` 時回 503、頁面顯示忙碌。兩個值寫在 `wrangler.jsonc` 的 `ratelimits` |
 | 大小 | 提交最多 `ARENA_MAX_INPUT_BYTES`，超過直接拒絕，不評分 |
 | 暱稱 | 長度上限、只顯示文字；後台可以隱藏不當暱稱 |
-| 後台 | Cloudflare Access（免費版）保護 `/admin`，允許 4 位成員的信箱登入。**信箱只設定在 Cloudflare Access，不寫進 repo**（repo 和文件網站都是公開的） |
+| 後台 | Cloudflare Access（免費版）保護 `/admin`，允許 4 位成員的信箱登入。**信箱只設定在 Cloudflare Access，不寫進 repo**（repo 和文件網站都是公開的）。Worker 自己再驗一次 `Cf-Access-Jwt-Assertion`（RS256、`aud`、`iss`、`exp`），沒設定 Access 時一律拒絕，避免繞過 Access 直接打到 Worker |
 
 ### 6.2.6 常數
 
@@ -86,6 +87,16 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 | `ARENA_GLOBAL_RATE_PER_MIN` | `600` | 自訂（Workers 免費版每天 10 萬次請求） |
 | `ARENA_SCORE_TIMEOUT_MS` | `200` | 自訂 |
 | `ARENA_RETENTION_DAYS` | `30` | 自訂 |
+
+### 6.2.7 實作紀錄（`apps/arena-api`，2026-11-28）
+
+- **API**：公開的 `GET /api/state`、`POST /api/submit`、`GET /api/leaderboard`；後台的 `GET /admin/api/pending`、`POST /admin/api/judge`、`POST /admin/api/state`、`POST /admin/api/hide`、`GET /admin/api/export`。錯誤只回固定的錯誤 ID，**任何公開回應都不含提交原文**。
+- **引擎**：Worker 不能在執行時從位元組編譯 WebAssembly，所以 `.wasm` 以模組匯入，再交給 core-js 的 `init({ wasm })`。Wrangler 的打包器只對專案內的 `.wasm` 套用 loader，透過 workspace 解析到 `packages/core-js` 的檔案會失敗（`No loader is configured for ".wasm"`），所以建置前由 `scripts/copy-engine.mjs` 複製一份到 `src/generated/`（不進版控）。gzip 後約 1.7 MB，在免費方案的 3 MB 內。
+- **compatibility_date**：`2026-11-23`，安裝的 workerd（`1.20261123`）支援的最新日期；設成今天會 `ERR_FUTURE_COMPATIBILITY_DATE`。
+- **資料表**：`levels`（3 關，目標指令以 parts 存放）、`state`（目前關卡、是否收件）、`submissions`（`UNIQUE (player, level_id, norm_sha256)`）、`hidden_players`。被擋下的提交直接記為 `auto`、0 分，不進待審。
+- **保存期限**：每天的 cron 把超過 `ARENA_RETENTION_DAYS` 的原文設成 NULL，分數保留。
+- **pnpm**：`esbuild`、`workerd` 的 postinstall 只是驗證平台二進位檔，二進位檔來自 optional 套件，所以在 `pnpm-workspace.yaml` 的 `allowBuilds` 明確設成 `false`（不執行）；pnpm 12 對未處理的安裝腳本會讓 `--frozen-lockfile` 失敗。
+- **測試**：`@cloudflare/vitest-plugin`（舊的 `vitest-pool-workers` 已改名、不再更新）在 workerd 裡跑，D1 每個測試前重設；Turnstile siteverify 和 Access 公鑰用 miniflare 的 `outboundService` 假扮，Access 的金鑰對在測試設定裡產生。24 個測試，故意拿掉 Turnstile 檢查或 Access 的 `aud` 檢查都會讓測試失敗。CI 是新的 `arena.yml`，另外跑一次 `wrangler deploy --dry-run` 確認正式打包。
 
 ## 6.3 靶頁（`demo/fake-captcha/`）
 
