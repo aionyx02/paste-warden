@@ -3,6 +3,8 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "paste-warden-arena-api",
+  // The account that owns the ntust.org zone (not a secret).
+  "account_id": "645a24d2df77eacbbc8a34a4f4938206",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-23",
   "compatibility_flags": ["nodejs_compat"],
@@ -17,7 +19,7 @@
       "binding": "DB",
       "database_name": "paste-warden-arena",
       // Filled in when the database is created (`wrangler d1 create paste-warden-arena`).
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "60ad4a89-156c-4230-8834-24d4bd3f134c",
       "migrations_dir": "migrations"
     }
   ],
@@ -28,8 +30,13 @@
     { "name": "GLOBAL_LIMIT", "namespace_id": "6002", "simple": { "limit": 600, "period": 60 } }
   ],
   "triggers": { "crons": ["17 3 * * *"] },
+  // Custom domain: Cloudflare creates the DNS record and certificate.
+  "routes": [{ "pattern": "pastewarden.ntust.org", "custom_domain": true }],
+  // No workers.dev URL: the only way in is the custom domain (and Access for /admin).
+  "workers_dev": false,
+  "preview_urls": false,
   "vars": {
-    "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGWSgqtRUnIJW8pG",
     "ACCESS_TEAM_DOMAIN": "",
     "ACCESS_AUD": "",
     "ALLOWED_ORIGIN": "https://pastewarden.ntust.org"
