@@ -364,8 +364,8 @@ CLI：
 - [x] MCP `redteam` profile 的兩個工具；guard profile 不含它們。
 - [x] G0、G1、validator（pwsh、bash、zsh、cmd tokenizer、osacompile）、引擎評分、稽核日誌。
 - [x] heldout、benign-extra 凍結並進版控（parts 格式）：heldout 897 個變體、benign-extra 202 筆，tag `redteam-v1`。
-- [ ] 至少兩輪藍隊 PR 經人工 review 後合併，V1、V2、V3 都有 tag。（2026-11-28：第 1 輪 #48 已合併，`redteam-v2` = `81f5e4e`；第 2 輪進行中）
-- [ ] `redteam/reports/` 產出四項指標與 V1→V3 圖，文件網站的開發者區段可以看到。
+- [x] 至少兩輪藍隊 PR 經人工 review 後合併，V1、V2、V3 都有 tag。第 1 輪 #48（`redteam-v2` = `81f5e4e`）；第 2 輪 #49，2026-12-01 合併，`redteam-v3` = `b5d7afb`（含 `dev` 的 Phase 4）。第 2 輪前五次失敗（本機 qwen 太慢、Zen 額度用完），第六次用 `opencode/deepseek-v4.1-flash-free` 14 分鐘完成。review 發現藍隊的 `data-exec-004` 有 2 個誤報（印出 `$(curl …)` 的結果、單純的說明文字），review 時收緊成「`$(curl` 是 `eval`／`bash -c` 的直接參數」（`7b5435b`）。heldout：V2 放行 67、警告 78、擋下 792 → V3 放行 63、警告 78、擋下 796，誤報不變。
+- [x] `redteam/reports/` 產出四項指標與 V1→V3 圖，文件網站的開發者區段可以看到。2026-12-01 用 V1–V3、第 1–2 輪重產；`apps/docs` 建置後在 `/dev/redteam-report/`。
 - [ ] CI 全綠（含 `redteam`、`redteam-smoke`、`redteam-paths`）。
 
 ## 5.14 已決定（2026-11-25）
@@ -378,3 +378,4 @@ CLI：
 
 1. **免費模型改不動規則怎麼辦**：如果兩輪都沒有產生能通過 §5.5.2 的修改，V2、V3 就沒有差別。備案是讓主 session（開發用的 Claude Code，不另外花錢）照同樣的流程和檢查手動跑一輪，報表標明「藍隊由開發者的 agent 執行」。要不要接受這個備案？
 2. **V3 之後要不要繼續跑**：時間允許的話，第 3 輪的結果可以只放在報表裡（V4 不合併），當作「攻擊者還能找到什麼」的展示。
+3. **引擎沒有先合併字串相加再代入變數**（2026-12-01 第 2 輪 review 發現）：`$x='i'+'ex'; irm … | & $x` 是等價的下載執行，但引擎判成無害；藍隊誤判為「不等價」，而且這類問題只改規則修不了（藍隊不能改引擎）。競技場第 1 關的答案就是這個手法。要不要在發表後修引擎的 PowerShell 解混淆（先做常數字串相加，再做變數代入）？第 1 輪的備案（問題 1）沒有用到：兩輪都由免費模型完成。

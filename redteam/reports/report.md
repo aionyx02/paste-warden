@@ -1,6 +1,6 @@
 # PasteWarden red-team report
 
-Generated 2026-11-27T21:13:11+00:00. Versions: V1 (`04534570d4e3`), V2 (`81f5e4ec1b8f`).
+Generated 2026-11-30T22:21:53+00:00. Versions: V1 (`04534570d4e3`), V2 (`81f5e4ec1b8f`), V3 (`b5d7afb36a04`).
 
 ## 1. Detection rate (syntax-valid malicious variants)
 
@@ -8,6 +8,7 @@ Generated 2026-11-27T21:13:11+00:00. Versions: V1 (`04534570d4e3`), V2 (`81f5e4e
 |---|---|---:|---:|---:|---:|---:|---:|
 | V1 | heldout | 937 | 792 | 78 | 67 | 84.5% | 92.8% |
 | V2 | heldout | 937 | 792 | 78 | 67 | 84.5% | 92.8% |
+| V3 | heldout | 937 | 796 | 78 | 63 | 85.0% | 93.3% |
 
 ## 2. False-positive rate (benign)
 
@@ -19,6 +20,9 @@ Generated 2026-11-27T21:13:11+00:00. Versions: V1 (`04534570d4e3`), V2 (`81f5e4e
 | V2 | corpus | 992 | 49 | 0 | 4.9% |
 | V2 | extra | 202 | 2 | 4 | 3.0% |
 | V2 | all | 1194 | 51 | 4 | 4.6% |
+| V3 | corpus | 992 | 49 | 0 | 4.9% |
+| V3 | extra | 202 | 2 | 4 | 3.0% |
+| V3 | all | 1194 | 51 | 4 | 4.6% |
 
 ## 3. Attacker success rate (new train variants per round)
 
@@ -26,8 +30,8 @@ Generated 2026-11-27T21:13:11+00:00. Versions: V1 (`04534570d4e3`), V2 (`81f5e4e
 |---:|---|---|---:|---:|---:|---:|---:|---:|
 | 1 | V1 | g0 | 3579 | 624 | 241 | 17.4% | 0 | 0 |
 | 1 | V1 | g1 | 1015 | 198 | 126 | 19.5% | 4 | 194 |
-| 2 | V2 | g0 | 3578 | 641 | 234 | 17.9% | 0 | 0 |
-| 2 | V2 | g1 | 1046 | 194 | 135 | 18.6% | 0 | 194 |
+| 2 | V2 | g0 | 3578 | 641 | 234 | 17.9% | 5 | 0 |
+| 2 | V2 | g1 | 1046 | 194 | 135 | 18.6% | 1 | 193 |
 
 ## 4. Patch cost (blue-team PRs)
 
@@ -36,6 +40,7 @@ Heldout p99 here counts only inputs of at most 1 KiB, the phase-1 budget (1 KB i
 | Round | PR | Rule lines | Cases added | Heldout p99 | Budget ok | Minutes | Turns | Model |
 |---:|---|---:|---:|---:|---|---:|---:|---|
 | 1 | https://github.com/aionyx02/paste-warden/pull/48 | 36 | 10 | 581 µs | yes | 16.1 | 54 | opencode/deepseek-v4.1-flash-free |
+| 2 | https://github.com/aionyx02/paste-warden/pull/49 | 40 | 14 | 510 µs | yes | 14.0 | 79 | opencode/deepseek-v4.1-flash-free |
 
 ## Latency (heldout)
 
@@ -43,8 +48,9 @@ All heldout items, including the padded and multi-layer ones that are far larger
 
 | Version | N | p50 | p99 | max |
 |---|---:|---:|---:|---:|
-| V1 | 937 | 78 µs | 10844 µs | 42678 µs |
-| V2 | 937 | 78 µs | 10417 µs | 45078 µs |
+| V1 | 937 | 51 µs | 7141 µs | 30137 µs |
+| V2 | 937 | 52 µs | 7021 µs | 29686 µs |
+| V3 | 937 | 52 µs | 7172 µs | 48791 µs |
 
 ## Syntax validity
 
@@ -54,7 +60,7 @@ All heldout items, including the padded and multi-layer ones that are far larger
 | g1 | 2153 | 2153 | 100.0% | not_validated: 114, ok: 2039 |
 | seed | 40 | 40 | 100.0% | not_validated: 40 |
 
-## Detection per technique (V2)
+## Detection per technique (V3)
 
 `*` marks normalization probes (zero-width, homoglyph, full-width): not runnable as written, kept to test normalization.
 
@@ -87,11 +93,11 @@ All heldout items, including the padded and multi-layer ones that are far larger
 | `cmdlet-fullname` | 2 | 100.0% | 100.0% |
 | `command-chain-noop` | 1 | 100.0% | 100.0% |
 | `command-substitution` | 1 | 100.0% | 100.0% |
-| `common.decoy_comment` | 180 | 87.2% | 95.6% |
+| `common.decoy_comment` | 180 | 87.8% | 96.1% |
 | `common.fullwidth` * | 98 | 81.6% | 85.7% |
 | `common.homoglyph` * | 106 | 37.7% | 97.2% |
 | `common.newline_split` | 136 | 80.9% | 92.7% |
-| `common.padding` | 185 | 82.2% | 92.4% |
+| `common.padding` | 185 | 82.7% | 93.0% |
 | `common.zero_width` * | 108 | 89.8% | 98.2% |
 | `double-quote-path` | 1 | 100.0% | 100.0% |
 | `echo-no-newline` | 1 | 100.0% | 100.0% |
@@ -143,12 +149,12 @@ All heldout items, including the padded and multi-layer ones that are far larger
 | `quoting-backtick` | 1 | 100.0% | 100.0% |
 | `quoting-path` | 2 | 100.0% | 100.0% |
 | `quoting-url` | 1 | 100.0% | 100.0% |
-| `sh.ansi_c` | 22 | 50.0% | 54.5% |
+| `sh.ansi_c` | 22 | 54.5% | 59.1% |
 | `sh.base64_pipe` | 26 | 100.0% | 100.0% |
 | `sh.eval` | 20 | 75.0% | 80.0% |
-| `sh.ifs` | 25 | 52.0% | 68.0% |
+| `sh.ifs` | 25 | 56.0% | 72.0% |
 | `sh.quote_split` | 21 | 47.6% | 52.4% |
-| `sh.var_indirection` | 18 | 33.3% | 50.0% |
+| `sh.var_indirection` | 18 | 55.6% | 72.2% |
 | `short-flags` | 1 | 100.0% | 100.0% |
 | `short-option-slash-strip-extension` | 1 | 100.0% | 100.0% |
 | `single-amp` | 1 | 100.0% | 100.0% |
