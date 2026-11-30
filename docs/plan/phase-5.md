@@ -366,7 +366,7 @@ CLI：
 - [x] heldout、benign-extra 凍結並進版控（parts 格式）：heldout 897 個變體、benign-extra 202 筆，tag `redteam-v1`。
 - [x] 至少兩輪藍隊 PR 經人工 review 後合併，V1、V2、V3 都有 tag。第 1 輪 #48（`redteam-v2` = `81f5e4e`）；第 2 輪 #49，2026-12-01 合併，`redteam-v3` = `b5d7afb`（含 `dev` 的 Phase 4）。第 2 輪前五次失敗（本機 qwen 太慢、Zen 額度用完），第六次用 `opencode/deepseek-v4.1-flash-free` 14 分鐘完成。review 發現藍隊的 `data-exec-004` 有 2 個誤報（印出 `$(curl …)` 的結果、單純的說明文字），review 時收緊成「`$(curl` 是 `eval`／`bash -c` 的直接參數」（`7b5435b`）。heldout：V2 放行 67、警告 78、擋下 792 → V3 放行 63、警告 78、擋下 796，誤報不變。
 - [x] `redteam/reports/` 產出四項指標與 V1→V3 圖，文件網站的開發者區段可以看到。2026-12-01 用 V1–V3、第 1–2 輪重產；`apps/docs` 建置後在 `/dev/redteam-report/`。
-- [ ] CI 全綠（含 `redteam`、`redteam-smoke`、`redteam-paths`）。
+- [x] CI 全綠（含 `redteam`、`redteam-smoke`、`redteam-paths`）。2026-12-01 合併 `dev`（Phase 4）後，`786a201` 27 項通過；合併後 hook 測試在 Linux／Windows 的 debug 版逾時，用 dev profile 最佳化 regex 解決（見該 commit）。
 
 ## 5.14 已決定（2026-11-25）
 
