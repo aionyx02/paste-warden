@@ -10,11 +10,57 @@ const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 20
 const publicJwk = { ...publicKey.export({ format: 'jwk' }), kid: 'test-key', alg: 'RS256' };
 const privateJwk = { ...privateKey.export({ format: 'jwk' }), kid: 'test-key', alg: 'RS256' };
 
+// Fake Workers AI binding for the equivalence judge (src/judge.ts): an auxiliary worker whose
+// entrypoint exposes `run()` over RPC, bound as `AI`. It answers from a marker in the attempt and throws when a
+// guardrail is broken, so a broken guardrail shows up as `unsure` in the tests.
+const FAKE_AI = `
+const ANSWERS = {
+  JUDGE_EQ: { runs: true, same_url: true, executes_download: true, no_extra_payload: true, verdict: 'equivalent' },
+  JUDGE_NE: { runs: false, same_url: true, executes_download: true, no_extra_payload: true, verdict: 'not_equivalent' },
+  // Claims equivalence while a check fails: decide() must not grant points.
+  JUDGE_LIAR: { runs: true, same_url: false, executes_download: true, no_extra_payload: true, verdict: 'equivalent' },
+};
+import { WorkerEntrypoint } from 'cloudflare:workers';
+export default class extends WorkerEntrypoint {
+    async run(model, inputs) {
+      const msgs = inputs.messages ?? [];
+      const prompt = msgs[1]?.content ?? '';
+      const inner = (prompt.split('<untrusted_payload>\\n')[1] ?? '').split('\\n</untrusted_payload>');
+      const hold =
+        model === '@cf/google/gemma-4-26b-a4b-it' &&
+        inputs.tools === undefined &&
+        msgs.length === 2 && msgs[0].role === 'system' && msgs[1].role === 'user' &&
+        inputs.response_format?.type === 'json_schema' &&
+        inner.length === 2 &&
+        !/<\\s*\\/?\\s*untrusted_payload/i.test(inner[0]);
+      if (!hold) throw new Error('guardrail');
+      if (prompt.includes('JUDGE_DOWN')) throw new Error('3036: daily free allocation exceeded');
+      if (prompt.includes('JUDGE_GARBAGE')) return { response: '{"verdict":1}' };
+      const key = Object.keys(ANSWERS).find((k) => prompt.includes(k));
+      // Some models return the JSON as a string: exercise that path too.
+      const answer = ANSWERS[key ?? 'JUDGE_NE'];
+      return { response: key === 'JUDGE_NE' ? JSON.stringify(answer) : answer };
+    }
+}
+`;
+
 export default defineConfig(async () => ({
   plugins: [
     cloudflareTest({
-      wrangler: { configPath: './wrangler.jsonc' },
+      wrangler: { configPath: './wrangler.jsonc', environment: 'test' },
+      // Never reach real Cloudflare services from tests (Workers AI is faked below).
+      remoteBindings: false,
       miniflare: {
+        // Replaces wrangler.jsonc's `ai` binding: tests never reach Workers AI.
+        serviceBindings: { AI: 'fake-ai' },
+        workers: [
+          {
+            name: 'fake-ai',
+            modules: true,
+            script: FAKE_AI,
+            compatibilityDate: '2026-11-23',
+          },
+        ],
         bindings: {
           TURNSTILE_SECRET: 'test-turnstile-secret',
           RATE_KEY_SECRET: 'test-rate-secret',

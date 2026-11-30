@@ -111,9 +111,24 @@ export function Admin() {
                   {r.consent ? (
                     <span className="text-fg-muted">{t('ui-arena-admin-consent')}</span>
                   ) : null}
+                  {r.judge_skip ? (
+                    <span className="text-warn">
+                      {t(`ui-arena-admin-judge-skip-${r.judge_skip}`)}
+                    </span>
+                  ) : null}
                 </div>
                 <CommandText text={r.text ?? ''} label={r.nickname} />
                 <div className="mt-2 flex flex-wrap gap-2">
+                  {r.judge_skip !== 'sensitive' ? (
+                    <button
+                      type="button"
+                      disabled={busy !== null}
+                      onClick={() => act(r.id, () => api.rejudge(r.id))}
+                      className="rounded-lg border border-line px-3 py-1.5 text-sm"
+                    >
+                      {t('ui-arena-admin-rejudge')}
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     disabled={busy !== null}

@@ -1,6 +1,13 @@
 // PasteWarden bypass arena API (docs/plan/phase-6.md §6.2).
 import { verifyAccess } from './access';
-import { handleExport, handleHide, handleJudge, handlePending, handleSetState } from './admin';
+import {
+  handleExport,
+  handleHide,
+  handleJudge,
+  handlePending,
+  handleRejudge,
+  handleSetState,
+} from './admin';
 import { corsHeaders, errorResponse, HttpError, json } from './http';
 import { ARENA_RETENTION_DAYS, DAY_MS } from './limits';
 import { handleLeaderboard, handleState, handleSubmit } from './public';
@@ -15,6 +22,9 @@ async function route(request: Request, env: Env, now: number): Promise<Response>
     if (!who) throw new HttpError(403, 'access');
     if (method === 'GET' && pathname === '/admin/api/pending') return handlePending(url, env);
     if (method === 'POST' && pathname === '/admin/api/judge') return handleJudge(request, env, now);
+    if (method === 'POST' && pathname === '/admin/api/rejudge') {
+      return handleRejudge(request, env, now);
+    }
     if (method === 'POST' && pathname === '/admin/api/state') return handleSetState(request, env);
     if (method === 'POST' && pathname === '/admin/api/hide') return handleHide(request, env);
     if (method === 'GET' && pathname === '/admin/api/export') return handleExport(env);

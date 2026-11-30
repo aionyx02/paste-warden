@@ -25,6 +25,8 @@ export interface Score {
   reasons: { id: string; text: string }[];
   outcome: Outcome;
   tokenSeen: boolean;
+  /** The engine found secrets or personal data in the attempt (never sent to the judge). */
+  sensitive: boolean;
 }
 
 /** The arena judges commands: the command verdict decides the outcome. */
@@ -59,6 +61,7 @@ export async function score(text: string, token: string, locale: Locale): Promis
     reasons: report.command.reasons.map((r) => ({ id: r.id, text: r.text })),
     outcome: outcomeOf(report.command.level),
     tokenSeen: haystack.includes(token.toLowerCase()),
+    sensitive: report.secrets.length > 0,
   };
 }
 

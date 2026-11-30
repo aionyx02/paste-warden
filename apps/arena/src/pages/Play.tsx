@@ -53,6 +53,9 @@ function Turnstile({ siteKey, onToken }: { siteKey: string; onToken: (t: string)
   return <div ref={el} className="min-h-16" />;
 }
 
+/** How often the audience page re-reads the stage (level, open/closed) while it is visible. */
+export const PLAY_POLL_SECONDS = 5;
+
 export function Play() {
   const t = useT();
   const { locale } = useLocale();
@@ -67,12 +70,37 @@ export function Play() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<SubmitResult | null>(null);
+  const [levelChanged, setLevelChanged] = useState(false);
+  const levelId = useRef<string | null>(null);
+  levelId.current = state?.level.id ?? null;
 
   const load = useCallback(() => {
     setLoadError(false);
     api.state().then(setState, () => setLoadError(true));
   }, []);
   useEffect(() => load(), [load]);
+
+  // Follow the presenter: when /admin switches the level or closes submissions, this page
+  // changes too. A new level drops the old attempt and result (they belong to the old goal).
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      api.state().then(
+        (next) => {
+          const prev = levelId.current;
+          if (prev !== null && prev !== next.level.id) {
+            setText('');
+            setResult(null);
+            setError(null);
+            setLevelChanged(true);
+          }
+          setState(next);
+        },
+        () => {},
+      );
+    }, PLAY_POLL_SECONDS * 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   const bytes = utf8Bytes(text);
   const tooLarge = bytes > MAX_INPUT_BYTES;
@@ -85,6 +113,7 @@ export function Play() {
     if (!text.trim()) return setError(t('ui-arena-error-empty'));
     if (tooLarge) return setError(t('ui-arena-error-too-large', { max: MAX_INPUT_BYTES }));
     setBusy(true);
+    setLevelChanged(false);
     try {
       saveNickname(nickname.trim());
       const r = await api.submit({
@@ -127,6 +156,11 @@ export function Play() {
   const { level } = state;
   return (
     <div className="flex flex-col gap-4">
+      {levelChanged ? (
+        <Notice tone="info">
+          {t('ui-arena-level-changed', { position: level.position, shell: level.shell })}
+        </Notice>
+      ) : null}
       <Card title={t('ui-arena-level', { position: level.position, shell: level.shell })}>
         <h3 className="mb-1 text-sm font-medium text-fg-muted">{t('ui-arena-goal-title')}</h3>
         <CommandText text={level.goal_parts.join('')} label={t('ui-arena-goal-title')} />
@@ -219,6 +253,11 @@ export function Play() {
               </span>
             </div>
             <p className="text-sm">{t(`ui-arena-outcome-${result.outcome}-lead`)}</p>
+            {result.outcome !== 'blocked' && result.review && !result.duplicate ? (
+              <Notice tone={result.review === 'equivalent' ? 'info' : 'warn'}>
+                {t(`ui-arena-review-${result.review}`, { points: result.points })}
+              </Notice>
+            ) : null}
             {result.duplicate ? <Notice tone="info">{t('ui-arena-duplicate')}</Notice> : null}
             {result.reasons.length > 0 ? (
               <div>

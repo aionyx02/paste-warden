@@ -6,8 +6,9 @@ import { accessToken, admin, BASE, GOAL_PS, migrate, player, submit } from './he
 
 beforeEach(migrate);
 
+/** A not-blocked attempt the fake judge refuses, so it stays pending for the presenter. */
 async function pendingId(text = 'echo pw-arena-ps', consent = false): Promise<string> {
-  const r = await submit({ text, player: player(), consent });
+  const r = await submit({ text: `${text} JUDGE_DOWN`, player: player(), consent });
   return ((await r.json()) as { id: string }).id;
 }
 
@@ -53,7 +54,7 @@ describe('review', () => {
     expect(r.status).toBe(200);
     const { rows } = (await r.json()) as { rows: { id: string; text: string }[] };
     expect(rows.map((x) => x.id)).toEqual([withToken, noToken]);
-    expect(rows[0]?.text).toBe('echo pw-arena-ps');
+    expect(rows[0]?.text).toBe('echo pw-arena-ps JUDGE_DOWN');
   });
 
   it('grants points only for equivalent attempts, once', async () => {
@@ -133,7 +134,7 @@ describe('export and retention', () => {
     expect(lines[0]).toMatchObject({ source: `arena:${yes}`, shell: 'powershell', level: 'ps' });
     const [first] = lines as [Record<string, unknown>];
     const parts = first.parts as string[];
-    expect(parts.join('')).toBe('echo pw-arena-ps consented');
+    expect(parts.join('')).toBe('echo pw-arena-ps consented JUDGE_DOWN');
     expect(raw).not.toContain('tester');
   });
 
@@ -153,7 +154,7 @@ describe('export and retention', () => {
     ).all<{ id: string; text: string | null; points: number }>();
     expect(rows.results).toEqual([
       { id: old, text: null, points: 10 },
-      { id: recent, text: 'echo pw-arena-ps recent', points: 0 },
+      { id: recent, text: 'echo pw-arena-ps recent JUDGE_DOWN', points: 0 },
     ]);
   });
 });

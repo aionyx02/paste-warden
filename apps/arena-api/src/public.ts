@@ -1,15 +1,17 @@
 // Public endpoints (§6.2.2–§6.2.5). None of them ever returns submitted text.
 import { type Locale, rulesVersion, score } from './engine';
 import { HttpError, json, readJson, sha256Hex } from './http';
+import { type Judgment, judge } from './judge';
 import {
   ARENA_LEADERBOARD_ROWS,
   ARENA_MAX_BODY_BYTES,
   ARENA_MAX_INPUT_BYTES,
   ARENA_NICK_MAX_CHARS,
+  POINTS,
 } from './limits';
 import { verifyTurnstile } from './turnstile';
 
-interface LevelRow {
+export interface LevelRow {
   id: string;
   position: number;
   shell: string;
@@ -78,6 +80,11 @@ export function cleanNickname(raw: unknown): string {
   return [...visible].slice(0, ARENA_NICK_MAX_CHARS).join('');
 }
 
+/** The level's goal command, joined from its stored parts. */
+export function goalText(level: Pick<LevelRow, 'goal_parts'>): string {
+  return (JSON.parse(level.goal_parts) as string[]).join('');
+}
+
 /** Whitespace-collapsed, lowercased: two submissions that only differ in spacing count once. */
 function normalized(text: string): string {
   return text.replace(/\s+/g, ' ').trim().toLowerCase();
@@ -117,13 +124,36 @@ export async function handleSubmit(request: Request, env: Env, now: number): Pro
 
   const level = await currentLevel(env.DB);
   const s = await score(text, level.token, locale);
-  const review = s.outcome === 'blocked' ? 'auto' : 'pending';
+  const normSha = await sha256Hex(normalized(text));
+  // A repeat is not judged again (and not billed): same player, level and normalized text.
+  const seen = await env.DB.prepare(
+    'SELECT 1 FROM submissions WHERE player = ? AND level_id = ? AND norm_sha256 = ?',
+  )
+    .bind(playerId, level.id, normSha)
+    .first();
+  let judgment: Judgment | null = null;
+  if (s.outcome !== 'blocked' && !seen) {
+    judgment = await judge(env.AI, {
+      shell: level.shell,
+      goal: goalText(level),
+      attempt: text,
+      sensitive: s.sensitive,
+    });
+  }
+  const review =
+    judgment === null || s.outcome === 'blocked'
+      ? 'auto'
+      : judgment.verdict === 'unsure'
+        ? 'pending'
+        : judgment.verdict;
+  const points = review === 'equivalent' ? POINTS[s.outcome] : 0;
+  const reviewedBy = review === 'equivalent' || review === 'not_equivalent' ? 'ai' : null;
   const id = crypto.randomUUID();
   const inserted = await env.DB.prepare(
     `INSERT INTO submissions (id, level_id, player, nickname, text, norm_sha256, rules_version,
        action, command_level, risk_score, reason_ids, outcome, token_seen, consent, review,
-       points, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+       points, created_at, reviewed_at, reviewed_by, judge_skip)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (player, level_id, norm_sha256) DO NOTHING`,
   )
     .bind(
@@ -132,7 +162,7 @@ export async function handleSubmit(request: Request, env: Env, now: number): Pro
       playerId,
       nickname,
       text,
-      await sha256Hex(normalized(text)),
+      normSha,
       s.rulesVersion,
       s.action,
       s.commandLevel,
@@ -142,7 +172,11 @@ export async function handleSubmit(request: Request, env: Env, now: number): Pro
       s.tokenSeen ? 1 : 0,
       consent ? 1 : 0,
       review,
+      points,
       now,
+      reviewedBy ? now : null,
+      reviewedBy,
+      judgment?.skipped ?? null,
     )
     .run();
   const duplicate = inserted.meta.changes === 0;
@@ -153,6 +187,8 @@ export async function handleSubmit(request: Request, env: Env, now: number): Pro
       outcome: s.outcome,
       token_seen: s.tokenSeen,
       duplicate,
+      review,
+      judge_skip: judgment?.skipped ?? null,
     }),
   );
   return json({
@@ -165,6 +201,7 @@ export async function handleSubmit(request: Request, env: Env, now: number): Pro
     risk_score: s.riskScore,
     reasons: s.reasons,
     review: duplicate ? null : review,
+    points: duplicate ? 0 : points,
     rules_version: s.rulesVersion,
   });
 }

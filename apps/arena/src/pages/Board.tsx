@@ -68,7 +68,11 @@ export function Board() {
       <div className="flex flex-col gap-4">
         <Card title={t('ui-arena-board-join')}>
           <Qr value={joinUrl} label={t('ui-arena-board-join')} />
-          <p className="mt-2 text-center font-mono text-sm break-all">{joinUrl}</p>
+          <p className="mt-2 text-center font-mono text-sm break-all">
+            <a href={joinUrl} className="text-accent underline underline-offset-2">
+              {joinUrl}
+            </a>
+          </p>
         </Card>
         {state ? (
           <Card

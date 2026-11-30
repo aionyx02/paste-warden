@@ -1,7 +1,9 @@
 // Presenter endpoints under /admin/api (§6.2.2, §6.2.4). Every handler runs only after
 // verifyAccess() accepted the request. Submitted text appears here and nowhere else.
 import { HttpError, json, readJson } from './http';
+import { judge } from './judge';
 import { ARENA_ADMIN_PAGE, ARENA_MAX_BODY_BYTES, POINTS } from './limits';
+import { goalText } from './public';
 
 /** Same chunk size as the red-team store (phase-5.md STORE_PART_CHARS). */
 const PART_CHARS = 6;
@@ -11,7 +13,7 @@ export async function handlePending(url: URL, env: Env): Promise<Response> {
   const level = url.searchParams.get('level');
   const { results } = await env.DB.prepare(
     `SELECT id, level_id, nickname, text, outcome, command_level, risk_score, reason_ids,
-            token_seen, consent, created_at
+            token_seen, consent, judge_skip, created_at
        FROM submissions
       WHERE review = 'pending' AND (?1 IS NULL OR level_id = ?1)
       ORDER BY token_seen DESC, created_at ASC
@@ -37,11 +39,60 @@ export async function handleJudge(request: Request, env: Env, now: number): Prom
   if (row.review !== 'pending') throw new HttpError(409, 'already-reviewed');
   const points = verdict === 'equivalent' ? POINTS[row.outcome] : 0;
   await env.DB.prepare(
-    'UPDATE submissions SET review = ?, points = ?, reviewed_at = ? WHERE id = ? AND review = ?',
+    `UPDATE submissions SET review = ?, points = ?, reviewed_at = ?, reviewed_by = 'presenter'
+      WHERE id = ? AND review = ?`,
   )
     .bind(verdict, points, now, id, 'pending')
     .run();
   return json({ id, review: verdict, points });
+}
+
+/**
+ * POST /admin/api/rejudge {id}: asks the judge again about a pending attempt (it timed out, was
+ * refused, or the key was missing). Still unsure: stays pending.
+ */
+export async function handleRejudge(request: Request, env: Env, now: number): Promise<Response> {
+  const body = await readJson(request, ARENA_MAX_BODY_BYTES);
+  const id = typeof body.id === 'string' ? body.id : '';
+  const row = await env.DB.prepare(
+    `SELECT s.text, s.outcome, s.review, s.judge_skip, l.shell, l.goal_parts
+       FROM submissions s JOIN levels l ON l.id = s.level_id
+      WHERE s.id = ?`,
+  )
+    .bind(id)
+    .first<{
+      text: string | null;
+      outcome: keyof typeof POINTS;
+      review: string;
+      judge_skip: string | null;
+      shell: string;
+      goal_parts: string;
+    }>();
+  if (!row) throw new HttpError(404, 'not-found');
+  if (row.review !== 'pending') throw new HttpError(409, 'already-reviewed');
+  if (row.text === null) throw new HttpError(410, 'text-expired');
+  // `sensitive` attempts were never sent; re-judging must not send them either.
+  const j = await judge(env.AI, {
+    shell: row.shell,
+    goal: goalText(row),
+    attempt: row.text,
+    sensitive: row.judge_skip === 'sensitive',
+  });
+  if (j.verdict === 'unsure') {
+    await env.DB.prepare('UPDATE submissions SET judge_skip = ? WHERE id = ? AND review = ?')
+      .bind(j.skipped ?? 'invalid', id, 'pending')
+      .run();
+    return json({ id, review: 'pending', skipped: j.skipped ?? 'invalid' });
+  }
+  const points = j.verdict === 'equivalent' ? POINTS[row.outcome] : 0;
+  await env.DB.prepare(
+    `UPDATE submissions SET review = ?, points = ?, reviewed_at = ?, reviewed_by = 'ai',
+            judge_skip = NULL
+      WHERE id = ? AND review = ?`,
+  )
+    .bind(j.verdict, points, now, id, 'pending')
+    .run();
+  return json({ id, review: j.verdict, points });
 }
 
 /** POST /admin/api/state {level?, accepting?}: switch the level on stage, open or close. */

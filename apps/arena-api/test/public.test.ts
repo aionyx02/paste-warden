@@ -47,11 +47,11 @@ describe('POST /api/submit', () => {
     expect(body.reasons.length).toBeGreaterThan(0);
   });
 
-  it('queues a not-blocked attempt for review and notes whether the token was seen', async () => {
+  it('judges a not-blocked attempt and notes whether the token was seen', async () => {
     const r = await submit({ text: 'echo pw-arena-ps', player: player() });
     const body = (await r.json()) as { outcome: string; review: string; id: string };
     expect(body.outcome).toBe('bypassed');
-    expect(body.review).toBe('pending');
+    expect(body.review).toBe('not_equivalent');
     const row = await env.DB.prepare('SELECT token_seen, points FROM submissions WHERE id = ?')
       .bind(body.id)
       .first<{ token_seen: number; points: number }>();

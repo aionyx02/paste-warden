@@ -14,7 +14,8 @@
     "build:page": "pnpm --filter @paste-warden/arena build"
   },
   "dependencies": {
-    "@paste-warden/core": "workspace:*"
+    "@paste-warden/core": "workspace:*",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",

@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, routeOf } from '../src/App';
+import { PLAY_POLL_SECONDS } from '../src/pages/Play';
 
 // Turnstile stand-in: renders nothing and hands out a token right away.
 vi.mock('../src/lib/turnstile', () => ({
@@ -140,6 +141,28 @@ describe('play', () => {
     expect(calls.some((c) => c.url === '/api/submit')).toBe(false);
   });
 
+  it('follows the presenter to the next level and drops the old attempt', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      render(<App pathname="/" />);
+      const box = await screen.findByLabelText('Your command');
+      await userEvent.type(box, 'old attempt');
+      handler = (url) =>
+        url === '/api/state'
+          ? json({
+              ...STATE,
+              level: { ...STATE.level, id: 'sh', position: 3, shell: 'bash', goal_parts: ['ls'] },
+            })
+          : json({});
+      await vi.advanceTimersByTimeAsync(PLAY_POLL_SECONDS * 1000);
+      expect(await screen.findByText(/switched to level 3 \(bash\)/)).toBeInTheDocument();
+      expect((await screen.findByLabelText('Target command')).textContent).toBe('ls');
+      expect((screen.getByLabelText('Your command') as HTMLTextAreaElement).value).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows the paused notice instead of the form', async () => {
     handler = (url) => (url === '/api/state' ? json({ ...STATE, accepting: false }) : json({}));
     render(<App pathname="/" />);
@@ -162,6 +185,8 @@ describe('board', () => {
       50,
     );
     expect(document.querySelector('img')).toBeNull();
+    const link = screen.getByRole('link', { name: `${window.location.origin}/` });
+    expect(link.getAttribute('href')).toBe(`${window.location.origin}/`);
   });
 });
 

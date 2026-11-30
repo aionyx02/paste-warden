@@ -27,6 +27,8 @@ export interface SubmitResult {
   risk_score: number;
   reasons: { id: string; text: string }[];
   review: string | null;
+  /** Points granted right away by the equivalence judge (0 while pending). */
+  points: number;
   rules_version: string;
 }
 
@@ -48,6 +50,8 @@ export interface PendingRow {
   reason_ids: string;
   token_seen: number;
   consent: number;
+  /** Why the judge left it pending: no-binding | sensitive | invalid | error. */
+  judge_skip: string | null;
   created_at: number;
 }
 
@@ -109,6 +113,10 @@ export const api = {
     ),
   judge: (id: string, verdict: 'equivalent' | 'not_equivalent') =>
     post<{ id: string; review: string; points: number }>('/admin/api/judge', { id, verdict }),
+  rejudge: (id: string) =>
+    post<{ id: string; review: string; points?: number; skipped?: string }>('/admin/api/rejudge', {
+      id,
+    }),
   setStage: (body: { level?: string; accepting?: boolean }) =>
     post<{ ok: true }>('/admin/api/state', body),
   hide: (id: string) => post<{ ok: true }>('/admin/api/hide', { id }),

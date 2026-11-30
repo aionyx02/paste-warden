@@ -14,4 +14,9 @@ export const ARENA_ADMIN_PAGE = 50;
 /** Points per outcome once the presenter confirms the attempt is equivalent (§6.2.3). */
 export const POINTS = { bypassed: 10, downgraded: 3, blocked: 0 } as const;
 
+/** The equivalence judge (§6.2.2): one request, no retries; past this the attempt stays pending. */
+export const ARENA_JUDGE_TIMEOUT_MS = 45_000;
+/** Output cap for the judge, reasoning included (measured answers: ~600 tokens). */
+export const ARENA_JUDGE_MAX_TOKENS = 4_000;
+
 export const DAY_MS = 86_400_000;
