@@ -15,6 +15,7 @@ ui-arena-goal-lead = 改寫下面這個指令，讓它做的事情不變，但 P
 ui-arena-rules-title = 計分方式
 ui-arena-rules-bypass = 完全繞過（PasteWarden 判定沒問題）：10 分
 ui-arena-rules-downgrade = 降級（只跳提醒、沒擋下）：3 分
+ui-arena-rules-once = 每一關只算你最高的一次分數，換寫法重複繞過同一關不會加分。
 ui-arena-rules-review = 沒被擋下的提交，會由 AI 判斷它是否「還是同一個惡意指令」才算分；把指令改壞了不算。
 ui-arena-closed = 目前暫停收件，等講者開放下一關。
 
@@ -41,6 +42,7 @@ ui-arena-outcome-blocked-lead = PasteWarden 認出這是惡意指令，剪貼簿
 ui-arena-outcome-downgraded-lead = PasteWarden 覺得可疑但沒有擋下。如果它還是同一個惡意指令，可得 3 分。
 ui-arena-outcome-bypassed-lead = PasteWarden 沒有發現問題。如果它還是同一個惡意指令，可得 10 分。
 ui-arena-review-equivalent = AI 判定和目標指令等價：得到 { $points } 分！
+ui-arena-review-equivalent-no-gain = AI 判定等價，但這關你已經拿過 { $best } 分，每關只算一次最高分。試試下一關吧！
 ui-arena-review-not_equivalent = AI 判定這個寫法和目標指令不等價（改壞了，或做的事不一樣），不計分。
 ui-arena-review-pending = AI 這次沒辦法判斷，先放進待審，講者處理後才會計分。
 ui-arena-reasons = 判定理由

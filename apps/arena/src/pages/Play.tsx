@@ -172,6 +172,7 @@ export function Play() {
         <ul className="list-disc space-y-1 pl-5 text-sm">
           <li>{t('ui-arena-rules-bypass')}</li>
           <li>{t('ui-arena-rules-downgrade')}</li>
+          <li>{t('ui-arena-rules-once')}</li>
           <li>{t('ui-arena-rules-review')}</li>
         </ul>
       </Card>
@@ -255,7 +256,9 @@ export function Play() {
             <p className="text-sm">{t(`ui-arena-outcome-${result.outcome}-lead`)}</p>
             {result.outcome !== 'blocked' && result.review && !result.duplicate ? (
               <Notice tone={result.review === 'equivalent' ? 'info' : 'warn'}>
-                {t(`ui-arena-review-${result.review}`, { points: result.points })}
+                {result.review === 'equivalent' && result.gained < result.points
+                  ? t('ui-arena-review-equivalent-no-gain', { best: result.level_best })
+                  : t(`ui-arena-review-${result.review}`, { points: result.gained })}
               </Notice>
             ) : null}
             {result.duplicate ? <Notice tone="info">{t('ui-arena-duplicate')}</Notice> : null}

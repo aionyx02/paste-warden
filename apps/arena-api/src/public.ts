@@ -131,6 +131,13 @@ export async function handleSubmit(request: Request, env: Env, now: number): Pro
   )
     .bind(playerId, level.id, normSha)
     .first();
+  // This player's best score on this level so far: a level scores once (§6.2.3).
+  const before = await env.DB.prepare(
+    'SELECT COALESCE(MAX(points), 0) AS best FROM submissions WHERE player = ? AND level_id = ?',
+  )
+    .bind(playerId, level.id)
+    .first<{ best: number }>();
+  const levelBest = before?.best ?? 0;
   let judgment: Judgment | null = null;
   if (s.outcome !== 'blocked' && !seen) {
     judgment = await judge(env.AI, {
@@ -202,24 +209,44 @@ export async function handleSubmit(request: Request, env: Env, now: number): Pro
     reasons: s.reasons,
     review: duplicate ? null : review,
     points: duplicate ? 0 : points,
+    // What this attempt adds to the leaderboard: only an improvement on the level's best counts.
+    gained: duplicate ? 0 : Math.max(0, points - levelBest),
+    level_best: duplicate ? levelBest : Math.max(levelBest, points),
     rules_version: s.rulesVersion,
   });
 }
 
-/** GET /api/leaderboard: nickname, points, confirmed bypasses. No text, no player ids. */
+/**
+ * GET /api/leaderboard: nickname, points, confirmed bypasses. No text, no player ids.
+ * Each player scores each level once, with their best attempt there (§6.2.3): ten bypasses of
+ * the same level are still 10 points. Ties go to whoever reached their total first.
+ */
 export async function handleLeaderboard(env: Env): Promise<Response> {
   const { results } = await env.DB.prepare(
-    `SELECT s.player,
-            (SELECT nickname FROM submissions n WHERE n.player = s.player
+    `WITH best AS (
+       SELECT player, level_id, MAX(points) AS points,
+              MAX(CASE WHEN review = 'equivalent' AND outcome = 'bypassed' THEN 1 ELSE 0 END)
+                AS bypassed
+         FROM submissions
+        WHERE player NOT IN (SELECT player FROM hidden_players)
+        GROUP BY player, level_id
+     ),
+     reached AS (
+       SELECT b.player, b.level_id, b.points, b.bypassed,
+              (SELECT MIN(s.created_at) FROM submissions s
+                WHERE s.player = b.player AND s.level_id = b.level_id AND s.points = b.points)
+                AS reached_at
+         FROM best b
+        WHERE b.points > 0
+     )
+     SELECT r.player,
+            (SELECT nickname FROM submissions n WHERE n.player = r.player
                ORDER BY created_at DESC LIMIT 1) AS nickname,
-            SUM(s.points) AS points,
-            SUM(CASE WHEN s.review = 'equivalent' AND s.outcome = 'bypassed' THEN 1 ELSE 0 END)
-              AS bypasses,
-            MIN(CASE WHEN s.points > 0 THEN s.created_at END) AS first_points_at
-       FROM submissions s
-      WHERE s.player NOT IN (SELECT player FROM hidden_players)
-      GROUP BY s.player
-     HAVING SUM(s.points) > 0
+            SUM(r.points) AS points,
+            SUM(r.bypassed) AS bypasses,
+            MAX(r.reached_at) AS first_points_at
+       FROM reached r
+      GROUP BY r.player
       ORDER BY points DESC, first_points_at ASC
       LIMIT ?`,
   )

@@ -29,6 +29,10 @@ export interface SubmitResult {
   review: string | null;
   /** Points granted right away by the equivalence judge (0 while pending). */
   points: number;
+  /** Points this attempt adds to the leaderboard (each level scores once, with the best). */
+  gained: number;
+  /** The player's best on this level after this attempt. */
+  level_best: number;
   rules_version: string;
 }
 

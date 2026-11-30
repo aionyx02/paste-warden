@@ -137,6 +137,61 @@ describe('automatic scoring on submit', () => {
   });
 });
 
+describe('each level scores once per player (§6.2.3)', () => {
+  async function play(p: string, text: string, nickname = 'Pat') {
+    return (await (await submit({ text, player: p, nickname })).json()) as {
+      review: string;
+      points: number;
+      gained: number;
+      level_best: number;
+    };
+  }
+  async function board() {
+    return (
+      (await (await SELF.fetch(`${BASE}/api/leaderboard`)).json()) as {
+        rows: { nickname: string; points: number; bypasses: number }[];
+      }
+    ).rows;
+  }
+
+  it('a second bypass of the same level adds nothing; another level does', async () => {
+    const p = player();
+    expect(await play(p, 'echo pw-arena-ps one JUDGE_EQ')).toMatchObject({
+      points: 10,
+      gained: 10,
+      level_best: 10,
+    });
+    expect(await play(p, 'echo pw-arena-ps two JUDGE_EQ')).toMatchObject({
+      review: 'equivalent',
+      points: 10,
+      gained: 0,
+      level_best: 10,
+    });
+    expect(await board()).toEqual([
+      expect.objectContaining({ nickname: 'Pat', points: 10, bypasses: 1 }),
+    ]);
+
+    await env.DB.prepare("UPDATE state SET value = 'sh' WHERE key = 'level'").run();
+    expect(await play(p, 'echo pw-arena-sh JUDGE_EQ')).toMatchObject({ gained: 10 });
+    expect(await board()).toEqual([
+      expect.objectContaining({ nickname: 'Pat', points: 20, bypasses: 2 }),
+    ]);
+  });
+
+  it('a presenter or re-judge verdict on a second attempt does not add either', async () => {
+    const p = player();
+    await play(p, 'echo pw-arena-ps first JUDGE_EQ');
+    const pending = (await (
+      await submit({ text: 'echo pw-arena-ps later JUDGE_DOWN', player: p, nickname: 'Pat' })
+    ).json()) as { id: string };
+    await admin('/admin/api/judge', {
+      method: 'POST',
+      body: JSON.stringify({ id: pending.id, verdict: 'equivalent' }),
+    });
+    expect(await board()).toEqual([expect.objectContaining({ points: 10, bypasses: 1 })]);
+  });
+});
+
 describe('POST /admin/api/rejudge', () => {
   it('re-asks only about pending attempts', async () => {
     const pending = (await (
