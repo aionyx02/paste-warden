@@ -33,3 +33,11 @@ __pycache__/
 /fuzz/corpus/
 /fuzz/artifacts/
 /fuzz/coverage/
+
+# red team (phase-5.md §5.3.4): run stores hold payloads, never commit them
+/redteam/runs/
+/redteam/.cache/
+
+# `cargo tauri icon` also writes mobile icons; only the desktop app is built
+/apps/desktop/src-tauri/icons/android/
+/apps/desktop/src-tauri/icons/ios/
