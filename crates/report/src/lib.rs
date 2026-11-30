@@ -179,6 +179,26 @@ pub struct ReportJson {
     pub secrets: Vec<SecretJson>,
     pub hidden: HiddenJson,
     pub wallets: Vec<WalletJson>,
+    /// Optional Tier 2 block (phase-5.md §5.6). Only the CLI's `scan --llm`
+    /// fills it; WASM and Python never call a model. Schema version stays 1.
+    /// `action` already includes it (the model can only raise, never lower).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub llm: Option<LlmJson>,
+}
+
+/// `"llm": { level, explanation, techniques, provider, model }`. Model text
+/// is untrusted: the explanation was validated (length, no control
+/// characters) but is still the model's words.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct LlmJson {
+    pub level: LevelJson,
+    pub explanation: String,
+    /// Technique ids (`download_execute`, `obfuscation`, …).
+    pub techniques: Vec<String>,
+    /// `openai_compatible` or `anthropic`.
+    pub provider: String,
+    pub model: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -427,6 +447,7 @@ impl ReportJson {
                     span_utf16: map.span(w.start, w.start + w.len),
                 })
                 .collect(),
+            llm: None,
         }
     }
 }
