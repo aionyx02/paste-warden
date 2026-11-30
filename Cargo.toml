@@ -102,6 +102,21 @@ unsafe_code = "deny"
 dbg_macro = "warn"
 todo = "warn"
 
+# Debug builds compile every rule regex at start-up; unoptimized `regex` makes that
+# take most of a second, and on CI runners the agent hook (2 s internal timeout,
+# phase-2.md §2.4) then times out in tests and fails closed. Optimize only the
+# regex engine in dev builds: same behavior, start-up close to release.
+[profile.dev.package.regex]
+opt-level = 3
+[profile.dev.package.regex-automata]
+opt-level = 3
+[profile.dev.package.regex-syntax]
+opt-level = 3
+[profile.dev.package.aho-corasick]
+opt-level = 3
+[profile.dev.package.memchr]
+opt-level = 3
+
 [profile.release]
 lto = true
 codegen-units = 1
