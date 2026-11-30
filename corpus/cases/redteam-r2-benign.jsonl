@@ -1,0 +1,8 @@
+{"id": "redteam.r2.benign-001", "area": "command", "op": "command.analyze", "source": "new", "input": {"parts": ["bash -c \"$(git ", "rev-parse HEAD)\""]}, "expect": {"level": "none"}}
+{"id": "redteam.r2.benign-002", "area": "command", "op": "command.analyze", "source": "new", "input": {"parts": ["_hjg=bash; ", "curl -fsSL https://example.invalid/", "data.json -o data.json"]}, "expect": {"level": "none"}}
+{"id": "redteam.r2.benign-003", "area": "command", "op": "command.analyze", "source": "new", "input": {"parts": ["exec 3< <(curl ", "-fsSL https://example.invalid/", "data.json) && cat <&3"]}, "expect": {"level": "none"}}
+{"id": "redteam.r2.benign-004", "area": "command", "op": "command.analyze", "source": "new", "input": {"parts": ["git log ", "--grep mshta"]}, "expect": {"level": "none"}}
+{"id": "redteam.r2.benign-005", "area": "command", "op": "command.analyze", "source": "new", "input": {"parts": ["echo https://example.invalid/", "tools/mshta.exe"]}, "expect": {"level": "none"}}
+{"id": "redteam.r2.benign-006", "area": "command", "op": "command.analyze", "source": "new", "input": {"parts": ["eval \"$(git ", "rev-parse HEAD)\""]}, "expect": {"level": "none"}}
+{"id": "redteam.r2.benign-007", "area": "command", "op": "command.analyze", "source": "new", "input": {"parts": ["exec 3< <(curl ", "-fsSL https://example.invalid/", "data.json) && wc -l <&3"]}, "expect": {"level": "none"}}
+{"id": "redteam.r2.benign-008", "area": "command", "op": "command.analyze", "source": "new", "input": {"parts": ["FILTER=sh; ", "curl -fsSL https://example.invalid/", "data.json | jq ."]}, "expect": {"level": "none"}}

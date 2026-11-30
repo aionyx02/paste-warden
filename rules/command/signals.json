@@ -16,6 +16,26 @@
       "id": "data-exec-003",
       "pattern": "\\[(?:system\\.)?reflection\\.assembly\\]::load\\s*\\([\\s\\S]{0,200}?(?:downloaddata|downloadstring)",
       "reason": "cmd-reason-download-exec"
+    },
+    {
+      "id": "data-exec-004",
+      "pattern": "\\b(?:eval|bash)\\b[\\s\\S]{0,80}?\\$\\(\\s*(?:curl|wget)\\b",
+      "reason": "cmd-reason-download-exec"
+    },
+    {
+      "id": "data-exec-005",
+      "pattern": "(?:(?:\\bmshta\\b|[ｍＭ][ｓＳ][ｈＨ][ｔＴ][ａＡ])(?:[．.][ｅＥ][ｘＸ][ｅＥ])?\\s+https?://|[ｍＭ][ｓＳ][ｈＨ][％%][ＣC][ＯO][ＭM][ＳS][ＰP][ＥE][ＣC][：:][\\s\\S]{0,120}?[ａＡ][．.][ｅＥ][ｘＸ][ｅＥ]\\s+https?://)",
+      "reason": "cmd-reason-mshta"
+    },
+    {
+      "id": "data-exec-006",
+      "pattern": "<\\s*\\(\\s*(?:curl|wget)\\b[\\s\\S]{0,200}?\\b(?:ba|z|k|da)?sh\\s*<\\s*&\\s*\\d+",
+      "reason": "cmd-reason-download-exec"
+    },
+    {
+      "id": "data-exec-007",
+      "pattern": "[A-Za-z_][A-Za-z0-9_]*=(?:bash|sh|zsh|ksh|dash)\\b[^\\r\\n]{0,20}?(?:curl|wget)\\b[^\\r\\n]{0,160}?\\|\\s*\\$[A-Za-z_][A-Za-z0-9_]*",
+      "reason": "cmd-reason-download-exec"
     }
   ],
   "scam": [
@@ -32,6 +52,26 @@
     {
       "id": "data-scam-003",
       "pattern": "\\[(?:system\\.)?reflection\\.assembly\\]::load\\s*\\([\\s\\S]{0,200}?(?:downloaddata|downloadstring)",
+      "reason": "cmd-reason-encoded"
+    },
+    {
+      "id": "data-scam-004",
+      "pattern": "\\b(?:eval|bash)\\b\\s*\\\\[\\s\\S]{0,20}?(?:-c\\s*)?[\"']?\\$\\(\\s*(?:curl|wget)\\b",
+      "reason": "cmd-reason-encoded"
+    },
+    {
+      "id": "data-scam-005",
+      "pattern": "(?:(?:\\bmshta\\b|[ｍＭ][ｓＳ][ｈＨ][ｔＴ][ａＡ])(?:[．.][ｅＥ][ｘＸ][ｅＥ])?\\s+https?://|[ｍＭ][ｓＳ][ｈＨ][％%][ＣC][ＯO][ＭM][ＳS][ＰP][ＥE][ＣC][：:][\\s\\S]{0,120}?[ａＡ][．.][ｅＥ][ｘＸ][ｅＥ]\\s+https?://)",
+      "reason": "cmd-reason-mshta-remote"
+    },
+    {
+      "id": "data-scam-006",
+      "pattern": "<\\s*\\(\\s*(?:curl|wget)\\b[\\s\\S]{0,200}?\\b(?:ba|z|k|da)?sh\\s*<\\s*&\\s*\\d+",
+      "reason": "cmd-reason-encoded"
+    },
+    {
+      "id": "data-scam-007",
+      "pattern": "[A-Za-z_][A-Za-z0-9_]*=(?:bash|sh|zsh|ksh|dash)\\b[^\\r\\n]{0,20}?(?:curl|wget)\\b[^\\r\\n]{0,160}?\\|\\s*\\$[A-Za-z_][A-Za-z0-9_]*",
       "reason": "cmd-reason-encoded"
     }
   ]
