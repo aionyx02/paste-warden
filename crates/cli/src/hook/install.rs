@@ -185,14 +185,27 @@ impl std::error::Error for InstallError {}
 
 /// Shell-quotes the executable path for a hook command line.
 pub fn quote_path(p: &Path) -> String {
-    let s = p.to_string_lossy();
+    quote_path_for(&p.to_string_lossy(), cfg!(windows))
+}
+
+/// Claude Code on Windows runs hook commands through Git Bash, where an
+/// unquoted `D:\a\b.exe` loses its backslashes (`command not found`, exit
+/// 127) and the hook fails open. Windows paths are therefore written with
+/// forward slashes, which bash, cmd and PowerShell all accept; a path that
+/// still needs quoting gets double quotes (valid in bash and cmd).
+fn quote_path_for(raw: &str, windows: bool) -> String {
+    let s = if windows {
+        raw.replace('\\', "/")
+    } else {
+        raw.to_owned()
+    };
     let safe = s
         .chars()
-        .all(|c| c.is_ascii_alphanumeric() || "/._-+:\\".contains(c));
+        .all(|c| c.is_ascii_alphanumeric() || "/._-+:".contains(c));
     if safe {
-        return s.into_owned();
+        return s;
     }
-    if cfg!(windows) {
+    if windows {
         format!("\"{}\"", s.replace('"', ""))
     } else {
         format!("'{}'", s.replace('\'', "'\\''"))
@@ -672,5 +685,54 @@ mod tests {
             assert_eq!(quoted, "'/a b/pw'");
         }
         assert_eq!(line_diff("a\nb\n", "a\nc\n"), " a\n-b\n+c\n");
+    }
+
+    #[test]
+    fn windows_paths_use_forward_slashes() {
+        // A backslash path would be mangled by Git Bash and fail open.
+        let exe = r"D:\Project\clipguard\target\debug\paste-warden.exe";
+        assert_eq!(
+            quote_path_for(exe, true),
+            "D:/Project/clipguard/target/debug/paste-warden.exe"
+        );
+        assert_eq!(
+            quote_path_for(r"C:\Program Files\PasteWarden\paste-warden.exe", true),
+            "\"C:/Program Files/PasteWarden/paste-warden.exe\""
+        );
+        assert!(!quote_path_for(exe, true).contains('\\'));
+        // Unix paths are left as they are.
+        assert_eq!(
+            quote_path_for("/opt/pw/bin/paste-warden", false),
+            "/opt/pw/bin/paste-warden"
+        );
+    }
+
+    #[test]
+    fn windows_hook_command_runs_under_bash() {
+        // The written command must start the hook when Git Bash runs it.
+        if !cfg!(windows) {
+            return;
+        }
+        // Claude Code uses Git Bash, not the WSL `bash.exe` that is often
+        // first on PATH, so look it up the way Claude Code does.
+        let bash = std::env::var_os("CLAUDE_CODE_GIT_BASH_PATH")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(r"C:\Program Files\Git\bin\bash.exe"));
+        if !bash.is_file() {
+            return; // no Git Bash on this machine
+        }
+        let Ok(exe) = std::env::current_exe() else {
+            return;
+        };
+        // `--list` makes this test binary print its test names and exit 0.
+        let probe = format!("{} --list", quote_path(&exe));
+        let out = std::process::Command::new(&bash)
+            .args(["-c", &probe])
+            .output()
+            .expect("run Git Bash");
+        assert!(
+            out.status.success(),
+            "Git Bash could not run {probe}: {out:?}"
+        );
     }
 }
