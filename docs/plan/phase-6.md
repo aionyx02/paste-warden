@@ -60,7 +60,7 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 - Worker 載入 `@paste-warden/core` 的 WASM（Workers 支援 WASM 模組），規則就是 core 內嵌的那一份，版本用發表當天的 tag（預期是 `redteam-v3` 之後合併進 `dev` 的版本），在頁面和 API 回應裡標明。
 - 分數：繞過且判定等價 10 分；降級（Suspicious）且判定等價 3 分；擋下 0 分。同一則重複送出不會再問一次 AI。
 - **每人每關只算一次最高分**（2026-12-01 修改）：原本只擋「正規化後相同」的重複提交，同一個人換個寫法再繞過同一關又能拿 10 分（實測時發生）。現在排行榜對每位玩家、每一關取最高分再加總，「確認的繞過」也按關卡計；同分時比「達到目前總分的時間」。每筆提交仍記錄自己值多少分（後台與匯出用），提交結果另外回傳這次實際加到排行榜的分數（`gained`）。同一個人、同一關、正規化後相同的提交只算一次。
-- 引擎評分在 Worker 內有 `ARENA_SCORE_TIMEOUT_MS` 上限，超過就判擋下（core 本身保證線性時間，這只是保險）。
+- ~~引擎評分在 Worker 內有 `ARENA_SCORE_TIMEOUT_MS` 上限~~：做不到，見 §6.2.6。
 
 ### 6.2.4 資料與隱私
 
@@ -91,7 +91,7 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 | `ARENA_NICK_MAX_CHARS` | `24` | 自訂 |
 | `ARENA_RATE_PER_MIN` | `10` | 自訂 |
 | `ARENA_GLOBAL_RATE_PER_MIN` | `600` | 自訂（Workers 免費版每天 10 萬次請求） |
-| `ARENA_SCORE_TIMEOUT_MS` | `200` | 自訂 |
+| ~~`ARENA_SCORE_TIMEOUT_MS`~~ | — | 不實作（2026-12-01）：`analyze` 是同步的 WASM 呼叫，JS 沒辦法在中途打斷它；core 保證線性時間且輸入上限 4 KiB，Workers 本身的 CPU 上限是最後一道保險 |
 | `ARENA_RETENTION_DAYS` | `30` | 自訂 |
 | `ARENA_JUDGE_TIMEOUT_MS` | `45_000` | 自訂（實測每次 15–20 秒；逾時就留在待審） |
 | `ARENA_JUDGE_MAX_TOKENS` | `4_000` | 自訂（實測回答約 600 tokens） |
@@ -107,6 +107,9 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 - **部署**（2026-11-28）：`ntust.org` zone 所在的 account；D1 在 APAC；Turnstile 限定 `pastewarden.ntust.org`；secret 用 `wrangler deploy --secrets-file` 從只有本人可讀的暫存檔上傳後刪除；關掉 workers.dev 與預覽網址，只能從自訂網域進入。
 - **Access**：team domain `pastewarden.cloudflareaccess.com`；登入方式是一次性密碼（驗證碼寄到信箱，成員不需要 Cloudflare 帳號）；可重複使用的 policy 只允許 4 位成員的信箱（信箱只在 Access 裡）；應用程式保護 `pastewarden.ntust.org/admin` 和底下所有路徑，session 12 小時。實測未登入、或自己偽造 `cf-access-jwt-assertion` 標頭，都會被導到登入頁、到不了 Worker。`wrangler types` 用 `--strict-vars=false`，vars 的型別是一般字串，測試才能模擬沒設定 Access 的情況。
 - **測試**：`@cloudflare/vitest-plugin`（舊的 `vitest-pool-workers` 已改名、不再更新）在 workerd 裡跑，D1 每個測試前重設；Turnstile siteverify 和 Access 公鑰用 miniflare 的 `outboundService` 假扮，Access 的金鑰對在測試設定裡產生。24 個測試，故意拿掉 Turnstile 檢查或 Access 的 `aud` 檢查都會讓測試失敗。CI 是新的 `arena.yml`，另外跑一次 `wrangler deploy --dry-run` 確認正式打包。
+
+- **正式站實測**（2026-12-01）：真人手機完成提交 → AI 判等價 → 排行榜計分；三關切換、觀眾頁自動跟著換關。限速：從同一個網路連送 40 次，約第 20 次開始回 429。Workers Rate Limiting 是各機房分開、非同步的近似計數，實際門檻會比 `ARENA_RATE_PER_MIN` 寬，屬於預期行為（防洗版夠用，不是精確配額）。
+- **測試設定**：`wrangler.test.jsonc` 是 `wrangler.jsonc` 去掉 `ai` 的版本，測試另外綁一個假的 AI（`vitest.config.ts`），完全不連網。不放進 `wrangler.jsonc` 的 `env.test`，因為那樣 `wrangler types` 會把所有 binding 標成可選。改 `wrangler.jsonc` 的相容性設定、D1、限速或 vars 時，要同步改這個檔案。
 
 ### 6.2.8 前端（`apps/arena`，2026-11-28）
 

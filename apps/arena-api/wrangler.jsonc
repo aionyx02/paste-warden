@@ -52,24 +52,5 @@
     "ALLOWED_ORIGIN": "https://pastewarden.ntust.org"
   },
   // Set with `wrangler secret put <NAME>`; never in this file.
-  "secrets": { "required": ["TURNSTILE_SECRET", "RATE_KEY_SECRET"] },
-  // Tests only (vitest.config.ts): the same bindings minus `ai`, which miniflare can only proxy
-  // to the real service. The tests supply a fake AI binding instead. Never deployed.
-  "env": {
-    "test": {
-      "routes": [],
-      "d1_databases": [
-        {
-          "binding": "DB",
-          "database_name": "paste-warden-arena",
-          "database_id": "60ad4a89-156c-4230-8834-24d4bd3f134c",
-          "migrations_dir": "migrations"
-        }
-      ],
-      "ratelimits": [
-        { "name": "PLAYER_LIMIT", "namespace_id": "6001", "simple": { "limit": 10, "period": 60 } },
-        { "name": "GLOBAL_LIMIT", "namespace_id": "6002", "simple": { "limit": 600, "period": 60 } }
-      ]
-    }
-  }
+  "secrets": { "required": ["TURNSTILE_SECRET", "RATE_KEY_SECRET"] }
 }

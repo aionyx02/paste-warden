@@ -56,7 +56,7 @@ export default class extends WorkerEntrypoint {
 export default defineConfig(async () => ({
   plugins: [
     cloudflareTest({
-      wrangler: { configPath: './wrangler.jsonc', environment: 'test' },
+      wrangler: { configPath: './wrangler.test.jsonc' },
       // Never reach real Cloudflare services from tests (Workers AI is faked below).
       remoteBindings: false,
       miniflare: {
