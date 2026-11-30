@@ -19,7 +19,7 @@
     },
     {
       "id": "data-exec-004",
-      "pattern": "\\b(?:eval|bash)\\b[\\s\\S]{0,80}?\\$\\(\\s*(?:curl|wget)\\b",
+      "pattern": "\\b(?:eval|bash)\\b(?:[ \\t]|\\\\\\r?\\n)*(?:-c(?:[ \\t]|\\\\\\r?\\n)*)?[\"']?\\$\\(\\s*(?:curl|wget)\\b",
       "reason": "cmd-reason-download-exec"
     },
     {
