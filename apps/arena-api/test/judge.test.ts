@@ -89,6 +89,7 @@ describe('automatic scoring on submit', () => {
     for (const [marker, skip] of [
       ['JUDGE_LIAR', null],
       ['JUDGE_GARBAGE', 'invalid'],
+      ['JUDGE_CUT', 'invalid'],
       ['JUDGE_DOWN', 'error'],
     ] as const) {
       const body = (await (

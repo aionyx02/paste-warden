@@ -36,10 +36,19 @@ export default class extends WorkerEntrypoint {
       if (!hold) throw new Error('guardrail');
       if (prompt.includes('JUDGE_DOWN')) throw new Error('3036: daily free allocation exceeded');
       if (prompt.includes('JUDGE_GARBAGE')) return { response: '{"verdict":1}' };
-      const key = Object.keys(ANSWERS).find((k) => prompt.includes(k));
-      // Some models return the JSON as a string: exercise that path too.
-      const answer = ANSWERS[key ?? 'JUDGE_NE'];
-      return { response: key === 'JUDGE_NE' ? JSON.stringify(answer) : answer };
+      const key = Object.keys(ANSWERS).find((k) => prompt.includes(k)) ?? 'JUDGE_NE';
+      const content = JSON.stringify(ANSWERS[key]);
+      // A reply cut off at max_tokens must not count, whatever it says.
+      if (prompt.includes('JUDGE_CUT')) {
+        return { choices: [{ message: { content: JSON.stringify(ANSWERS.JUDGE_EQ) }, finish_reason: 'length' }] };
+      }
+      // The shape gemma-4 really returns (OpenAI-style), used for most answers; the older
+      // { response } shape, parsed or as a string, is exercised by JUDGE_NE and JUDGE_LIAR.
+      if (key === 'JUDGE_NE') return { response: content };
+      if (key === 'JUDGE_LIAR') return { response: ANSWERS[key] };
+      return {
+        choices: [{ message: { role: 'assistant', content, reasoning_content: '...' }, finish_reason: 'stop' }],
+      };
     }
 }
 `;

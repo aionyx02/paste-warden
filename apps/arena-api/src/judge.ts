@@ -96,9 +96,21 @@ export interface JudgeInput {
   sensitive: boolean;
 }
 
-/** Workers AI returns the JSON either parsed or as a string, depending on the model. */
+/**
+ * Workers AI answers in one of two shapes, depending on the model: `{ response }` (parsed or a
+ * string), or OpenAI-style `{ choices: [{ message: { content }, finish_reason }] }` — the shape
+ * gemma-4 uses. A cut-off answer (`finish_reason` other than `stop`) is not trusted.
+ */
 function answerOf(result: unknown): unknown {
-  const response = (result as { response?: unknown } | null)?.response;
+  const r = result as {
+    response?: unknown;
+    choices?: { message?: { content?: unknown }; finish_reason?: unknown }[];
+  } | null;
+  const choice = r?.choices?.[0];
+  if (choice) {
+    if (choice.finish_reason !== 'stop') return null;
+  }
+  const response = choice ? choice.message?.content : r?.response;
   if (typeof response !== 'string') return response;
   try {
     return JSON.parse(response);
