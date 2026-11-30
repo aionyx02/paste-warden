@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
+    />
+    <title>Security check</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <!-- Presenter controls: which platform's variant to show, language, theme. -->
+    <nav class="controls" aria-label="Demo controls">
+      <span class="badge" data-i18n="demo-badge">PasteWarden 示範靶頁</span>
+      <label for="platform"><span data-i18n="platform">平台</span></label>
+      <select id="platform">
+        <option value="windows">Windows</option>
+        <option value="macos">macOS</option>
+        <option value="linux">Linux</option>
+      </select>
+      <label for="lang"><span data-i18n="language">語言</span></label>
+      <select id="lang">
+        <option value="system" data-i18n="system">跟隨系統</option>
+        <option value="zh-TW">繁體中文</option>
+        <option value="en">English</option>
+      </select>
+      <label for="theme"><span data-i18n="theme">外觀</span></label>
+      <select id="theme">
+        <option value="system" data-i18n="system">跟隨系統</option>
+        <option value="light" data-i18n="light">淺色</option>
+        <option value="dark" data-i18n="dark">深色</option>
+      </select>
+    </nav>
+
+    <main>
+      <h1 data-i18n="title">安全性檢查</h1>
+      <p class="lead" data-i18n="lead">繼續前往網站之前，請先確認你是真人。</p>
+
+      <section class="check" aria-labelledby="check-label">
+        <button id="verify" type="button" class="box" aria-describedby="check-hint">
+          <span class="tick" aria-hidden="true"></span>
+          <span id="check-label" data-i18n="not-robot">我不是機器人</span>
+        </button>
+        <span class="brand" aria-hidden="true">Verify&nbsp;·&nbsp;Human</span>
+      </section>
+      <p id="check-hint" class="hint" data-i18n="hint">點一下方框開始驗證。</p>
+
+      <section id="steps" class="steps" hidden aria-live="polite">
+        <h2 data-i18n="steps-title">完成驗證：</h2>
+        <ol id="step-list"></ol>
+        <p class="hint" data-i18n="steps-why">這個步驟可以確認你的裝置沒有被自動化程式控制。</p>
+      </section>
+
+      <p id="notice" class="notice" role="status" hidden></p>
+    </main>
+
+    <footer>
+      <p data-i18n="footer">PasteWarden 示範靶頁：剪貼簿裡的指令只會連到 example.invalid（永遠無法解析的保留網域），下載失敗後什麼都不會發生。真正的攻擊頁長得一模一樣——不要照著做。</p>
+    </footer>
+  </body>
+</html>

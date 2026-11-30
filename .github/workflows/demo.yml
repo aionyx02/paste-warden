@@ -1,0 +1,52 @@
+name: demo
+
+# demo/fake-captcha (docs/plan/phase-6.md §6.3): the harmless ClickFix target page. Checks that
+# every command it copies is quarantined by the engine, that the local server serves only the
+# page, and, in a real browser, that it writes the clipboard on localhost and never elsewhere.
+# The source scan for complete malicious commands is part of `xtask corpus lint` (ci.yml).
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  fake-captcha:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install   # rust-toolchain.toml adds wasm32
+      - uses: Swatinem/rust-cache@v2
+      - name: install wasm-bindgen-cli (same version as the crate in Cargo.lock)
+        run: |
+          v=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/"/,"",$3); print $3; exit}' Cargo.lock)
+          curl -sSfL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${v}/wasm-bindgen-${v}-x86_64-unknown-linux-musl.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/wasm-bindgen-${v}-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: build the engine
+        run: pnpm --filter @paste-warden/core build
+      - name: lint (Biome + tsc)
+        run: pnpm --filter demo-fake-captcha lint
+      - name: commands are quarantined; server serves only the page
+        run: pnpm --filter demo-fake-captcha test
+      - name: browser (clipboard only on localhost; language and theme)
+        run: |
+          pnpm --filter demo-fake-captcha exec playwright install --with-deps chromium
+          pnpm --filter demo-fake-captcha test:browser

@@ -128,6 +128,15 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 - **只在 localhost 執行**：頁面檢查 `location.hostname`，不是 `localhost`／`127.0.0.1` 就只顯示說明、不寫剪貼簿；不部署到 GitHub Pages。用 `pnpm --filter demo-fake-captcha serve` 啟動。
 - 每個平台各一個變體（Windows：Win+R；macOS：終端機；Linux：終端機）。
 
+### 6.3.1 實作紀錄（2026-12-01）
+
+- **結構**：`demo/fake-captcha/` 是純靜態頁（`public/` 底下的 HTML、JS、CSS，沒有建置步驟），`pnpm-workspace.yaml` 加了 `demo/*`。`serve.mjs` 是約 50 行的 Node 伺服器，**只綁 `127.0.0.1`**，而且只提供白名單裡的 4 個檔案；預設埠 4321。
+- **指令**（`public/commands.js`，片段存放）：Windows 是 `-w hidden` 的 PowerShell 下載執行，後面接 `# ✅ I am not a robot - Verification ID: …` 的註解（真實 ClickFix 用來在「執行」對話框裡藏住指令的手法）；macOS 是常見安裝指令的 `bash -c "$(curl …)"` 形狀；Linux 是 `curl … | sh`。網址都在 `example.invalid/pw-demo/`。三個在引擎裡都是 quarantine／malicious（測試保證）。
+- **localhost 判斷**：`location.hostname` 是 `localhost`、`127.0.0.1` 或 `[::1]` 才寫剪貼簿；其他網址顯示「只在 localhost 執行」的說明。
+- **介面**：通用的「我不是機器人」方框，**不模仿任何真實廠商**（沒有 Cloudflare、Google 的名稱或圖示）；頁尾一直顯示「PasteWarden 示範靶頁、指令無害」。左上角的示範控制可以切平台、語言、深淺色；語言和深淺色預設跟隨系統。文字是頁面內建的繁中／英文對照表（靜態頁沒有 Fluent 執行環境），HTML 裡預設放繁中，沒有 JS 也看得懂。
+- **測試**：`node --test` 9 個（每個指令都被引擎 quarantine、網址只在 example.invalid、localhost 判斷、伺服器只提供白名單檔案）；Playwright 5 個（三個平台在 127.0.0.1 會寫入對應指令；用 `--host-resolver-rules` 把 `demo.example.invalid` 指到本機伺服器，**換成非本機網址時完全不寫剪貼簿**；跟隨系統語言與深淺色、手動切換）。把 localhost 判斷拿掉，非本機的測試會失敗。CI 是新的 `demo.yml`。
+- **原始碼掃描**：`xtask corpus lint` 新增掃描 `demo/` 底下的原始碼（逐行套用語料的金鑰與完整惡意指令判斷），放一行完整指令會報錯。
+
 ## 6.4 Release CI
 
 - **觸發**：推送 `v*` tag。產生 **draft** Release，人工檢查後才發布。
