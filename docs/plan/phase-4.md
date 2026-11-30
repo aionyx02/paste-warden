@@ -8,7 +8,7 @@
 
 Phase 4 拆成兩段。**4a** 讓 Windows 和舊版 ClipGuard 的功能完全對等，再加上 Windows 的 Native Messaging；完成條件就是 roadmap 寫的「Windows 手動測試清單（含舊 #9）全部通過」。**4b** 做 macOS、Linux、Android，照 S4、S5、S6 的建議做法，規格見 §4.9。
 
-這樣拆是因為發表現場是 Windows（roadmap 開頭），而 4a 完成時離發表日不到兩週。4b 原本排在 4a 之後；現在改成由 macOS 上的另一位成員平行開發（分支 `feature/phase-4b-macos`，從本分支拉出，完成後合併回本分支，Phase 4 仍然只有一個 PR）。4b 不會擋 Phase 4 的完成條件：沒做完的平台照 §4.9.5 處理，發表時只有瀏覽器端的保護。
+這樣拆是因為發表現場是 Windows（roadmap 開頭），而 4a 完成時離發表日不到兩週。4b 原本排在 4a 之後；現在改成由 macOS 上的另一位成員平行開發（分支 `feature/phase-4b-macos`，從本分支拉出，完成後合併回本分支，Phase 4 仍然只有一個 PR）。2026-12-01 更新：4b 的程式碼已併回（#44），但實機驗證還沒做；為了不讓 Phase 5、6 一直等，Phase 4 先合併，4b 剩下的驗證從 `dev` 另開 PR（見 §4.7）。4b 不會擋 Phase 4 的完成條件：沒做完的平台照 §4.9.5 處理，發表時只有瀏覽器端的保護。
 
 兩段共用的部分（`PasteGate`、`ProtectionStatus`、UI、設定、Native Messaging 協定）由 4a 定義。4b 只新增 `crates/platform/src/{macos,linux,android}/` 和平台專屬的設定。要改共用部分時，先在 #43 上和 4a 對齊。
 
@@ -253,12 +253,12 @@ Ctrl+V 等（pw-hook callback，只讀 atomic）
 - [x] CLI 改用 `crates/report`。
 - [x] S9 的 Windows 部分（registry 位置、`--parent-window`、stdout 是否為 binary mode）實測，結果寫回 `s9-native-messaging.md`。Chromium、Edge 已測；這台電腦沒有 Firefox，Windows 的 Firefox 放進手動測試清單。
 - [x] `crates/platform` 的 Windows 元件與 §4.6 的測試。2026-11-28 在 Windows 11 實機（Windows Terminal、一般權限）通過：`windows_paste_hook` 6 個（Ctrl+V 冷啟動 84.4 µs、暖機後最慢 8.6 µs）、`windows_host` 1 個、`windows_clipboard` 6 個；實體鍵盤的 `manual_physical_ctrl_v` 也通過（被吞掉的 Ctrl+V 不會影響前景終端機裡執行中的程式）。注入按鍵時每次貼上都重按 Ctrl，第二次會讓主控台收到 Ctrl+C（Tabby、Windows Terminal 都會，實體鍵盤不會），所以測試改成按住 Ctrl 連按 V。
-- [ ] `apps/desktop`：系統匣選單和舊版對等、通知、確認框、登記和管理機密、允許清單、設定頁、深淺色、語言（`locales/{zh-TW,en}/ui-desktop.ftl`，前綴 `ui-desktop-`）。
-- [ ] `paste-warden-nmh` 與擴充功能的探測、降級。
-- [ ] `cargo tauri build` 產出 msi 與 nsis 安裝檔。
-- [ ] §4.8：`ProtectionStatus`、探測暫停、系統管理員視窗與右鍵貼上的告知（Windows）。
-- [ ] Windows 手動測試清單全部通過（含 §4.8.4 新增的項目）。
-- [ ] 4b：§4.9.5 的必要項目完成；沒完成的平台照 §4.9.5 處理並寫明原因。
+- [x] `apps/desktop`：系統匣選單和舊版對等、通知、確認框、登記和管理機密、允許清單、設定頁、深淺色、語言（`locales/{zh-TW,en}/ui-desktop.ftl`，前綴 `ui-desktop-`）。手動測試 A5、B1–B5、D1–D11、E1–E7 通過（`docs/testing/windows-manual.md` 2026-11-28 的結果紀錄）。
+- [x] `paste-warden-nmh` 與擴充功能的探測、降級。手動測試 H1、H2、H4、H5 通過；H3（Firefox）因為測試電腦沒有 Firefox，只驗了 manifest 和登錄機碼（`docs/testing/windows-manual.md` 2026-11-28 的結果紀錄）。
+- [x] `cargo tauri build` 產出 msi 與 nsis 安裝檔。手動測試 A1 兩種都安裝成功，解除安裝也會清掉 Native Messaging 註冊（H5）。
+- [x] §4.8：`ProtectionStatus`、探測暫停、系統管理員視窗與右鍵貼上的告知（Windows）。手動測試 E6、F1–F7 通過（`docs/testing/windows-manual.md` 2026-11-28 的結果紀錄）。
+- [x] Windows 手動測試清單全部通過（含 §4.8.4 新增的項目）。2026-11-28 在 Windows 11 實測，A–H 區都通過；途中發現的 C5、允許清單名稱、H5、啟動死結都已修正。**兩項沒有測到**，原因都是測試電腦缺軟體，不是失敗：B6（沒有桌面版密碼管理器；Bitwarden 只有瀏覽器擴充功能，測它要複製真的密碼）、H3（沒有 Firefox）。兩項的程式路徑和 Chromium／一般複製相同，2026-12-01 決定不擋合併，有機會再補測。
+- [x] 4b：§4.9.5 的必要項目完成；沒完成的平台照 §4.9.5 處理並寫明原因。2026-12-01 狀態：macOS 與 Linux 的平台層、core 的 `macos_rules()`／`linux_rules()` 已併進本分支（#44），CI 在 macOS 與 Linux 上編譯和跑單元測試，`dmg`、`appimage`、`deb` 打包目標已設定；但 **§4.9.5 要求的 macOS、Linux 手動測試清單還沒寫、也還沒有實機測試紀錄**。依 §4.9.5，2026-12-04 前沒完成實機驗證的平台不放進發表版 Release、平台表標成「尚未提供」、程式碼保留。Android 2026-11-25 決定不做（§4.9 決策表）。4b 後續的驗證與修正從 `dev` 另開 PR，不再併回本分支（本分支先合併，2026-12-01 決定）。
 
 ## 4.8 保護範圍的誠實告知（4a 補充，4b 共用）
 
