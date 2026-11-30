@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::l10n::t;
 use crate::mcp::{GuardServer, MAX_INPUT_CHARS};
-use crate::report_json::{ActionJson, LevelJson};
+use paste_warden_report::{ActionJson, LevelJson};
 
 /// Most items in one `run_benchmark` call (phase-5.md §5.9).
 pub const MCP_BENCH_MAX_ITEMS: usize = 1_000;

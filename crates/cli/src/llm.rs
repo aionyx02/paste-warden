@@ -19,7 +19,7 @@ use serde::Deserialize;
 use zeroize::Zeroizing;
 
 use crate::l10n::t;
-use crate::report_json::{LevelJson, LlmJson};
+use paste_warden_report::{LevelJson, LlmJson};
 
 /// `llm.toml`. Unknown keys are an error (a typo must not silently enable
 /// something else).
