@@ -190,7 +190,7 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 - [x] 下載頁、README 更新；macOS 說明沒有 `xattr`。文件網站新增「下載」頁（平台表含 Android「尚未提供」、macOS／Linux「預覽版」、SHA256 與 attestation 驗證），桌面版、Chrome／Edge、Firefox 頁改成實際檔名與步驟（中英）；README 加上下載與文件連結。`check-site` 檢查建置後的安裝頁沒有 `xattr`。
 - [ ] Demo 腳本在發表用電腦上連續成功跑三次，紀錄寫進腳本。
 - [ ] 備用影片錄好。
-- [ ] CI 全綠。
+- [x] CI 全綠。2026-12-01 `0a6eae4`：24 項通過（含 `arena`、`demo`、`desktop` 三平台）。
 
 ## 6.9 已回答的問題（2026-11-28）
 
