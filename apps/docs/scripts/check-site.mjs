@@ -7,6 +7,7 @@ const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const base = process.env.DOCS_BASE ?? '/docs/';
 const pages = [
   '',
+  'user/install/download/',
   'user/install/chrome-edge/',
   'user/install/firefox/',
   'user/install/userscript/',

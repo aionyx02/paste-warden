@@ -1,29 +1,21 @@
 ---
 title: Firefox
-description: 在 Firefox 安裝 PasteWarden（xpi）。
+description: 在 Firefox 使用 PasteWarden。
 sidebar:
   order: 2
 ---
 
-Firefox 版以 `.xpi` 檔發布在 [GitHub Releases](https://github.com/aionyx02/paste-warden/releases)。
+Firefox 正式版只接受經過 Mozilla 簽章的附加元件，而 PasteWarden 的 Mozilla 簽章（AMO unlisted）還沒完成，所以 Releases 裡目前**沒有** Firefox 的 xpi。
 
-:::caution[簽章前的版本]
-Mozilla 簽章（AMO unlisted）會在 Phase 6 加入。在那之前的 xpi **沒有簽章**，一般版 Firefox 只能「暫時載入」，重新啟動瀏覽器後就會移除。
-:::
+## 現在請用 userscript
 
-## 已簽章的版本（Phase 6 起）
+Firefox 使用者請先安裝 [userscript 版](../userscript/)：先裝 Violentmonkey 或 Tampermonkey，再安裝 `paste-warden.user.js`。它提供和擴充功能網頁部分相同的保護（攔截網頁寫入剪貼簿、貼上機密前確認、Pastejacking 偵測），而且會自動更新。
 
-1. 在 Firefox 中打開 Releases 頁面，點 `paste-warden-firefox.xpi`。
-2. Firefox 會詢問是否安裝，按 **新增**。
-3. 在工具列的擴充功能選單把 PasteWarden 釘選出來。
+想保護瀏覽器以外的地方（「執行」視窗、終端機），另外安裝[桌面版](../desktop/)。
 
-## 未簽章的測試版
+## 之後的簽章版
 
-1. 下載 `paste-warden-firefox.xpi`。
-2. 在網址列輸入 `about:debugging#/runtime/this-firefox`。
-3. 按 **載入暫時性附加元件…**，選擇下載的 xpi。
-
-暫時載入的附加元件在 Firefox 重新啟動後會消失，需要再載入一次。Firefox Developer Edition 與 Nightly 可以在 `about:config` 把 `xpinstall.signatures.required` 設成 `false` 後永久安裝未簽章版本；一般版 Firefox 不支援這個設定。
+簽章完成後，Releases 會附上 `.xpi`：在 Firefox 中點它，按 **新增** 就能安裝。屆時會更新這一頁。
 
 ## 權限
 

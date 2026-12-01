@@ -91,7 +91,7 @@ MAIN world（hook）──同步 CustomEvent──▶ isolated content script（
 
 - [x] `pnpm -r build` 產出：Chrome zip、Firefox xpi（未簽章，簽章在 Phase 6）、userscript、網頁與文件網站的靜態檔。
 - [x] §3.7 的端對端測試：本機 Chromium + Firefox × 三種 CSP 共 48 個擴充功能情境、6 個 userscript 情境通過；CI（`extension.yml`）見 PR。
-- [ ] 試玩網頁部署到 GitHub Pages（需要先在 repo 設定啟用 Pages）。
+- [x] 試玩網頁部署到 GitHub Pages（需要先在 repo 設定啟用 Pages）。2026-12-01 確認 <https://aionyx02.github.io/paste-warden/> 與 `/docs/` 都可以開。
 - [x] 文件網站第一批頁面完成（22 頁，繁中與 English），等 Pages 啟用後上線。
 - [x] 深淺色、語言切換在擴充功能、網頁、文件網站都能用。
 - [x] CI：`docs.yml`（文件與網頁）、`extension.yml`（擴充功能與 userscript）跑 Biome、Vitest、Playwright。

@@ -184,10 +184,10 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 
 ## 6.8 完成條件
 
-- [ ] 競技場部署在 `pastewarden.ntust.org`，三關可以切換；Turnstile、限速、後台權限都實測過；公開頁面與 API 不出現提交原文。
-- [ ] 靶頁三個變體在 localhost 可用，非 localhost 不寫剪貼簿。
-- [ ] `v0.1.0` draft Release：桌面三平台、Chrome／Edge zip、userscript、`SHA256SUMS`、attestation。
-- [ ] 下載頁、README 更新；macOS 說明沒有 `xattr`。
+- [x] 競技場部署在 `pastewarden.ntust.org`，三關可以切換；Turnstile、限速、後台權限都實測過；公開頁面與 API 不出現提交原文。真人手機提交→AI 判等價→排行榜、切關（觀眾頁自動跟上）、限速（約第 20 次起 429，§6.2.7）、Access（未登入與偽造標頭都到不了 Worker，§6.2.7）都在正式站實測；公開端點不回傳原文由 workerd 測試保證。發表前用發表版引擎重新部署（腳本「事前準備」）。
+- [x] 靶頁三個變體在 localhost 可用，非 localhost 不寫剪貼簿。Playwright 驗證（§6.3.1）；拿掉 localhost 判斷時測試會失敗。
+- [x] `v0.1.0` draft Release：桌面三平台、Chrome／Edge zip、userscript、`SHA256SUMS`、attestation。2026-12-01 用 `v0.1.0-rc.1` 完整演練：6 個 job 全過，draft pre-release 有 9 個檔案；下載後 SHA-256 相符，`gh attestation verify` 確認由 `release.yml@refs/tags/v0.1.0-rc.1` 建置。正式的 `v0.1.0` tag 在本 PR 合併後打在 `dev` 上（流程相同），演練用的 draft 與 tag 屆時刪除。
+- [x] 下載頁、README 更新；macOS 說明沒有 `xattr`。文件網站新增「下載」頁（平台表含 Android「尚未提供」、macOS／Linux「預覽版」、SHA256 與 attestation 驗證），桌面版、Chrome／Edge、Firefox 頁改成實際檔名與步驟（中英）；README 加上下載與文件連結。`check-site` 檢查建置後的安裝頁沒有 `xattr`。
 - [ ] Demo 腳本在發表用電腦上連續成功跑三次，紀錄寫進腳本。
 - [ ] 備用影片錄好。
 - [ ] CI 全綠。
