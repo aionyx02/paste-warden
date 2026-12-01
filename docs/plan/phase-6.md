@@ -188,8 +188,8 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 - [x] 靶頁三個變體在 localhost 可用，非 localhost 不寫剪貼簿。Playwright 驗證（§6.3.1）；拿掉 localhost 判斷時測試會失敗。
 - [x] `v0.1.0` draft Release：桌面三平台、Chrome／Edge zip、userscript、`SHA256SUMS`、attestation。2026-12-01 用 `v0.1.0-rc.1` 完整演練：6 個 job 全過，draft pre-release 有 9 個檔案；下載後 SHA-256 相符，`gh attestation verify` 確認由 `release.yml@refs/tags/v0.1.0-rc.1` 建置。正式的 `v0.1.0` tag 在本 PR 合併後打在 `dev` 上（流程相同），演練用的 draft 與 tag 屆時刪除。
 - [x] 下載頁、README 更新；macOS 說明沒有 `xattr`。文件網站新增「下載」頁（平台表含 Android「尚未提供」、macOS／Linux「預覽版」、SHA256 與 attestation 驗證），桌面版、Chrome／Edge、Firefox 頁改成實際檔名與步驟（中英）；README 加上下載與文件連結。`check-site` 檢查建置後的安裝頁沒有 `xattr`。
-- [ ] Demo 腳本在發表用電腦上連續成功跑三次，紀錄寫進腳本。
-- [ ] 備用影片錄好。
+- [ ] Demo 腳本在發表用電腦上連續成功跑三次，紀錄寫進腳本。2026-12-01 決定先合併本 PR、打正式 `v0.1.0`，讓演練直接用正式版；本項與下一項在合併後由組員完成（12/06 凍結前），結果另開 PR 回填。
+- [ ] 備用影片錄好。合併後完成，見上一項。
 - [x] CI 全綠。2026-12-01 `0a6eae4`：24 項通過（含 `arena`、`demo`、`desktop` 三平台）。
 
 ## 6.9 已回答的問題（2026-11-28）
