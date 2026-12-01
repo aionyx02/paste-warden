@@ -260,13 +260,74 @@ fn corpus_lint() -> Result<bool> {
         }
     }
 
+    let demo_files = leak_scan_demo(&mut r)?;
+
     println!(
-        "{} cases, {} benign, {} legacy index entries",
+        "{} cases, {} benign, {} legacy index entries, {demo_files} demo files",
         cases.len(),
         benign.len(),
         index.entries.len()
     );
     Ok(r.finish("corpus lint"))
+}
+
+/// Directories under `demo/` that hold generated or third-party files, not our sources.
+const DEMO_SKIP_DIRS: &[&str] = &["node_modules", "test-results", "playwright-report", "dist"];
+/// Source files the demo leak scan reads.
+const DEMO_EXTENSIONS: &[&str] = &["html", "js", "mjs", "ts", "css", "json", "md"];
+
+/// The demo pages (docs/plan/phase-6.md §6.3) hold attack commands too: like the corpus, they
+/// must keep them as fragments, and must not hold anything that looks like a real key. Each
+/// line is checked on its own. Returns how many files were scanned.
+fn leak_scan_demo(r: &mut Report) -> Result<usize> {
+    let root = repo_root().join("demo");
+    let mut files = Vec::new();
+    collect_demo_files(&root, &mut files)?;
+    files.sort();
+    for file in &files {
+        let text = fs::read_to_string(file)?;
+        let rel = file
+            .strip_prefix(repo_root())
+            .unwrap_or(file)
+            .display()
+            .to_string();
+        for (n, line) in text.lines().enumerate() {
+            let here = format!("{rel}:{}", n + 1);
+            if let Some(kind) = looks_like_key(line) {
+                r.err(&here, format!("literal {kind}; build it at run time"));
+            }
+            if looks_like_malicious_command(line) {
+                r.err(
+                    &here,
+                    "line looks like a complete malicious command; keep it in fragments joined at \
+                     run time",
+                );
+            }
+        }
+    }
+    Ok(files.len())
+}
+
+fn collect_demo_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
+    if !dir.is_dir() {
+        return Ok(());
+    }
+    for entry in fs::read_dir(dir)? {
+        let path = entry?.path();
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        if path.is_dir() {
+            if !DEMO_SKIP_DIRS.contains(&name) {
+                collect_demo_files(&path, out)?;
+            }
+        } else if path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| DEMO_EXTENSIONS.contains(&e))
+        {
+            out.push(path);
+        }
+    }
+    Ok(())
 }
 
 /// `ops/<area>.md` plus any `ops/<area>-*.md`, concatenated.

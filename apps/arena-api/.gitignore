@@ -1,0 +1,4 @@
+src/generated/
+.wrangler/
+node_modules/
+.dev.vars

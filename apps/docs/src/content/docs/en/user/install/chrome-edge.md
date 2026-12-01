@@ -7,13 +7,9 @@ sidebar:
 
 PasteWarden is not listed in the Chrome Web Store. You download it from GitHub Releases and load it yourself, so every version can be matched to its source code and build log.
 
-:::caution[In development]
-The extension is being built in Phase 3. Until the first release, the Releases page may not have the file yet.
-:::
-
 ## Steps
 
-1. Download the latest `paste-warden-chrome.zip` from [GitHub Releases](https://github.com/aionyx02/paste-warden/releases).
+1. Download `PasteWarden_<version>_chrome-edge.zip` from [GitHub Releases](https://github.com/aionyx02/paste-warden/releases/latest).
 2. **Extract** the zip into a folder you will keep, for example `Documents/PasteWarden`. The browser keeps loading the extension from that folder.
 3. Go to `chrome://extensions` (Edge: `edge://extensions`).
 4. Turn on **Developer mode** (top right; bottom left in Edge).

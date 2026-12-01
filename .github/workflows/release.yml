@@ -1,0 +1,237 @@
+name: release
+
+# Release CI (docs/plan/phase-6.md §6.4). Pushing a `v*` tag builds every download, writes
+# SHA256SUMS, attests each file's build provenance, and opens a **draft** GitHub Release that a
+# person checks before publishing. Nothing is published automatically.
+#
+#   desktop   Windows msi + nsis, macOS dmg (ad-hoc signed), Linux AppImage + deb
+#   browser   Chrome / Edge zip, userscript (.user.js + .meta.js)
+#
+# `workflow_dispatch` with `dry_run` builds and checksums everything as artifacts but creates no
+# release and no attestation: the rehearsal for a fork or a branch.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build and checksum only; no release, no attestation
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: version check
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+      # One version for desktop, extension and userscript (§6.4). A tag `v0.1.0` or a
+      # pre-release `v0.1.0-rc.1` must name that version.
+      - id: v
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          cargo_v=$(awk '/^\[workspace.package\]/{f=1} f&&/^version *=/{gsub(/"/,"",$3); print $3; exit}' Cargo.toml)
+          ext_v=$(node -p "require('./apps/extension/package.json').version")
+          us_v=$(node -p "require('./apps/userscript/package.json').version")
+          echo "workspace $cargo_v, extension $ext_v, userscript $us_v"
+          if [ "$cargo_v" != "$ext_v" ] || [ "$cargo_v" != "$us_v" ]; then
+            echo "::error::versions differ: workspace $cargo_v, extension $ext_v, userscript $us_v"
+            exit 1
+          fi
+          prerelease=false
+          if [ "$REF_TYPE" = tag ]; then
+            tag_v=${REF_NAME#v}
+            base=${tag_v%%-*}
+            if [ "$base" != "$cargo_v" ]; then
+              echo "::error::tag $REF_NAME does not match version $cargo_v"
+              exit 1
+            fi
+            [ "$tag_v" != "$base" ] && prerelease=true
+          fi
+          echo "version=$cargo_v" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
+  desktop:
+    name: desktop (${{ matrix.os }})
+    needs: version
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: windows-latest
+            bundles: msi,nsis
+            files: |
+              target/release/bundle/msi/*.msi
+              target/release/bundle/nsis/*.exe
+          - os: macos-latest
+            bundles: dmg
+            files: |
+              target/release/bundle/dmg/*.dmg
+          - os: ubuntu-latest
+            bundles: appimage,deb
+            files: |
+              target/release/bundle/appimage/*.AppImage
+              target/release/bundle/deb/*.deb
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install   # rust-toolchain.toml adds wasm32
+      # No cache: a release is built from a clean slate.
+      - name: Linux build dependencies (WebKitGTK 4.1, tray, icons, AppImage)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
+            patchelf libxdo-dev libssl-dev build-essential file
+      - name: wasm-bindgen version (same as the crate in Cargo.lock)
+        id: wbg
+        run: echo "v=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/"/,"",$3); print $3; exit}' Cargo.lock)" >> "$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@${{ steps.wbg.outputs.v }},tauri-cli@2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - name: build the engine and the desktop UI
+        run: |
+          pnpm --filter @paste-warden/core build
+          pnpm --filter @paste-warden/desktop build
+      # Same command as desktop.yml: the release config bundles paste-warden-nmh next to the app.
+      - name: installers (cargo tauri build)
+        working-directory: apps/desktop
+        run: cargo tauri build --ci --bundles ${{ matrix.bundles }} --config src-tauri/tauri.release.conf.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-desktop-${{ runner.os }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+
+  browser:
+    name: browser (Chrome / Edge, userscript)
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: install wasm-bindgen-cli (same version as the crate in Cargo.lock)
+        run: |
+          v=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/"/,"",$3); print $3; exit}' Cargo.lock)
+          curl -sSfL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${v}/wasm-bindgen-${v}-x86_64-unknown-linux-musl.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/wasm-bindgen-${v}-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @paste-warden/core build
+      - run: pnpm --filter @paste-warden/extension exec wxt prepare
+      # Builds the Chrome zip and the userscript (scripts/build.mjs). The Firefox xpi is left
+      # out: unsigned, Firefox release builds refuse it (AMO signing is not set up).
+      - run: pnpm --filter @paste-warden/extension build
+      # The userscript's @updateURL / @downloadURL point at releases/latest/download/ with these
+      # exact names, so they are not versioned. The zip is, like the installers.
+      - name: collect
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          mkdir -p out
+          cp apps/extension/dist/paste-warden-chrome.zip "out/PasteWarden_${VERSION}_chrome-edge.zip"
+          cp apps/extension/dist/paste-warden.user.js out/paste-warden.user.js
+          cp apps/userscript/dist/paste-warden.meta.js out/paste-warden.meta.js
+          grep -q "@version *${VERSION}\$" out/paste-warden.meta.js \
+            || { echo "::error::userscript @version is not ${VERSION}"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-browser
+          path: out/*
+          if-no-files-found: error
+
+  publish:
+    name: checksums, attestations, draft release
+    needs: [version, desktop, browser]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # create the draft release
+      id-token: write        # sign the provenance attestations
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: artifacts
+          merge-multiple: true
+      # Installers arrive in per-bundle folders (msi/, nsis/, deb/, appimage/): flatten them.
+      - name: every download is there, once
+        run: |
+          mkdir dist
+          find artifacts -type f -print0 | while IFS= read -r -d '' f; do
+            name=$(basename "$f")
+            if [ -e "dist/$name" ]; then echo "::error::two files named $name"; exit 1; fi
+            mv "$f" "dist/$name"
+          done
+          cd dist
+          ls -la
+          for pattern in '*.msi' '*-setup.exe' '*.dmg' '*.AppImage' '*.deb' \
+                         '*_chrome-edge.zip' 'paste-warden.user.js' 'paste-warden.meta.js'; do
+            compgen -G "$pattern" > /dev/null || { echo "::error::missing $pattern"; exit 1; }
+          done
+      - name: SHA256SUMS
+        working-directory: dist
+        run: |
+          sha256sum -- * > ../SHA256SUMS
+          mv ../SHA256SUMS .
+          cat SHA256SUMS
+      - name: release notes
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          sed -e "s/{{VERSION}}/${VERSION}/g" -e "s#{{REPO}}#${REPO}#g" .github/release-notes.md > notes.md
+          # Install docs never teach pasting a command to get past Gatekeeper (roadmap §8).
+          if grep -qi xattr notes.md; then echo "::error::release notes mention xattr"; exit 1; fi
+          cat notes.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-dist
+          path: |
+            dist/*
+            notes.md
+      - name: attest build provenance
+        if: github.event_name == 'push'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/*
+      - name: draft release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          flags=(--draft --verify-tag --title "PasteWarden ${TAG}" --notes-file notes.md)
+          [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+          gh release create "$TAG" "${flags[@]}" dist/*

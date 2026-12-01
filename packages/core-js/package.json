@@ -13,7 +13,8 @@
     "./types": {
       "types": "./dist/types.d.ts",
       "default": "./dist/types.js"
-    }
+    },
+    "./wasm": "./dist/wasm/paste_warden_bg.wasm"
   },
   "files": [
     "dist"

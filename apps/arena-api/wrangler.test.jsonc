@@ -1,0 +1,30 @@
+// Tests only (vitest.config.ts), never deployed. The deployed bindings of wrangler.jsonc minus
+// `ai`: miniflare can only proxy Workers AI to the real service, and tests must stay offline, so
+// vitest.config.ts binds a fake `AI` instead. Kept in its own file because a `test` environment
+// inside wrangler.jsonc makes `wrangler types` mark every binding optional.
+// Keep compatibility settings, D1, rate limits and vars in step with wrangler.jsonc.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "paste-warden-arena-api-test",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-23",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "paste-warden-arena",
+      "database_id": "60ad4a89-156c-4230-8834-24d4bd3f134c",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "ratelimits": [
+    { "name": "PLAYER_LIMIT", "namespace_id": "6001", "simple": { "limit": 10, "period": 60 } },
+    { "name": "GLOBAL_LIMIT", "namespace_id": "6002", "simple": { "limit": 600, "period": 60 } }
+  ],
+  "vars": {
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGWSgqtRUnIJW8pG",
+    "ACCESS_TEAM_DOMAIN": "https://pastewarden.cloudflareaccess.com",
+    "ACCESS_AUD": "12b8aa146f9f57cf80671e99d832e56b205491fdaad90b06aeb7ab5873cc66b0",
+    "ALLOWED_ORIGIN": "https://pastewarden.ntust.org"
+  }
+}

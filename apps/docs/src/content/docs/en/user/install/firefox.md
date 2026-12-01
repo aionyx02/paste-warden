@@ -1,29 +1,21 @@
 ---
 title: Firefox
-description: Install PasteWarden in Firefox (xpi).
+description: Using PasteWarden in Firefox.
 sidebar:
   order: 2
 ---
 
-The Firefox build is published as an `.xpi` file on [GitHub Releases](https://github.com/aionyx02/paste-warden/releases).
+Release builds of Firefox only accept add-ons signed by Mozilla, and PasteWarden's Mozilla signature (AMO unlisted) is not done yet, so Releases currently has **no** Firefox xpi.
 
-:::caution[Before signing]
-Mozilla signing (AMO unlisted) arrives in Phase 6. Until then the xpi is **unsigned**, and release Firefox can only load it temporarily: it is removed when the browser restarts.
-:::
+## Use the userscript for now
 
-## Signed builds (from Phase 6)
+Firefox users should install the [userscript](../userscript/): install Violentmonkey or Tampermonkey, then `paste-warden.user.js`. It gives the same in-page protection as the extension (blocking pages that write to the clipboard, asking before secrets are pasted, pastejacking detection) and updates itself.
 
-1. Open the Releases page in Firefox and click `paste-warden-firefox.xpi`.
-2. Firefox asks whether to install it. Click **Add**.
-3. Pin PasteWarden from the extensions menu in the toolbar.
+To protect places outside the browser (the Run dialog, terminals), also install the [desktop app](../desktop/).
 
-## Unsigned test builds
+## The signed build, later
 
-1. Download `paste-warden-firefox.xpi`.
-2. Go to `about:debugging#/runtime/this-firefox`.
-3. Click **Load Temporary Add-on…** and pick the xpi.
-
-Temporary add-ons disappear when Firefox restarts. Firefox Developer Edition and Nightly can install unsigned builds permanently after setting `xpinstall.signatures.required` to `false` in `about:config`; release Firefox ignores that setting.
+Once signing is done, Releases will include an `.xpi`: click it in Firefox and choose **Add**. This page will be updated then.
 
 ## Permissions
 

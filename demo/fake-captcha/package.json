@@ -1,0 +1,20 @@
+{
+  "name": "demo-fake-captcha",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Harmless ClickFix target page for the PasteWarden demo (docs/plan/phase-6.md §6.3). Writes the clipboard only on localhost.",
+  "type": "module",
+  "scripts": {
+    "serve": "node serve.mjs",
+    "lint": "biome check . && tsc --noEmit",
+    "test": "node --test \"test/*.test.mjs\"",
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
+    "@paste-warden/core": "workspace:*",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^24.19.2",
+    "typescript": "^7.0.2"
+  }
+}

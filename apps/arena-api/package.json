@@ -1,0 +1,27 @@
+{
+  "name": "@paste-warden/arena-api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "PasteWarden bypass arena API (phase-6.md §6.2): Cloudflare Worker + D1, scores submissions with the WASM engine.",
+  "type": "module",
+  "scripts": {
+    "engine": "node scripts/copy-engine.mjs",
+    "dev": "node scripts/copy-engine.mjs && pnpm run build:page && wrangler dev",
+    "types": "wrangler types --strict-vars=false",
+    "lint": "node scripts/copy-engine.mjs && biome check . && tsc --noEmit",
+    "test": "node scripts/copy-engine.mjs && pnpm run build:page && vitest run",
+    "deploy": "node scripts/copy-engine.mjs && pnpm run build:page && wrangler deploy",
+    "build:page": "pnpm --filter @paste-warden/arena build"
+  },
+  "dependencies": {
+    "@paste-warden/core": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
+    "@cloudflare/vitest-plugin": "^1.9.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1",
+    "wrangler": "^4.168.0"
+  }
+}

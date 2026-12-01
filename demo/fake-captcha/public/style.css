@@ -1,0 +1,165 @@
+/* Follows the system theme; the presenter can force one ([data-theme]). */
+:root {
+  color-scheme: light dark;
+  --bg: #f6f7f9;
+  --card: #ffffff;
+  --fg: #1c2024;
+  --muted: #60646c;
+  --line: #d9d9e0;
+  --accent: #0d74ce;
+  --warn-bg: #fff4d5;
+  --warn-fg: #4f3422;
+  font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans TC", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111113;
+    --card: #18191b;
+    --fg: #edeef0;
+    --muted: #b0b4ba;
+    --line: #363a3f;
+    --accent: #70b8ff;
+    --warn-bg: #302008;
+    --warn-fg: #ffe7b3;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111113;
+  --card: #18191b;
+  --fg: #edeef0;
+  --muted: #b0b4ba;
+  --line: #363a3f;
+  --accent: #70b8ff;
+  --warn-bg: #302008;
+  --warn-fg: #ffe7b3;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--fg);
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  align-items: center;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.controls label {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+.badge {
+  font-weight: 600;
+  color: var(--fg);
+}
+main {
+  flex: 1;
+  width: min(34rem, 100% - 2rem);
+  margin: 4rem auto 2rem;
+}
+h1 {
+  font-size: 1.75rem;
+  margin: 0 0 0.5rem;
+}
+.lead,
+.hint {
+  color: var(--muted);
+}
+.check {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 2rem;
+  padding: 1rem 1.25rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+.box {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.25rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+.box:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 0.25rem;
+}
+.tick {
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 2px solid var(--line);
+  border-radius: 0.25rem;
+  background: var(--card);
+}
+.tick {
+  display: grid;
+  place-items: center;
+}
+.box[aria-pressed="true"] .tick {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.box[aria-pressed="true"] .tick::after {
+  content: "✓";
+  color: var(--card);
+  font-weight: 700;
+}
+.brand {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.steps {
+  margin-top: 1.5rem;
+  padding: 1rem 1.25rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+.steps h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.5rem;
+}
+.steps ol {
+  font-size: 1.15rem;
+  line-height: 1.9;
+}
+.notice {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+footer {
+  padding: 1rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-align: center;
+}
+footer p {
+  max-width: 48rem;
+  margin: 0 auto;
+}
