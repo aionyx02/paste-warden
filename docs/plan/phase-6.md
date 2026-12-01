@@ -146,6 +146,15 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 - macOS 的安裝說明照 roadmap §8：只教圖形介面的「強制打開」，**不教 `xattr`**（`check-content.mjs` 已經會檢查）。
 - 版本號：`0.1.0`，桌面、擴充功能、userscript 同一個版本。
 
+### 6.4.1 實作紀錄（2026-12-01，`.github/workflows/release.yml`）
+
+- **流程**：`version`（tag 的版本必須等於 workspace、擴充功能、userscript 的版本；`v0.1.0-rc.N` 這類預發行 tag 也接受，Release 會標成 pre-release）→ `desktop`（三個 OS）與 `browser` 平行 → `publish`（攤平檔案、確認 8 個檔案都在而且不重名、`SHA256SUMS`、每個檔案的 attestation、建立 **draft** Release）。
+- **不用 `tauri-action`**（和上面的規格不同）：桌面版沿用 `desktop.yml` 已經驗證過的 `cargo tauri build --config src-tauri/tauri.release.conf.json`（會把 `paste-warden-nmh` 一起打包）。`tauri-action` 會直接上傳到 Release，但 `SHA256SUMS` 和 attestation 需要所有檔案先集中在同一個 job，所以改成上傳 artifact，再由 `publish` 統一處理。
+- **檔名**：安裝檔用 Tauri 的預設檔名（例如 `PasteWarden_0.1.0_x64-setup.exe`）；Chrome／Edge zip 改名成 `PasteWarden_<版本>_chrome-edge.zip`；userscript 維持 `paste-warden.user.js`、`paste-warden.meta.js`，因為它的 `@updateURL`／`@downloadURL` 指向 `releases/latest/download/` 底下的這兩個檔名。
+- **不放 Firefox xpi**：沒有 AMO 簽章的 xpi，Firefox 正式版裝不起來。Firefox 使用者先用 userscript。
+- **Release notes**：`.github/release-notes.md` 範本，替換版本與 repo；macOS 只教圖形介面的「強制打開」，workflow 會檢查內容不含 `xattr`。`gh attestation verify` 只寫成給開發者的選用驗證，不放進安裝步驟（安裝說明永遠不叫使用者在終端機貼指令）。
+- **演練**：`workflow_dispatch` 的 `dry_run` 會建置、檢查、算 `SHA256SUMS` 並上傳成 artifact，但不建立 Release、不產生 attestation。只有在預設分支上才能手動觸發，所以合併前的演練用 `v0.1.0-rc.1` tag（產生 draft pre-release，看完可以刪除）。本機已用 CI 產出的真實安裝檔模擬 `publish` 的步驟：8 個檔案與 `SHA256SUMS` 正確，少檔或重名會失敗。
+
 ## 6.5 Demo 腳本（`docs/demo/script.md`）
 
 三個場景，總長約 12 分鐘，每一步寫明操作、預期畫面、失敗時的備案：
