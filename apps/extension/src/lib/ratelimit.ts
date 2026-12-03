@@ -6,8 +6,12 @@
 
 /** Block records and verdicts forwarded to the desktop app, per tab per minute. */
 export const MAX_RECORDS_PER_MINUTE = 10;
-/** Blocked dialogs shown, per tab: at most one in this many ms. */
-export const MIN_DIALOG_INTERVAL_MS = 2_000;
+/**
+ * Blocked dialogs shown per tab within DIALOG_WINDOW_MS. A short burst is normal (a user
+ * copying twice, a page and its iframe); a page looping writeText is not.
+ */
+export const MAX_DIALOGS_PER_WINDOW = 3;
+export const DIALOG_WINDOW_MS = 10_000;
 /** Keys remembered before the oldest are dropped (closed tabs). */
 const MAX_KEYS = 256;
 

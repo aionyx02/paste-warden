@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_RECORDS_PER_MINUTE, RateLimiter } from '../src/lib/ratelimit';
+import {
+  DIALOG_WINDOW_MS,
+  MAX_DIALOGS_PER_WINDOW,
+  MAX_RECORDS_PER_MINUTE,
+  RateLimiter,
+} from '../src/lib/ratelimit';
 
 describe('RateLimiter', () => {
   it('allows up to the limit per key and window, then refuses', () => {
@@ -12,11 +17,11 @@ describe('RateLimiter', () => {
     expect(r.allow(1, 60_000)).toBe(true);
   });
 
-  it('a dialog limiter allows one per interval', () => {
-    const r = new RateLimiter(1, 2_000);
-    expect(r.allow(7, 0)).toBe(true);
-    expect(r.allow(7, 1_999)).toBe(false);
-    expect(r.allow(7, 2_000)).toBe(true);
+  it('the dialog limiter allows a short burst, then waits for the window', () => {
+    const r = new RateLimiter(MAX_DIALOGS_PER_WINDOW, DIALOG_WINDOW_MS);
+    for (let i = 0; i < MAX_DIALOGS_PER_WINDOW; i++) expect(r.allow(7, i * 100)).toBe(true);
+    expect(r.allow(7, 1_000)).toBe(false);
+    expect(r.allow(7, DIALOG_WINDOW_MS)).toBe(true);
   });
 
   it('forgets the oldest keys instead of growing without bound', () => {

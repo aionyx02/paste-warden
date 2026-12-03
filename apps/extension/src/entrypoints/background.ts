@@ -10,7 +10,12 @@ import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import type { ToBackground, ToContent, ToOffscreen } from '../lib/messages';
 import { NATIVE_KEY, NativeLink, NMH_NAME } from '../lib/native';
-import { MAX_RECORDS_PER_MINUTE, MIN_DIALOG_INTERVAL_MS, RateLimiter } from '../lib/ratelimit';
+import {
+  DIALOG_WINDOW_MS,
+  MAX_DIALOGS_PER_WINDOW,
+  MAX_RECORDS_PER_MINUTE,
+  RateLimiter,
+} from '../lib/ratelimit';
 import {
   type BlockRecord,
   isBlockRecord,
@@ -112,7 +117,7 @@ export default defineBackground(() => {
   });
 
   const records = new RateLimiter(MAX_RECORDS_PER_MINUTE, 60_000);
-  const dialogs = new RateLimiter(1, MIN_DIALOG_INTERVAL_MS);
+  const dialogs = new RateLimiter(MAX_DIALOGS_PER_WINDOW, DIALOG_WINDOW_MS);
 
   browser.runtime.onMessage.addListener((raw: unknown, sender) => {
     if (sender.id !== browser.runtime.id) return undefined;
