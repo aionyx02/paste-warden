@@ -49,7 +49,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup show active-toolchain || rustup toolchain install   # rust-toolchain.toml adds wasm32
       - uses: Swatinem/rust-cache@v2
       - name: install wasm-bindgen-cli (same version as the crate in Cargo.lock)
@@ -58,8 +58,8 @@ jobs:
           curl -sSfL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${v}/wasm-bindgen-${v}-x86_64-unknown-linux-musl.tar.gz" \
             | tar -xz -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/wasm-bindgen-${v}-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: pnpm
@@ -80,7 +80,7 @@ jobs:
 
       - name: build (Chrome zip, Firefox xpi, userscript)
         run: pnpm --filter @paste-warden/extension build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: paste-warden-browser
           path: |
@@ -97,7 +97,7 @@ jobs:
         run: pnpm --filter @paste-warden/extension e2e
       - name: e2e — userscript (Chromium + Firefox × 3 CSPs)
         run: pnpm --filter @paste-warden/userscript e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report
