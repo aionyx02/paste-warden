@@ -12,7 +12,11 @@ on:
     # PRs run only when something this workflow builds or tests changed; pushes to
     # dev / main always run (the required check is ci.yml's build-test).
     paths:
-      - 'crates/**'
+      - 'crates/core/**'
+      - 'crates/rules/**'
+      - 'crates/i18n/**'
+      - 'crates/report/**'
+      - 'crates/py/**'
       - 'rules/**'
       - 'locales/**'
       - 'Cargo.toml'
