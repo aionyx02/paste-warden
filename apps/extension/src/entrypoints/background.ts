@@ -10,6 +10,7 @@ import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import type { ToBackground, ToContent, ToOffscreen } from '../lib/messages';
 import { NATIVE_KEY, NativeLink, NMH_NAME } from '../lib/native';
+import { MAX_RECORDS_PER_MINUTE, MIN_DIALOG_INTERVAL_MS, RateLimiter } from '../lib/ratelimit';
 import {
   type BlockRecord,
   isBlockRecord,
@@ -110,6 +111,9 @@ export default defineBackground(() => {
     if (p.permissions?.includes('nativeMessaging')) void native.probe(true);
   });
 
+  const records = new RateLimiter(MAX_RECORDS_PER_MINUTE, 60_000);
+  const dialogs = new RateLimiter(1, MIN_DIALOG_INTERVAL_MS);
+
   browser.runtime.onMessage.addListener((raw: unknown, sender) => {
     if (sender.id !== browser.runtime.id) return undefined;
     const msg = raw as ToBackground & { target?: string };
@@ -117,6 +121,8 @@ export default defineBackground(() => {
     switch (msg.type) {
       case 'record':
         if (!isBlockRecord(msg.record)) return undefined;
+        // A page looping writeText must not flood the list or spawn native hosts.
+        if (!records.allow(sender.tab?.id ?? -1, Date.now())) return Promise.resolve(false);
         if (msg.verdict) void native.sendVerdict(msg.verdict, msg.record.domain);
         return appendRecord(msg.record).then(() => true);
       case 'native-status':
@@ -127,6 +133,9 @@ export default defineBackground(() => {
       case 'present-warning': {
         const tabId = sender.tab?.id;
         if (tabId === undefined) return Promise.resolve(false);
+        if (msg.type === 'present-blocked' && !dialogs.allow(tabId, Date.now())) {
+          return Promise.resolve(false);
+        }
         const out: ToContent =
           msg.type === 'present-blocked'
             ? {

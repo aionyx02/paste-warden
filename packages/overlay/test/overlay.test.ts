@@ -238,3 +238,83 @@ describe('strings and theme', () => {
       for (const v of Object.values(s)) expect(v.length).toBeGreaterThan(0);
   });
 });
+
+describe('clickjacking guard on risky buttons (audit 2026-12-03)', () => {
+  const guarded = { trustedEventsOnly: false, armDelayMs: 0, occlusionGuard: true } as const;
+  const mouse = (b: HTMLElement | null) =>
+    b?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+  const keyboard = (b: HTMLElement | null) =>
+    b?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
+
+  it('without IntersectionObserver v2, only keyboard activation counts, with a hint', async () => {
+    const result = showClipboardBlocked(en.clickfix, {
+      ...guarded,
+      locale: 'en',
+      url: 'https://example.invalid/',
+    });
+    expect(q('.kb')?.textContent).toContain('press Tab');
+    mouse(button("I'm sure it's safe, allow once"));
+    expect(document.querySelector('paste-warden-overlay')).not.toBeNull();
+    keyboard(button("I'm sure it's safe, allow once"));
+    await expect(result).resolves.toBe('allow-once');
+  });
+
+  it('"paste original" follows the same rule', async () => {
+    const result = showPasteConfirm(en.secrets, { ...guarded, locale: 'en' });
+    mouse(button('Paste original'));
+    expect(document.querySelector('paste-warden-overlay')).not.toBeNull();
+    keyboard(button('Paste original'));
+    await expect(result).resolves.toBe('original');
+  });
+
+  it('with IntersectionObserver v2, a mouse click counts only while unobstructed', async () => {
+    const observers: { cb: IntersectionObserverCallback; disconnected: boolean }[] = [];
+    class FakeIO {
+      cb: IntersectionObserverCallback;
+      disconnected = false;
+      constructor(cb: IntersectionObserverCallback) {
+        this.cb = cb;
+        observers.push(this);
+      }
+      observe() {}
+      disconnect() {
+        this.disconnected = true;
+      }
+    }
+    class FakeEntry {}
+    Object.defineProperty(FakeEntry.prototype, 'isVisible', { value: false });
+    vi.stubGlobal('IntersectionObserver', FakeIO);
+    vi.stubGlobal('IntersectionObserverEntry', FakeEntry);
+    try {
+      const result = showClipboardBlocked(en.clickfix, {
+        ...guarded,
+        locale: 'en',
+        url: 'https://example.invalid/',
+      });
+      expect(q('.kb')).toBeNull();
+      const allow = button("I'm sure it's safe, allow once");
+      const report = (isVisible: boolean) =>
+        observers[0]?.cb([{ isVisible } as unknown as IntersectionObserverEntry], {} as never);
+      report(false); // a page popover covers the button
+      mouse(allow);
+      expect(document.querySelector('paste-warden-overlay')).not.toBeNull();
+      report(true);
+      mouse(allow);
+      await expect(result).resolves.toBe('allow-once');
+      expect(observers[0]?.disconnected).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('is on by default when only trusted events count', async () => {
+    const result = showClipboardBlocked(en.clickfix, {
+      armDelayMs: 0,
+      locale: 'en',
+      url: 'https://example.invalid/',
+    });
+    expect(q('.kb')).not.toBeNull();
+    button('Keep blocked')?.click();
+    await expect(result).resolves.toBe('keep-blocked');
+  });
+});

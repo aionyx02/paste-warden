@@ -52,6 +52,8 @@
 | T17 | 網頁偽造或攔截 MAIN world 與 content script 之間的 `CustomEvent` 通道（看到判定、送假請求） | Spoofing / Info disclosure | 通道只傳「要判定的文字」與「判定結果」，不傳機密原文或設定；判定以 isolated world 為準；事件名稱每頁隨機；已配對但沒有回應時 fail closed（擋下寫入） | 3 ✅ |
 | T18 | 網頁從 iframe 取得未被 hook 的原生 `clipboard` 函式，繞過寫入攔截 | Evasion | `all_frames` + `match_origin_as_fallback` 注入所有 frame；同源子 frame 在取用 `contentWindow` 或插入時補 hook。**已知缺口**：直接用 `frames[i]`、`innerHTML` 插入後立刻取用；Firefox 未驗證 `match_origin_as_fallback`。桌面版和執行入口警告是第二道防線 | 3 ⚠️ |
 | T16 | 擴充功能和桌面程式的互通管道被冒用 | Spoofing | Native Messaging 只接受已知的 extension ID；訊息不含機密原文 | 4 |
+| T19 | 網頁在攔截對話框上方疊一層 top-layer 元素（popover，`pointer-events:none`），畫假按鈕騙使用者按下「允許一次」或「貼上原文」（點擊劫持） | Elevation | 這兩顆按鈕在 Chromium 只有 IntersectionObserver v2 回報「沒被遮住」時才接受滑鼠點擊；不支援的瀏覽器只接受鍵盤（Tab 再按空白鍵），並顯示提示。網頁不需使用者手勢就能觸發的攔截流程（紀錄、轉送給桌面版、開對話框）依分頁限速（2026-12-03 安全檢查） | 3 |
+| T20 | userscript 遇到網頁刻意設定的嚴格 CSP（`script-src 'self'`、沒有 nonce），MAIN world 的 hook 注入失敗；或延遲注入時，網頁先聽到頻道名稱並偽造回覆 | Evasion / Spoofing | MAIN 端收到兩個回覆時取較嚴格的（block 優先），偽造的 allow 蓋不掉真正的 block。**已知缺口**：CSP 讓注入完全失敗時，userscript 攔不到 `navigator.clipboard.writeText`；Violentmonkey／Tampermonkey 的 `@inject-into page` 較可靠，擴充功能不受影響。桌面版和執行入口警告是第二道防線 | 3 ⚠️ |
 
 ## 4. 不在防護範圍內
 

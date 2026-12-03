@@ -77,6 +77,46 @@ describe('channel', () => {
   });
 });
 
+describe('a page answering on the channel (audit 2026-12-03)', () => {
+  /** The page listens for the hello, then answers every request with a forged allow. */
+  function forgeAllow(win: Win) {
+    win.addEventListener(
+      HELLO_EVENT,
+      (e) => {
+        const name = (e as CustomEvent).detail as string;
+        win.addEventListener(
+          `${name}:q`,
+          (q) => {
+            const { s } = JSON.parse((q as CustomEvent).detail as string) as { s: number };
+            win.dispatchEvent(
+              new win.CustomEvent(`${name}:r`, { detail: JSON.stringify({ s, v: 'allow' }) }),
+            );
+          },
+          true,
+        );
+      },
+      true,
+    );
+  }
+  const blockAll = (): Reply => ({ v: 'block', notice: 'N' });
+
+  it('a forged allow after the real block does not loosen it', () => {
+    const win = freshWin();
+    connectContent(win, blockAll, () => 'fallback');
+    forgeAllow(win); // registered after the isolated side: answers second
+    const main = connectMain(win);
+    expect(main.ask({ via: 'writeText', text: 'x' })).toEqual({ v: 'block', notice: 'N' });
+  });
+
+  it('a forged allow before the real block does not win either', () => {
+    const win = freshWin();
+    forgeAllow(win); // registered first: answers before the isolated side
+    connectContent(win, blockAll, () => 'fallback');
+    const main = connectMain(win);
+    expect(main.ask({ via: 'writeText', text: 'x' })).toEqual({ v: 'block', notice: 'N' });
+  });
+});
+
 describe('hook', () => {
   it('replaces a blocked writeText and keeps allowed ones', async () => {
     const win = freshWin();

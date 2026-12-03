@@ -18,3 +18,4 @@ ui-overlay-paste-original = 貼上原文
 ui-overlay-paste-cancel = 取消
 ui-overlay-paste-hint = Enter 貼上遮罩版，Esc 取消
 ui-overlay-blocked-hint = Esc 繼續封鎖
+ui-overlay-keyboard-only = 這個瀏覽器無法確認按鈕沒有被網頁蓋住，請按 Tab 移到紅色按鈕再按空白鍵。

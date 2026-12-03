@@ -83,8 +83,11 @@ export function connectMain(win: Window & typeof globalThis): { ask: Ask; wait: 
       if (!d) return;
       const reply = toReply(d);
       if (!reply) return;
-      if (typeof d.s === 'number' && current && current.s === d.s) current.reply = reply;
-      else if (typeof d.id === 'number') {
+      // A page that hears the request can answer too (e.g. after a late userscript inject).
+      // Never let a second answer loosen the first: of two replies the stricter one wins.
+      if (typeof d.s === 'number' && current && current.s === d.s) {
+        if (!current.reply || current.reply.v !== 'block') current.reply = reply;
+      } else if (typeof d.id === 'number') {
         const done = waiting.get(d.id);
         waiting.delete(d.id);
         done?.(reply);
