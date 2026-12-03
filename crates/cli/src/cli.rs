@@ -146,24 +146,50 @@ pub enum HookCommand {
     },
 }
 
+/// Exit code that makes Claude Code block a tool call (any other non-zero
+/// code lets it through: a hook must never fail open).
+pub const EXIT_CLAUDE_BLOCK: u8 = 2;
+
+/// Is this `paste-warden … hook claude-code …`? Looked up on the raw arguments
+/// so it also holds when they do not parse.
+fn is_claude_hook(args: &[std::ffi::OsString]) -> bool {
+    let hook = args.iter().position(|a| a == "hook");
+    hook.is_some_and(|i| args.iter().skip(i + 1).any(|a| a == "claude-code"))
+        && !args.iter().any(|a| a == "install" || a == "uninstall")
+}
+
 /// Parses `args` and runs; returns the process exit code. Usage errors exit
-/// with 3 (2 means "quarantine" for `scan`).
+/// with 3 (2 means "quarantine" for `scan`). For `hook claude-code`, a usage
+/// error or a panic anywhere exits with [`EXIT_CLAUDE_BLOCK`] instead, so a
+/// broken or mismatched hook blocks rather than lets every tool call through.
 pub fn main_with_args<I, T>(args: I) -> u8
 where
     I: IntoIterator<Item = T>,
     T: Into<std::ffi::OsString> + Clone,
 {
-    let cli = match Cli::try_parse_from(args) {
+    let args: Vec<std::ffi::OsString> = args.into_iter().map(Into::into).collect();
+    let claude_hook = is_claude_hook(&args);
+    let cli = match Cli::try_parse_from(&args) {
         Ok(c) => c,
         Err(e) => {
             let _ = e.print();
             return match e.kind() {
                 clap::error::ErrorKind::DisplayHelp | clap::error::ErrorKind::DisplayVersion => 0,
+                _ if claude_hook => EXIT_CLAUDE_BLOCK,
                 _ => EXIT_ERROR,
             };
         }
     };
-    run(cli)
+    if !claude_hook {
+        return run(cli);
+    }
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(cli))) {
+        Ok(code) => code,
+        Err(_) => {
+            err("PasteWarden: the hook failed; blocking this tool call.");
+            EXIT_CLAUDE_BLOCK
+        }
+    }
 }
 
 fn out(s: &str) {

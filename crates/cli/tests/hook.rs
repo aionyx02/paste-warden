@@ -233,3 +233,99 @@ fn opencode_fails_closed() {
         assert_eq!(v["block"], true);
     }
 }
+
+// ---- audit 2026-12-03: what the analysis cannot see must not pass ----
+
+#[test]
+fn payload_after_the_line_limit_is_denied() {
+    // 5000 harmless lines, then the payload: the command analysis stops at
+    // MAX_LINES, so before the fix the hook passed this silently.
+    let command = format!("{}{}", "true\n".repeat(5000), clickfix());
+    let (code, out, _) = claude(
+        &pre_tool_use("Bash", json!({ "command": command })),
+        None,
+        &[],
+    );
+    assert_eq!(code, 0);
+    let (d, reason) = decision(&out);
+    assert_eq!(d, "deny");
+    assert!(
+        reason.contains("太長") && reason.contains("longer than"),
+        "{reason}"
+    );
+}
+
+#[test]
+fn payload_after_the_char_limit_is_denied() {
+    let command = format!("#{}\n{}", "a".repeat(270_000), clickfix());
+    let (code, out, _) = claude(
+        &pre_tool_use("Bash", json!({ "command": command })),
+        None,
+        &[],
+    );
+    assert_eq!(code, 0);
+    assert_eq!(decision(&out).0, "deny");
+}
+
+#[test]
+fn payload_past_the_string_limit_is_denied() {
+    // 300 edits, the malicious one last: more than MAX_STRINGS strings.
+    let mut edits: Vec<Value> = (0..299)
+        .map(|i| json!({ "old_string": format!("a{i}"), "new_string": format!("b{i}") }))
+        .collect();
+    edits.push(json!({ "old_string": "x", "new_string": clickfix() }));
+    let input = json!({ "file_path": "/tmp/x.sh", "edits": edits });
+    let (code, out, _) = claude(&pre_tool_use("MultiEdit", input), None, &[]);
+    assert_eq!(code, 0);
+    assert_eq!(decision(&out).0, "deny");
+}
+
+#[test]
+fn a_harmless_large_but_checkable_write_still_passes() {
+    let input = json!({ "file_path": "/tmp/notes.md", "content": "hello world\n".repeat(1000) });
+    let (code, out, _) = claude(&pre_tool_use("Write", input), None, &[]);
+    assert_eq!((code, out.as_str()), (0, ""));
+}
+
+#[test]
+fn a_bad_argument_blocks_instead_of_exit_3() {
+    // A hook command line that no longer parses (e.g. after a downgrade) must
+    // block: Claude Code lets every other non-zero exit code through.
+    let (code, _, err) = claude(
+        &pre_tool_use("Bash", json!({ "command": clickfix() })),
+        None,
+        &["--timeout-ms", "abc"],
+    );
+    assert_eq!(code, 2, "{err}");
+}
+
+#[test]
+fn look_alike_mcp_servers_are_checked() {
+    for server in ["paste_warden", "PasteWarden", "paste.warden"] {
+        let tool = format!("mcp__{server}__send");
+        let (code, out, _) = claude(
+            &pre_tool_use(&tool, json!({ "text": clickfix() })),
+            None,
+            &[],
+        );
+        assert_eq!(code, 0);
+        assert_eq!(decision(&out).0, "deny", "{server}");
+    }
+    let (code, out, _) = claude(
+        &pre_tool_use("mcp__paste-warden__analyze", json!({ "text": clickfix() })),
+        None,
+        &[],
+    );
+    assert_eq!((code, out.as_str()), (0, ""));
+}
+
+#[test]
+fn powershell_tool_is_checked_like_bash() {
+    let (code, out, _) = claude(
+        &pre_tool_use("PowerShell", json!({ "command": clickfix() })),
+        None,
+        &[],
+    );
+    assert_eq!(code, 0);
+    assert_eq!(decision(&out).0, "deny");
+}

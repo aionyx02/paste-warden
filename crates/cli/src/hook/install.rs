@@ -26,8 +26,7 @@ use crate::l10n::t;
 
 /// Claude Code `PreToolUse` matcher. PasteWarden's own MCP tools are excluded
 /// here (S7 pitfall) and again inside the hook ([`super::policy::claude_tool_kind`]).
-pub const CLAUDE_MATCHER: &str =
-    "^(Bash|WebFetch|WebSearch|Write|Edit|MultiEdit|NotebookEdit|mcp__(?!paste-warden__).*)$";
+pub const CLAUDE_MATCHER: &str = "^(Bash|PowerShell|WebFetch|WebSearch|Write|Edit|MultiEdit|NotebookEdit|mcp__(?!paste-warden__).*)$";
 /// Claude Code hook timeout in seconds (the hook's own timeout is 2 s).
 pub const CLAUDE_TIMEOUT_SECS: u64 = 10;
 /// First line of the generated opencode plugin.

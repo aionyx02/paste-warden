@@ -5,16 +5,19 @@
 //! (zh-TW then en) and never contain the analyzed text: only rendered message
 //! ids, risk scores and masked secrets (P3/P4).
 
+use paste_warden_core::command::{MAX_LINES, MAX_SCANNED_CHARS};
+use paste_warden_core::limits::MAX_ANALYZED_CHARS;
 use paste_warden_core::{Action, Arg, Context, Engine, Level, Report};
 use paste_warden_i18n::Localizer;
 use serde_json::Value;
 
 use crate::l10n::{Bilingual, t};
 
-/// At most this many strings of a tool input are analyzed.
+/// At most this many strings of a tool input are analyzed. A tool input with
+/// more is denied: what is not analyzed must not pass (fail closed).
 pub const MAX_STRINGS: usize = 256;
-/// At most this many chars (summed over all strings) are analyzed; the engine
-/// itself reads at most 1 Mi chars per string.
+/// At most this many chars (summed over all strings) are analyzed; more is
+/// denied, like [`MAX_STRINGS`].
 pub const MAX_TOTAL_CHARS: usize = 4 << 20;
 /// At most this many reasons are listed in a hook reason.
 pub const MAX_REASONS: usize = 3;
@@ -65,6 +68,19 @@ impl Guard {
         self.engine.analyze(text, &Context::default())
     }
 
+    /// `text` is longer than the command analysis reads (the engine scans at
+    /// most [`MAX_SCANNED_CHARS`] chars and [`MAX_LINES`] lines, the secret
+    /// scan [`MAX_ANALYZED_CHARS`]): a payload after the cut would be invisible.
+    fn too_large(text: &str) -> bool {
+        let limit = MAX_SCANNED_CHARS.min(MAX_ANALYZED_CHARS);
+        text.chars().nth(limit).is_some()
+            || text.bytes().filter(|&b| b == b'\n').count() >= MAX_LINES
+    }
+
+    fn deny_too_large(&self) -> Decision {
+        Decision::Deny(self.l10n.render(|l| t(l, "cli-hook-deny-too-large", &[])))
+    }
+
     /// Decision for a tool call.
     pub fn decide_tool(&self, kind: ToolKind, input: &Value) -> Decision {
         match kind {
@@ -101,6 +117,9 @@ impl Guard {
     }
 
     fn decide_shell(&self, command: &str) -> Decision {
+        if Self::too_large(command) {
+            return self.deny_too_large();
+        }
         let r = self.analyze(command);
         if !r.secrets.is_empty() && sends_data(command) {
             return self.deny_secrets(std::slice::from_ref(&r));
@@ -138,14 +157,18 @@ impl Guard {
         fallback: impl Fn(&Self, &Report) -> Decision,
     ) -> Decision {
         let mut texts = Vec::new();
-        collect_strings(input, &mut texts);
+        if !collect_strings(input, &mut texts) {
+            return self.deny_too_large();
+        }
         let mut budget = MAX_TOTAL_CHARS;
         let mut reports = Vec::new();
         for s in texts {
-            if budget == 0 {
-                break;
+            // Fail closed: a string the analysis would cut, or one past the
+            // total budget, denies the whole call instead of being skipped.
+            let n = s.chars().count();
+            if (commands && Self::too_large(s)) || n > budget || n > MAX_ANALYZED_CHARS {
+                return self.deny_too_large();
             }
-            let n = s.chars().count().min(budget);
             budget -= n;
             reports.push(self.analyze(s));
         }
@@ -252,26 +275,27 @@ pub fn sends_data(command: &str) -> bool {
         || lower.contains("/dev/tcp/")
 }
 
-/// Every string value in `v` (depth-first, at most [`MAX_STRINGS`]).
-pub fn collect_strings<'a>(v: &'a Value, out: &mut Vec<&'a str>) {
+/// Every string value in `v` (depth-first). Returns false, with at most
+/// [`MAX_STRINGS`] collected, when `v` holds more strings than that.
+pub fn collect_strings<'a>(v: &'a Value, out: &mut Vec<&'a str>) -> bool {
     let mut stack = vec![v];
     while let Some(v) = stack.pop() {
-        if out.len() >= MAX_STRINGS {
-            return;
-        }
         match v {
+            Value::String(_) if out.len() >= MAX_STRINGS => return false,
             Value::String(s) => out.push(s),
             Value::Array(a) => stack.extend(a.iter().rev()),
             Value::Object(o) => stack.extend(o.values().rev()),
             _ => {}
         }
     }
+    true
 }
 
 /// Claude Code tool name → kind.
 pub fn claude_tool_kind(name: &str) -> ToolKind {
     match name {
-        "Bash" => ToolKind::Shell,
+        // `PowerShell`: the shell tool Claude Code can use on Windows.
+        "Bash" | "PowerShell" => ToolKind::Shell,
         "WebFetch" | "WebSearch" => ToolKind::Fetch,
         "Write" | "Edit" | "MultiEdit" | "NotebookEdit" => ToolKind::Write,
         _ => match name.strip_prefix("mcp__") {
@@ -298,13 +322,10 @@ pub fn opencode_tool_kind(name: &str) -> ToolKind {
 
 const OWN_OPENCODE_PREFIXES: &[&str] = &["paste-warden_", "paste_warden_", "pastewarden_"];
 
+/// Exactly the name `paste-warden hook install` registers. A look-alike
+/// (`paste_warden`, `PasteWarden`) is a third-party server and is checked.
 fn is_own_server(server: &str) -> bool {
-    let norm: String = server
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric())
-        .collect::<String>()
-        .to_ascii_lowercase();
-    norm == "pastewarden"
+    server == OWN_MCP_SERVER
 }
 
 #[cfg(test)]
@@ -328,9 +349,11 @@ mod tests {
             claude_tool_kind("mcp__paste-warden__analyze"),
             ToolKind::Ignored
         );
+        // Claude Code keeps the hyphen (docs/integrations/agent-hooks.md, test
+        // c): a look-alike server name is someone else's and is checked.
         assert_eq!(
             claude_tool_kind("mcp__paste_warden__mask"),
-            ToolKind::Ignored
+            ToolKind::External
         );
         assert_eq!(
             claude_tool_kind("mcp__github__create_issue"),

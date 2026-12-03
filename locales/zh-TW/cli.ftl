@@ -26,6 +26,7 @@ cli-hook-deny-command = PasteWarden 已攔截：這個指令被判定為惡意�
 cli-hook-ask-command = PasteWarden 提醒：這個指令可能有風險（風險分數 { $score }/100）。原因：{ $reasons }。請使用者確認後再執行。
 cli-hook-deny-content = PasteWarden 已攔截：要寫入或傳給工具的內容含有惡意指令。原因：{ $reasons }。請停止並告知使用者。
 cli-hook-deny-secret = PasteWarden 已攔截：這個工具呼叫會把機密送出去（{ $secrets }）。請改用遮罩後的內容，或請使用者自行處理。
+cli-hook-deny-too-large = PasteWarden 已攔截：這個工具呼叫的內容太長，超過能檢查的範圍（單一指令或字串最多 256 Ki 字、4000 行，整個呼叫最多 256 個字串、4 Mi 字）。沒檢查過的內容不能放行；請拆成較小的步驟，或請使用者自行處理。
 cli-hook-ask-secret = PasteWarden 提醒：這個指令含有機密（{ $secrets }）。請使用者確認後再執行。
 cli-hook-block-prompt = PasteWarden 已擋下這則訊息，沒有送給模型：裡面有機密（{ $secrets }）。請改貼遮罩後的版本（paste-warden mask）。
 cli-hook-fail-closed = PasteWarden 無法完成檢查（{ $cause }），為了安全先擋下。請告知使用者。

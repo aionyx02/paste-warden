@@ -28,11 +28,11 @@ paste-warden hook install opencode --scope project # ./.opencode/plugins/paste-w
 
 | 工具 | 檢查內容 | 結果 |
 |---|---|---|
-| Shell（Claude Code `Bash`、opencode `shell`） | `command` 交給 `Engine::analyze` | `quarantine` → **deny**；`warn` → **ask**（Claude Code）；含機密而且指令會連網（`curl`、`wget`、`nc`、`Invoke-WebRequest`…）→ **deny** |
+| Shell（Claude Code `Bash`、`PowerShell`，opencode `shell`） | `command` 交給 `Engine::analyze` | `quarantine` → **deny**；`warn` → **ask**（Claude Code）；含機密而且指令會連網（`curl`、`wget`、`nc`、`Invoke-WebRequest`…）→ **deny** |
 | 對外請求（`WebFetch`、`WebSearch`、opencode `webfetch`） | 所有字串參數 | 含機密 → **deny** |
 | 寫檔（`Write`、`Edit`、`MultiEdit`、`NotebookEdit`、opencode `write`/`edit`/`patch`） | 所有字串參數 | 含惡意指令 → **deny**（S7：先寫出 script 再執行的繞法）。寫入機密（例如 `.env`）不擋 |
 | 其他 MCP 工具、opencode `execute` | 所有字串參數 | 含機密或惡意指令 → **deny** |
-| PasteWarden 自己的 MCP 工具（`mcp__paste-warden__*`、opencode `paste-warden_*`） | 不檢查 | 不表示意見 |
+| PasteWarden 自己的 MCP 工具（`mcp__paste-warden__*`，伺服器名稱要完全相同；`paste_warden` 這類相似名稱照樣檢查。opencode `paste-warden_*`） | 不檢查 | 不表示意見 |
 | `UserPromptSubmit`（Claude Code） | 使用者送出的 prompt | 含機密 → `{"decision":"block"}`，prompt 不會送到模型 |
 
 - **從不回 `allow`**：沒問題時不輸出任何東西（exit 0），照 agent 原本的權限流程走，不會蓋掉你自己的 ask 規則。
@@ -46,7 +46,9 @@ Claude Code 對 crash、逾時和 0/2 以外的 exit code 一律放行（fail-op
 - 整個檢查（包括讀 stdin）在 worker thread 裡用 `catch_unwind` 執行，內部 timeout 預設 2 秒（`--timeout-ms` 可調）；Claude Code 設定裡的 hook timeout 是 10 秒。
 - 輸入不是 JSON、缺少必要欄位、超過 16 MiB、panic、逾時 → Claude Code：**exit 2**，理由寫在 stderr（exit 2 = 擋下）；opencode：輸出 `{"block":true,…}` 並 exit 2，plugin 對非 0 的 exit code、無法解析的輸出、spawn 失敗也一律 throw。
 - panic 訊息不會印出（可能含資料），只顯示固定的 `paste-warden: internal error`。
-- 整合測試（`crates/cli/tests/hook.rs`）涵蓋三種情況：格式錯誤、panic、逾時。panic 和逾時用環境變數 `PASTE_WARDEN_HOOK_FAULT=panic|hang` 注入；這個變數只能讓結果變成 deny，所以正式版保留它不會削弱防護。
+- **分析不完的內容不放行**（2026-12-03 安全檢查）：指令或字串超過引擎能分析的長度（256 Ki 字或 4000 行），或整個工具呼叫超過 256 個字串、4 Mi 字，一律 **deny**。之前超過上限的部分直接略過，前面墊 5000 行無害指令、最後接惡意指令就能通過。
+- **參數解析錯誤也擋**：`hook claude-code` 的命令列解析失敗（例如更新或降版後設定檔裡的參數對不上），或在任何地方 panic，都回 exit 2，不回 exit 3。
+- 整合測試（`crates/cli/tests/hook.rs`）涵蓋格式錯誤、panic、逾時、超過分析上限、參數解析錯誤，以及相似名稱的 MCP 伺服器。panic 和逾時用環境變數 `PASTE_WARDEN_HOOK_FAULT=panic|hang` 注入；這個變數只能讓結果變成 deny，所以正式版保留它不會削弱防護。
 
 **仍然會 fail-open 的情況**（hook 本身無法處理）：執行檔不存在或路徑錯誤、行程被 kill、`disableAllHooks: true`、`claude --bare`、`--settings '{"disableAllHooks":true}'`、刪掉 opencode plugin 檔。只有企業的 managed settings 加上 `allowManagedHooksOnly` 能鎖住。被 prompt injection 的 agent 也可能嘗試改寫 `.claude/settings.json`（見「待決問題」）。
 
@@ -58,7 +60,7 @@ Claude Code（`settings.json`）：
 {
   "hooks": {
     "PreToolUse": [{
-      "matcher": "^(Bash|WebFetch|WebSearch|Write|Edit|MultiEdit|NotebookEdit|mcp__(?!paste-warden__).*)$",
+      "matcher": "^(Bash|PowerShell|WebFetch|WebSearch|Write|Edit|MultiEdit|NotebookEdit|mcp__(?!paste-warden__).*)$",
       "hooks": [{ "type": "command", "command": "/abs/path/paste-warden hook claude-code", "timeout": 10 }]
     }],
     "UserPromptSubmit": [{
