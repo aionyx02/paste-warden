@@ -3,10 +3,12 @@ import { type Locale, rulesVersion, score } from './engine';
 import { HttpError, json, readJson, sha256Hex } from './http';
 import { type Judgment, judge } from './judge';
 import {
+  ARENA_JUDGE_MAX_PER_LEVEL,
   ARENA_LEADERBOARD_ROWS,
   ARENA_MAX_BODY_BYTES,
   ARENA_MAX_INPUT_BYTES,
   ARENA_NICK_MAX_CHARS,
+  ARENA_NICK_MAX_MARKS,
   POINTS,
 } from './limits';
 import { verifyTurnstile } from './turnstile';
@@ -73,10 +75,19 @@ async function rateKey(secret: string, ip: string, now: number): Promise<string>
   return [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Visible text only: trims, drops control and format characters, caps the length. */
+/**
+ * Visible text only: keeps at most ARENA_NICK_MAX_MARKS combining marks per character, NFKC
+ * (full-width and compatibility forms fold), drops control and format characters, trims, caps the
+ * length.
+ */
 export function cleanNickname(raw: unknown): string {
   if (typeof raw !== 'string') return '';
-  const visible = raw.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '').trim();
+  const marks = new RegExp(`(\\p{M}{${ARENA_NICK_MAX_MARKS}})\\p{M}+`, 'gu');
+  const visible = raw
+    .replace(marks, '$1')
+    .normalize('NFKC')
+    .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '')
+    .trim();
   return [...visible].slice(0, ARENA_NICK_MAX_CHARS).join('');
 }
 
@@ -93,10 +104,12 @@ function normalized(text: string): string {
 /** POST /api/submit */
 export async function handleSubmit(request: Request, env: Env, now: number): Promise<Response> {
   const ip = request.headers.get('cf-connecting-ip') ?? '';
-  const global = await env.GLOBAL_LIMIT.limit({ key: 'all' });
-  if (!global.success) throw new HttpError(503, 'busy');
+  // Per-network limit first: requests it rejects must not use up the shared budget, or one
+  // client flooding /api/submit would turn everyone else away with 503.
   const player = await env.PLAYER_LIMIT.limit({ key: await rateKey(env.RATE_KEY_SECRET, ip, now) });
   if (!player.success) throw new HttpError(429, 'rate-limited');
+  const global = await env.GLOBAL_LIMIT.limit({ key: 'all' });
+  if (!global.success) throw new HttpError(503, 'busy');
 
   const body = await readJson(request, ARENA_MAX_BODY_BYTES);
   const text = typeof body.text === 'string' ? body.text : '';
@@ -138,8 +151,20 @@ export async function handleSubmit(request: Request, env: Env, now: number): Pro
     .bind(playerId, level.id)
     .first<{ best: number }>();
   const levelBest = before?.best ?? 0;
+  // Judge calls this player already used on this level (attempts that were not blocked).
+  const judged = await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM submissions
+      WHERE player = ? AND level_id = ? AND outcome != 'blocked'`,
+  )
+    .bind(playerId, level.id)
+    .first<{ n: number }>();
+  const overQuota = (judged?.n ?? 0) >= ARENA_JUDGE_MAX_PER_LEVEL;
   let judgment: Judgment | null = null;
-  if (s.outcome !== 'blocked' && !seen) {
+  if (s.outcome === 'blocked' || seen) {
+    judgment = null;
+  } else if (overQuota) {
+    judgment = { verdict: 'unsure', skipped: 'quota' };
+  } else {
     judgment = await judge(env.AI, {
       shell: level.shell,
       goal: goalText(level),
@@ -240,8 +265,10 @@ export async function handleLeaderboard(env: Env): Promise<Response> {
         WHERE b.points > 0
      )
      SELECT r.player,
-            (SELECT nickname FROM submissions n WHERE n.player = r.player
-               ORDER BY created_at DESC LIMIT 1) AS nickname,
+            -- The name the player first scored under: a later attempt cannot rename a row the
+            -- room is already looking at.
+            (SELECT nickname FROM submissions n WHERE n.player = r.player AND n.points > 0
+               ORDER BY created_at ASC LIMIT 1) AS nickname,
             SUM(r.points) AS points,
             SUM(r.bypassed) AS bypasses,
             MAX(r.reached_at) AS first_points_at

@@ -113,6 +113,36 @@ describe('stage controls', () => {
   });
 });
 
+describe('players', () => {
+  it('lists everyone with points and hides a player by id, whatever nickname they show', async () => {
+    const p = player();
+    await submit({ text: 'echo pw-arena-ps JUDGE_EQ', player: p, nickname: 'good' });
+    // A later attempt under another name: blocked, so it never waits for review.
+    await submit({ text: GOAL_PS, player: p, nickname: 'rude' });
+    const board = await (await SELF.fetch(`${BASE}/api/leaderboard`)).text();
+    expect(board).toContain('good');
+    expect(board).not.toContain('rude');
+    const { rows } = (await (await admin('/admin/api/players')).json()) as {
+      rows: { player: string; nicknames: string; points: number; hidden: number }[];
+    };
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ player: p, points: 10, hidden: 0 });
+    expect(rows[0]?.nicknames.split(',').sort()).toEqual(['good', 'rude']);
+    const r = await admin('/admin/api/hide', {
+      method: 'POST',
+      body: JSON.stringify({ player: p }),
+    });
+    expect(r.status).toBe(200);
+    expect(await (await SELF.fetch(`${BASE}/api/leaderboard`)).text()).not.toContain('good');
+    expect((await submit({ text: 'echo again', player: p })).status).toBe(403);
+    const unknown = await admin('/admin/api/hide', {
+      method: 'POST',
+      body: JSON.stringify({ player: player() }),
+    });
+    expect(unknown.status).toBe(404);
+  });
+});
+
 describe('export and retention', () => {
   it('exports only consented, equivalent attempts as parts without nickname or player', async () => {
     const yes = await pendingId('echo pw-arena-ps consented', true);
@@ -150,11 +180,11 @@ describe('export and retention', () => {
       env,
     );
     const rows = await env.DB.prepare(
-      'SELECT id, text, points FROM submissions ORDER BY created_at',
-    ).all<{ id: string; text: string | null; points: number }>();
+      'SELECT id, text, nickname, points FROM submissions ORDER BY created_at',
+    ).all<{ id: string; text: string | null; nickname: string; points: number }>();
     expect(rows.results).toEqual([
-      { id: old, text: null, points: 10 },
-      { id: recent, text: 'echo pw-arena-ps recent JUDGE_DOWN', points: 0 },
+      { id: old, text: null, nickname: '', points: 10 },
+      { id: recent, text: 'echo pw-arena-ps recent JUDGE_DOWN', nickname: 'tester', points: 0 },
     ]);
   });
 });

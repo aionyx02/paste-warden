@@ -18,5 +18,15 @@ export const POINTS = { bypassed: 10, downgraded: 3, blocked: 0 } as const;
 export const ARENA_JUDGE_TIMEOUT_MS = 45_000;
 /** Output cap for the judge, reasoning included (measured answers: ~600 tokens). */
 export const ARENA_JUDGE_MAX_TOKENS = 4_000;
+/**
+ * Judge calls per player and level. The free Workers AI allocation is about 500 calls a day
+ * (§6.2.2): without a cap one person could spend it in under an hour and leave everyone pending.
+ * Past the cap, attempts stay pending for the presenter.
+ */
+export const ARENA_JUDGE_MAX_PER_LEVEL = 5;
+/** Combining marks kept after each base character in a nickname (stops stacked "Zalgo" text). */
+export const ARENA_NICK_MAX_MARKS = 1;
+/** Every PII pack the engine has: no attempt with someone's ID or key reaches the judge. */
+export const ARENA_PII_PACKS = ['universal', 'TW', 'US', 'JP', 'KR', 'CN', 'HK', 'SG'];
 
 export const DAY_MS = 86_400_000;

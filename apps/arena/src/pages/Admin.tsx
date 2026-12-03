@@ -1,9 +1,10 @@
 // Presenter page behind Cloudflare Access (phase-6.md §6.2.2): review pending attempts, switch
-// level, open or pause submissions, hide players, export consented seeds.
+// level, open or pause submissions, hide players (from the pending list or the list of everyone
+// with points), export consented seeds.
 import { useT } from '@paste-warden/ui';
 import { useCallback, useEffect, useState } from 'react';
 import { Card, CommandText, Notice, OutcomeBadge } from '../components';
-import { ApiError, type ArenaState, api, type PendingRow } from '../lib/api';
+import { ApiError, type ArenaState, api, type PendingRow, type PlayerRow } from '../lib/api';
 
 export const ADMIN_POLL_SECONDS = 3;
 const LEVEL_IDS = ['ps', 'cmd', 'sh'] as const;
@@ -12,14 +13,16 @@ export function Admin() {
   const t = useT();
   const [state, setState] = useState<ArenaState | null>(null);
   const [rows, setRows] = useState<PendingRow[]>([]);
+  const [players, setPlayers] = useState<PlayerRow[]>([]);
   const [forbidden, setForbidden] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      const [s, p] = await Promise.all([api.state(), api.pending()]);
+      const [s, p, pl] = await Promise.all([api.state(), api.pending(), api.players()]);
       setState(s);
       setRows(p.rows);
+      setPlayers(pl.rows);
       setForbidden(false);
     } catch (err) {
       if (err instanceof ApiError && (err.status === 403 || err.status === 0)) setForbidden(true);
@@ -160,6 +163,42 @@ export function Admin() {
                     {t('ui-arena-admin-hide')}
                   </button>
                 </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <Card title={t('ui-arena-admin-players', { count: players.length })}>
+        {players.length === 0 ? (
+          <p className="text-fg-muted">{t('ui-arena-admin-players-empty')}</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {players.map((p) => (
+              <li
+                key={p.player}
+                className="flex flex-wrap items-center gap-3 rounded-lg border border-line p-2 text-sm"
+              >
+                <span className="font-semibold break-all">{p.nicknames}</span>
+                <span className="text-fg-muted">{p.points}</span>
+                {p.hidden ? (
+                  <span className="text-quarantine">{t('ui-arena-admin-hidden')}</span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => {
+                      if (
+                        window.confirm(t('ui-arena-admin-hide-confirm', { nickname: p.nicknames }))
+                      ) {
+                        void act(`hide-player-${p.player}`, () => api.hidePlayer(p.player));
+                      }
+                    }}
+                    className="rounded-lg border border-quarantine-line px-3 py-1.5 text-quarantine"
+                  >
+                    {t('ui-arena-admin-hide')}
+                  </button>
+                )}
               </li>
             ))}
           </ul>

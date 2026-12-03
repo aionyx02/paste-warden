@@ -214,6 +214,7 @@ describe('admin', () => {
           ],
         });
       }
+      if (url === '/admin/api/players') return json({ rows: [] });
       if (url === '/admin/api/judge') return json({ id: 's1', review: 'equivalent', points: 10 });
       return json({}, 404);
     };
@@ -225,6 +226,28 @@ describe('admin', () => {
     await waitFor(() => expect(calls.some((c) => c.url === '/admin/api/judge')).toBe(true));
     const judge = calls.find((c) => c.url === '/admin/api/judge');
     expect(JSON.parse(String(judge?.init?.body))).toEqual({ id: 's1', verdict: 'equivalent' });
+  });
+
+  it('lists players with points and hides one by player id', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const p = '4f0c8b9e-2a1d-4c3b-9e8f-7a6b5c4d3e2f';
+    handler = (url) => {
+      if (url === '/api/state') return json(STATE);
+      if (url === '/admin/api/pending') return json({ rows: [] });
+      if (url === '/admin/api/players') {
+        return json({ rows: [{ player: p, points: 10, nicknames: '<b>Dave</b>,Eve', hidden: 0 }] });
+      }
+      if (url === '/admin/api/hide') return json({ ok: true });
+      return json({}, 404);
+    };
+    render(<App pathname="/admin" />);
+    expect(await screen.findByText('<b>Dave</b>,Eve')).toBeInTheDocument();
+    expect(document.querySelector('b')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Hide this player' }));
+    await waitFor(() => expect(calls.some((c) => c.url === '/admin/api/hide')).toBe(true));
+    const hide = calls.find((c) => c.url === '/admin/api/hide');
+    expect(JSON.parse(String(hide?.init?.body))).toEqual({ player: p });
   });
 
   it('explains when Access refuses', async () => {

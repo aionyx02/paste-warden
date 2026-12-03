@@ -43,6 +43,14 @@ export interface BoardRow {
   bypasses: number;
 }
 
+export interface PlayerRow {
+  player: string;
+  points: number;
+  /** Every nickname the player used, comma separated. */
+  nicknames: string;
+  hidden: number;
+}
+
 export interface PendingRow {
   id: string;
   level_id: string;
@@ -54,7 +62,7 @@ export interface PendingRow {
   reason_ids: string;
   token_seen: number;
   consent: number;
-  /** Why the judge left it pending: no-binding | sensitive | invalid | error. */
+  /** Why the judge left it pending: no-binding | sensitive | invalid | error | quota. */
   judge_skip: string | null;
   created_at: number;
 }
@@ -124,6 +132,8 @@ export const api = {
   setStage: (body: { level?: string; accepting?: boolean }) =>
     post<{ ok: true }>('/admin/api/state', body),
   hide: (id: string) => post<{ ok: true }>('/admin/api/hide', { id }),
+  players: () => call<{ rows: PlayerRow[] }>('/admin/api/players'),
+  hidePlayer: (player: string) => post<{ ok: true }>('/admin/api/hide', { player }),
   exportUrl: '/admin/api/export',
 };
 

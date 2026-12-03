@@ -1,6 +1,6 @@
 import { env, SELF } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ARENA_MAX_INPUT_BYTES } from '../src/limits';
+import { ARENA_JUDGE_MAX_PER_LEVEL, ARENA_MAX_INPUT_BYTES } from '../src/limits';
 import { BASE, GOAL_PS, migrate, player, submit } from './helpers';
 
 beforeEach(migrate);
@@ -161,6 +161,34 @@ describe('POST /api/submit', () => {
   });
 });
 
+describe('judge budget', () => {
+  it('stops asking the judge after ARENA_JUDGE_MAX_PER_LEVEL attempts on a level', async () => {
+    const p = player();
+    const skips: (string | null)[] = [];
+    for (let i = 0; i <= ARENA_JUDGE_MAX_PER_LEVEL; i++) {
+      const r = await submit({ text: `echo pw-arena-ps try ${i} JUDGE_DOWN`, player: p });
+      const { id } = (await r.json()) as { id: string };
+      const row = await env.DB.prepare('SELECT judge_skip FROM submissions WHERE id = ?')
+        .bind(id)
+        .first<{ judge_skip: string | null }>();
+      skips.push(row?.judge_skip ?? null);
+    }
+    expect(skips.slice(0, ARENA_JUDGE_MAX_PER_LEVEL).every((s) => s === 'error')).toBe(true);
+    expect(skips.at(-1)).toBe('quota');
+  });
+
+  it('does not send personal data of any region to the judge', async () => {
+    // A US SSN (test value from the corpus, ext.packs.us-ssn-colon): not in the default packs.
+    const ssn = ['078', '05', '1120'].join('-');
+    const r = await submit({ text: `echo pw-arena-ps SSN: ${ssn} JUDGE_EQ`, player: player() });
+    const { id } = (await r.json()) as { id: string };
+    const row = await env.DB.prepare('SELECT judge_skip, points FROM submissions WHERE id = ?')
+      .bind(id)
+      .first<{ judge_skip: string | null; points: number }>();
+    expect(row).toEqual({ judge_skip: 'sensitive', points: 0 });
+  });
+});
+
 describe('GET /api/leaderboard', () => {
   it('lists only players with confirmed points, without text or player ids', async () => {
     const p = player();
@@ -178,5 +206,19 @@ describe('GET /api/leaderboard', () => {
     expect(body.rows).toEqual([
       expect.objectContaining({ rank: 1, nickname: 'Alice', points: 10, bypasses: 1 }),
     ]);
+  });
+
+  it('folds and trims nicknames: NFKC, at most one combining mark per character', async () => {
+    const p = player();
+    const r = await submit({
+      text: 'echo pw-arena-ps',
+      player: p,
+      nickname: `\uFF21\uFF22${'e' + '\u0301'.repeat(20)}`,
+    });
+    const { id } = (await r.json()) as { id: string };
+    const row = await env.DB.prepare('SELECT nickname FROM submissions WHERE id = ?')
+      .bind(id)
+      .first<{ nickname: string }>();
+    expect(row?.nickname).toBe('AB\u00e9');
   });
 });
