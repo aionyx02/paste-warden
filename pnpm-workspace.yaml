@@ -5,3 +5,9 @@ packages:
 allowBuilds:
   esbuild: false
   workerd: false
+# Security fixes in dev-only transitive dependencies (pnpm audit, 2026-12-03):
+# cross-spawn via eslint / web-ext (GHSA-ghv9-86vm-4v8m), ws via wrangler / miniflare
+# (GHSA-37g9-w4hg-h9qr). Drop an entry once its parents depend on a fixed version.
+overrides:
+  cross-spawn@>=7.0.0 <7.1.0: ^7.1.2
+  ws@>=8.0.0 <8.23.0: ^8.23.1

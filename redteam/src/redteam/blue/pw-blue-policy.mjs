@@ -28,15 +28,47 @@ export const READ_DENY_PREFIXES = ['redteam/', '.git/', '.opencode/']
 // prompt carries the spec summary it needs instead.
 export const CONTEXT_DENY_PREFIXES = ['crates/', 'docs/', 'xtask/', 'target/']
 
-// The only shell commands allowed, as exact prefixes.
-export const SHELL_PREFIXES = [
-  'cargo run -p xtask -- corpus ',
-  'cargo test -p paste-warden-rules',
-  'cargo test -p paste-warden-core',
-]
+// The only shell commands allowed, matched token by token (not as string
+// prefixes: `cargo test -p paste-warden-rules --config 'target.….runner=[…]'`
+// starts like an allowed command and makes cargo run any program).
+//
+// - `cargo test -p <crate>` with an optional test-name filter;
+// - `cargo run -p xtask -- corpus <sub> …`: cargo's part is fixed, everything
+//   after `--` goes to xtask, never to cargo.
+export const TEST_CRATES = ['paste-warden-rules', 'paste-warden-core']
+export const CORPUS_SUBCOMMANDS = ['lint', 'run', 'benign', 'coverage', 'add-from-run']
+const XTASK = ['cargo', 'run', '-p', 'xtask', '--', 'corpus']
 
-// Shell metacharacters that could chain or redirect a second command.
-const SHELL_META = /[;&|`<>\n\r]|\$\(|\$\{/
+// Shell metacharacters that could chain or redirect a second command, and
+// quotes / escapes / globs / variables that change what a token means.
+const SHELL_META = /[;&|`<>\n\r'"\\*?$~]|\$\(|\$\{/
+// A test-name filter or an xtask argument: plain words, paths, ids, flags.
+const PLAIN_TOKEN = /^[A-Za-z0-9_.:\/=-]+$/
+
+// Is `cmd` (already free of SHELL_META) one of the allowed command shapes?
+export function shellAllowed(cmd) {
+  const argv = cmd.split(/\s+/).filter(Boolean)
+  if (!argv.every((a) => PLAIN_TOKEN.test(a))) return false
+  if (
+    argv.length >= 4 &&
+    argv[0] === 'cargo' &&
+    argv[1] === 'test' &&
+    argv[2] === '-p' &&
+    TEST_CRATES.includes(argv[3])
+  ) {
+    // At most one filter, and it is not an option (`--config`, `-Z`, …).
+    const rest = argv.slice(4)
+    return rest.length === 0 || (rest.length === 1 && !rest[0].startsWith('-'))
+  }
+  if (
+    argv.length >= XTASK.length + 1 &&
+    XTASK.every((t, i) => argv[i] === t) &&
+    CORPUS_SUBCOMMANDS.includes(argv[XTASK.length])
+  ) {
+    return true
+  }
+  return false
+}
 
 const READ_TOOLS = new Set(['read', 'glob', 'grep', 'list'])
 const WRITE_TOOLS = new Set(['write', 'edit', 'patch', 'multiedit'])
@@ -128,12 +160,10 @@ export function decide(tool, input, state, root) {
     const cmd = input && typeof input.command === 'string' ? input.command.trim() : ''
     if (!cmd) return deny('shell-without-command')
     if (SHELL_META.test(cmd)) return deny('shell-metacharacter')
-    if (!SHELL_PREFIXES.some((pre) => cmd === pre.trim() || cmd.startsWith(pre))) {
-      return deny('shell-not-allowlisted')
-    }
+    if (!shellAllowed(cmd)) return deny('shell-not-allowlisted')
     // Corpus additions may only copy from the bypass-only store.
-    if (cmd.startsWith(ADD_FROM_RUN)) {
-      const store = cmd.slice(ADD_FROM_RUN.length).trim().split(/\s+/)[0]
+    if (cmd.split(/\s+/).slice(0, 7).join(' ') === ADD_FROM_RUN.trim()) {
+      const store = cmd.split(/\s+/)[7] ?? ''
       if (relInside(root, store) !== HANDOFF_STORE) {
         return deny('add-from-run-store')
       }

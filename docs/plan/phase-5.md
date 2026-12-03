@@ -229,6 +229,12 @@ orchestrator（不是藍隊）用 `gh pr create --draft --base dev --head redtea
 
 CI 另外加一個 job：分支名稱是 `redteam/*` 的 PR，只要改到 §5.5.2 第 1 項以外的路徑就失敗。這擋的是有人繞過 orchestrator 直接推分支的情況。
 
+**安全檢查後的修正**（2026-12-03）：
+- plugin 的 shell 白名單原本只比對指令開頭，`cargo test -p paste-warden-rules --config 'target.….runner=[…]'` 可以讓 cargo 執行任何程式（審查時實測放行）。改成逐個 token 比對：`cargo test -p <rules|core>` 最多接一個測試名稱；`cargo run -p xtask -- corpus <lint|run|benign|coverage|add-from-run> …`；引號、反斜線、`$`、`~`、萬用字元一律拒絕。
+- agent 的 `HOME` 改成每輪的空目錄，`~/.config/gh`、`~/.gitconfig`、`~/.ssh` 都不在範圍內；cargo、rustup 和 opencode 的資料與快取目錄照舊指到原本的位置。
+- `--base` 預設改成 `dev`：原本的 `feature/phase-5-agent` 已經刪除，而且 PR 不是開到 `dev`／`main` 時，`ci.yml` 和 `redteam-paths` 根本不會跑（#48、#49 就沒跑到）。
+- orchestrator 和 `redteam-paths` 的 `git diff` 都加上 `--no-renames`。不加的話，把 `crates/` 的檔案搬進 `rules/` 時只會列出新路徑，會被當成合法的修改。
+
 ## 5.6 `crates/llm`（Tier 2 解說與護欄）
 
 紅隊的 Python client 不用這個 crate：紅隊的輸入是合成的 payload，不是使用者資料。這個 crate 是給使用者端的 Tier 2 解說用的，CLAUDE.md 的五條護欄都寫在這裡的程式碼中。

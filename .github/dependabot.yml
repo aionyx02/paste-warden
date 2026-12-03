@@ -1,0 +1,31 @@
+# Dependency updates (audit 2026-12-03). GitHub Actions weekly keeps the SHA pins in
+# release.yml current; Rust and npm monthly, grouped, so CI is not flooded. Security
+# updates also need Dependabot alerts, which the repository owner turns on in Settings.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    target-branch: dev
+    groups:
+      actions:
+        patterns: ['*']
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: monthly
+    target-branch: dev
+    open-pull-requests-limit: 3
+    groups:
+      cargo:
+        patterns: ['*']
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    target-branch: dev
+    open-pull-requests-limit: 3
+    groups:
+      npm:
+        patterns: ['*']

@@ -415,3 +415,29 @@ def test_judgments_from_log_takes_the_last_completed_write(tmp_path):
     )
     assert o.judgments_from_log(log) == {'v1': 'equivalent'}
     assert o.judgments_from_log(tmp_path / 'missing.jsonl') == {}
+
+
+def test_agent_env_hides_the_real_home(tmp_path):
+    real = {
+        'HOME': '/Users/me',
+        'PATH': '/usr/bin',
+        'XDG_CONFIG_HOME': '/Users/me/.config',
+        'GH_TOKEN': 'x',
+        'SSH_AUTH_SOCK': '/run/agent.sock',
+    }
+    env = o.agent_env(real, tmp_path / 'home')
+    assert env['HOME'] == str(tmp_path / 'home')
+    assert env['CARGO_HOME'] == '/Users/me/.cargo'
+    assert env['RUSTUP_HOME'] == '/Users/me/.rustup'
+    assert env['XDG_DATA_HOME'] == '/Users/me/.local/share'
+    for leaked in ('XDG_CONFIG_HOME', 'GH_TOKEN', 'SSH_AUTH_SOCK'):
+        assert leaked not in env
+
+
+def test_a_move_out_of_crates_is_caught(repo):
+    # git diff detects renames by default and lists only the destination:
+    # moving crates/core/lib.rs into rules/ would look like an allowed change.
+    git('mv', 'crates/core/lib.rs', 'rules/lib.rs', cwd=repo)
+    changed = o.changed_files(repo, 'HEAD')
+    assert 'crates/core/lib.rs' in changed
+    assert o.path_problems(changed)
