@@ -1,17 +1,23 @@
-// The detection engine inside the Worker. Workers cannot compile WebAssembly from bytes at
-// runtime, so the module is imported (Wrangler bundles `.wasm` as a compiled module; see
-// scripts/copy-engine.mjs) and handed to core-js's init().
-import * as core from '@paste-warden/core';
-import wasm from './generated/engine.wasm';
+// The detection engine inside the Worker, pinned to v0.1.0 (engine/README.md; phase-6.md
+// §6.11): the arena is a practice range for the bypasses that release still has, so it never
+// follows the engine on `dev`. Workers cannot compile WebAssembly from bytes at runtime, so the
+// module is imported (Wrangler bundles `.wasm` inside the project as a compiled module) and handed
+// to the wasm-bindgen glue.
+import glue, * as pw from '../engine/paste_warden.js';
+import wasm from '../engine/paste_warden_bg.wasm';
+import type { Deobfuscated, Report } from '../engine/types';
 
 let ready: Promise<void> | undefined;
 
-function engine(): Promise<typeof core> {
-  ready ??= core.init({ backend: 'wasm', wasm }).catch((err: unknown) => {
-    ready = undefined;
-    throw err;
-  });
-  return ready.then(() => core);
+function engine(): Promise<void> {
+  ready ??= glue({ module_or_path: wasm }).then(
+    () => undefined,
+    (err: unknown) => {
+      ready = undefined;
+      throw err;
+    },
+  );
+  return ready;
 }
 
 export type Outcome = 'blocked' | 'downgraded' | 'bypassed';
@@ -42,9 +48,9 @@ function outcomeOf(level: string): Outcome {
  * bypass is one the engine cannot peel, and its token may stay hidden.
  */
 export async function score(text: string, token: string, locale: Locale): Promise<Score> {
-  const pw = await engine();
-  const report = pw.analyze(text, { locale });
-  const peeled = pw.deobfuscate(text, locale);
+  await engine();
+  const report = JSON.parse(pw.analyze(text, JSON.stringify({ locale }))) as Report;
+  const peeled = JSON.parse(pw.deobfuscate(text, locale)) as Deobfuscated;
   const haystack = [
     text,
     peeled.output_preview,
@@ -54,7 +60,7 @@ export async function score(text: string, token: string, locale: Locale): Promis
     .join('\n')
     .toLowerCase();
   return {
-    rulesVersion: pw.engineVersion(),
+    rulesVersion: pw.engine_version(),
     action: report.action,
     commandLevel: report.command.level,
     riskScore: report.command.risk_score,
@@ -66,5 +72,6 @@ export async function score(text: string, token: string, locale: Locale): Promis
 }
 
 export async function rulesVersion(): Promise<string> {
-  return (await engine()).engineVersion();
+  await engine();
+  return pw.engine_version();
 }

@@ -1,7 +1,8 @@
 name: arena
 
-# apps/arena-api and apps/arena (docs/plan/phase-6.md §6.2): the bypass arena Worker and its page. Builds the WASM engine,
-# runs the Worker tests inside workerd (D1, rate limiter, Turnstile and Access doubles), and
+# apps/arena-api and apps/arena (docs/plan/phase-6.md §6.2): the bypass arena Worker and its page. Builds the WASM engine
+# (the page type-checks against @paste-warden/core through packages/ui; the Worker scores with the
+# copy pinned to v0.1.0 in apps/arena-api/engine, §6.11), runs the Worker tests inside workerd (D1, rate limiter, Turnstile and Access doubles), and
 # bundles the Worker without deploying (catches `.wasm` loader problems the tests cannot see).
 
 on:
@@ -39,7 +40,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: build the engine
+      - name: build the engine (types for the page; the Worker uses its pinned copy)
         run: pnpm --filter @paste-warden/core build
       - name: generated binding types are up to date
         run: |

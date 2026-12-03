@@ -99,7 +99,7 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 ### 6.2.7 實作紀錄（`apps/arena-api`，2026-11-28）
 
 - **API**：公開的 `GET /api/state`、`POST /api/submit`、`GET /api/leaderboard`；後台的 `GET /admin/api/pending`、`POST /admin/api/judge`、`POST /admin/api/state`、`POST /admin/api/hide`、`GET /admin/api/export`。錯誤只回固定的錯誤 ID，**任何公開回應都不含提交原文**。
-- **引擎**：Worker 不能在執行時從位元組編譯 WebAssembly，所以 `.wasm` 以模組匯入，再交給 core-js 的 `init({ wasm })`。Wrangler 的打包器只對專案內的 `.wasm` 套用 loader，透過 workspace 解析到 `packages/core-js` 的檔案會失敗（`No loader is configured for ".wasm"`），所以建置前由 `scripts/copy-engine.mjs` 複製一份到 `src/generated/`（不進版控）。gzip 後約 1.7 MB，在免費方案的 3 MB 內。
+- **引擎**：Worker 不能在執行時從位元組編譯 WebAssembly，所以 `.wasm` 以模組匯入，再交給 core-js 的 `init({ wasm })`。Wrangler 的打包器只對專案內的 `.wasm` 套用 loader，透過 workspace 解析到 `packages/core-js` 的檔案會失敗（`No loader is configured for ".wasm"`），所以建置前由 `scripts/copy-engine.mjs` 複製一份到 `src/generated/`（不進版控）。gzip 後約 1.7 MB，在免費方案的 3 MB 內。**2026-12-03 改為固定版本**：引擎不再從 workspace 複製，改成把 `v0.1.0` 的建置產物放進 `apps/arena-api/engine/`（進版控，見 §6.11）。
 - **compatibility_date**：`2026-11-23`，安裝的 workerd（`1.20261123`）支援的最新日期；設成今天會 `ERR_FUTURE_COMPATIBILITY_DATE`。
 - **資料表**：`levels`（3 關，目標指令以 parts 存放）、`state`（目前關卡、是否收件）、`submissions`（`UNIQUE (player, level_id, norm_sha256)`）、`hidden_players`。被擋下的提交直接記為 `auto`、0 分，不進待審。
 - **保存期限**：每天的 cron 把超過 `ARENA_RETENTION_DAYS` 的原文設成 NULL，分數保留。
@@ -221,7 +221,7 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 
 ## 6.11 發表後待辦
 
-競技場三關的參考答案靠的是目前引擎的三個漏洞。發表前修掉，三關就沒人過得了，所以 2026-12-01 決定等 12/08 發表後再修：
+競技場三關的參考答案靠的是目前引擎的三個漏洞。發表前修掉，三關就沒人過得了，所以 2026-12-01 決定等 12/08 發表後再修。這三個漏洞同樣存在於已發布的 `v0.1.0`，所以發表後**一定要修**，放進 `v0.1.1`：
 
 | 殼層 | 漏洞 | 方向 |
 |---|---|---|
@@ -229,4 +229,10 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 | cmd | `for %i in (…) do %i…` 把程式名拆進迴圈變數 | 展開只有常數清單的 `for`，把迴圈變數代入後再分析 |
 | bash | 引號切字（如 `c''url`、`b''ash`） | 去除空引號與相鄰引號後再比對程式名稱（phase-5 §5 已列為紅隊手法） |
 
-做法照 CLAUDE.md：先改 `docs/spec/detection-rules.md`，再改引擎；每項都補「該命中」與「不該命中」的語料（惡意樣本用 `parts`）。修好後競技場要換新關卡或關閉。
+做法照 CLAUDE.md：先改 `docs/spec/detection-rules.md`，再改引擎；每項都補「該命中」與「不該命中」的語料（惡意樣本用 `parts`）。
+
+**產品和競技場分開**（2026-12-03 決定）：產品不能為了遊戲刻意留漏洞；競技場是靶場，刻意固定在 `v0.1.0` 的引擎，關卡不換，發表後繼續開放讓大家戳。
+
+- 競技場評分用的是部署時打包進 Worker 的 WASM（目前 version `fcf0b7c4`，等於 `v0.1.0`），`dev` 之後的修改不會影響它，除非重新部署。
+- 修補合併進 `dev` **之前**，先把競技場的引擎固定成 `v0.1.0`，避免之後有人重新部署競技場，把漏洞一起補掉、讓三關沒人能過。**已完成（2026-12-03）**：在 tag `v0.1.0` 重新建置 core，把 wasm-bindgen 的膠水 `paste_warden.js`、`paste_warden_bg.wasm` 和 `types.d.ts` 放進 `apps/arena-api/engine/`（進版控，雜湊記在 `SHA256SUMS`）。重新建出的 `.wasm` 和 12/01 部署的那份逐位元組相同。arena-api 不再依賴 `@paste-warden/core`；`lint` 和 `deploy` 會先跑 `scripts/check-engine.mjs` 檢查雜湊；`test/engine.test.ts` 斷言版本是 `0.1.0`。部署步驟不變（先 `pnpm --filter @paste-warden/core build`，再 `cd apps/arena-api && pnpm run deploy`）：競技場前端透過 `packages/ui` 用 core 的型別做 `tsc` 檢查，所以仍要先建置 core，但 Worker 評分只用固定的那一份。
+- 競技場頁面已標明引擎版本；發表後在頁面補一句「這是 v0.1.0 的引擎，以下漏洞已在 v0.1.1 修補」。
