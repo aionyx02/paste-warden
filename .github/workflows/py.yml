@@ -9,6 +9,16 @@ on:
     branches: [dev, main]
   pull_request:
     branches: [dev, main]
+    # PRs run only when something this workflow builds or tests changed; pushes to
+    # dev / main always run (the required check is ci.yml's build-test).
+    paths:
+      - 'crates/**'
+      - 'rules/**'
+      - 'locales/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - '.github/workflows/py.yml'
 
 permissions:
   contents: read
