@@ -66,10 +66,10 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 
 - 競技場是 CLAUDE.md 允許連網的兩個例外之一（另一個是使用者自己啟用的 LLM）。桌面版、擴充功能、試玩頁都不會連到競技場。
 - **保存的內容**：暱稱（使用者自填，`ARENA_NICK_MAX_CHARS`）、提交原文（評分與判斷等價要用）、引擎判定、時間，以及頁面在 localStorage 產生的隨機玩家 ID（用來合併同一個人的分數、去除重複提交）。**不收集**：email、帳號、cookie 以外的追蹤。
-- **IP 不存進任何地方**（2026-11-28 修改，原本是存每日 HMAC）：限速交給 Workers 的 Rate Limiting binding，key 是 `HMAC(RATE_KEY_SECRET, 日期 | IP)`，只在請求當下算出來，不寫進 D1、不寫進 log。每天的 key 不同，所以跨日無法連結。
-- **送給 AI 判等價**（2026-12-01）：沒被擋下的提交原文、關卡目標和 shell 會送到 Cloudflare Workers AI（同一個帳號，模型頁標示 zero data retention），暱稱、玩家 ID 不送；引擎發現個資或金鑰的提交完全不送。提交頁的隱私說明已寫明。不需要 API key。
+- **IP 不存進任何地方**（2026-11-28 修改，原本是存每日 HMAC）：限速交給 Workers 的 Rate Limiting binding，key 是 `HMAC(RATE_KEY_SECRET, 日期 | IP)`，只在請求當下算出來，不寫進 D1、不寫進 log。每天的 key 不同，所以跨日無法連結。2026-12-03：Workers 的 invocation log 和 trace 會記錄請求中繼資料（可能含 IP），所以關掉，只留程式自己的 `console.log`（不含原文或 IP）。
+- **送給 AI 判等價**（2026-12-01）：沒被擋下的提交原文、關卡目標和 shell 會送到 Cloudflare Workers AI（同一個帳號，模型頁標示 zero data retention），暱稱、玩家 ID 不送；引擎發現個資或金鑰的提交完全不送（2026-12-03 起用引擎全部的個資規則包檢查，不只預設的通用與台灣）。提交頁的隱私說明已寫明。不需要 API key。
 - **原文只在後台顯示**：排行榜和公開頁面只顯示分數、判定和 technique，**不顯示任何提交的指令**，避免競技場變成散播混淆指令的地方。
-- **保存期限**：發表後 `ARENA_RETENTION_DAYS` 天刪除原文，只留匿名統計。
+- **保存期限**：發表後 `ARENA_RETENTION_DAYS` 天刪除原文和暱稱（暱稱是自由輸入，可能填真名），只留隨機玩家 ID 下的分數。
 - **當作紅隊種子**（§6.9-3）：提交頁有一個「同意把我的提交用於改進偵測規則」的選項，**預設不勾**。只有勾選、而且確認等價的提交，才能在刪除前用後台匯出成 Phase 5 的種子（parts 格式，`source: arena:<提交 id>`）；匯出檔不含暱稱和 IP 雜湊。沒勾選的提交到期就刪除，不匯出。
 - 頁面全部用文字節點顯示，不 render HTML；CSP 與 `apps/web` 同等嚴格，只多開 `connect-src` 到 API 和 Turnstile。
 
@@ -102,7 +102,13 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 - **引擎**：Worker 不能在執行時從位元組編譯 WebAssembly，所以 `.wasm` 以模組匯入，再交給 core-js 的 `init({ wasm })`。Wrangler 的打包器只對專案內的 `.wasm` 套用 loader，透過 workspace 解析到 `packages/core-js` 的檔案會失敗（`No loader is configured for ".wasm"`），所以建置前由 `scripts/copy-engine.mjs` 複製一份到 `src/generated/`（不進版控）。gzip 後約 1.7 MB，在免費方案的 3 MB 內。**2026-12-03 改為固定版本**：引擎不再從 workspace 複製，改成把 `v0.1.0` 的建置產物放進 `apps/arena-api/engine/`（進版控，見 §6.11）。
 - **compatibility_date**：`2026-11-23`，安裝的 workerd（`1.20261123`）支援的最新日期；設成今天會 `ERR_FUTURE_COMPATIBILITY_DATE`。
 - **資料表**：`levels`（3 關，目標指令以 parts 存放）、`state`（目前關卡、是否收件）、`submissions`（`UNIQUE (player, level_id, norm_sha256)`）、`hidden_players`。被擋下的提交直接記為 `auto`、0 分，不進待審。
-- **保存期限**：每天的 cron 把超過 `ARENA_RETENTION_DAYS` 的原文設成 NULL，分數保留。
+- **保存期限**：每天的 cron 把超過 `ARENA_RETENTION_DAYS` 的原文設成 NULL、暱稱設成空字串，分數保留。
+- **安全檢查後的修正**（2026-12-03）：
+  - 先扣單一網路的限速額度，再扣全站額度，避免一個人灌請求讓全場收到 503。
+  - 每位玩家每關最多問 AI `ARENA_JUDGE_MAX_PER_LEVEL`（5）次，超過就留在待審（`judge_skip = quota`），避免一個人用完當天的免費額度。
+  - 排行榜顯示玩家第一次拿到分數時的暱稱，之後換暱稱不會改掉投影上的名字。
+  - 後台新增「有分數的玩家」清單（`GET /admin/api/players`），可以直接依玩家隱藏（`POST /admin/api/hide {player}`）。原本只能從待審清單隱藏，AI 判等價或被擋下的提交都不在那裡。
+  - 暱稱先限制每個字最多 1 個組合符號，再做 NFKC，避免疊字（Zalgo）撐爆投影版面。
 - **pnpm**：`esbuild`、`workerd` 的 postinstall 只是驗證平台二進位檔，二進位檔來自 optional 套件，所以在 `pnpm-workspace.yaml` 的 `allowBuilds` 明確設成 `false`（不執行）；pnpm 12 對未處理的安裝腳本會讓 `--frozen-lockfile` 失敗。
 - **部署**（2026-11-28）：`ntust.org` zone 所在的 account；D1 在 APAC；Turnstile 限定 `pastewarden.ntust.org`；secret 用 `wrangler deploy --secrets-file` 從只有本人可讀的暫存檔上傳後刪除；關掉 workers.dev 與預覽網址，只能從自訂網域進入。
 - **Access**：team domain `pastewarden.cloudflareaccess.com`；登入方式是一次性密碼（驗證碼寄到信箱，成員不需要 Cloudflare 帳號）；可重複使用的 policy 只允許 4 位成員的信箱（信箱只在 Access 裡）；應用程式保護 `pastewarden.ntust.org/admin` 和底下所有路徑，session 12 小時。實測未登入、或自己偽造 `cf-access-jwt-assertion` 標頭，都會被導到登入頁、到不了 Worker。`wrangler types` 用 `--strict-vars=false`，vars 的型別是一般字串，測試才能模擬沒設定 Access 的情況。

@@ -5,6 +5,7 @@ import {
   handleHide,
   handleJudge,
   handlePending,
+  handlePlayers,
   handleRejudge,
   handleSetState,
 } from './admin';
@@ -27,6 +28,7 @@ async function route(request: Request, env: Env, now: number): Promise<Response>
     }
     if (method === 'POST' && pathname === '/admin/api/state') return handleSetState(request, env);
     if (method === 'POST' && pathname === '/admin/api/hide') return handleHide(request, env);
+    if (method === 'GET' && pathname === '/admin/api/players') return handlePlayers(env);
     if (method === 'GET' && pathname === '/admin/api/export') return handleExport(env);
     throw new HttpError(404, 'not-found');
   }
@@ -64,11 +66,15 @@ export default {
     return response;
   },
 
-  /** Daily: drop submitted text older than ARENA_RETENTION_DAYS (§6.2.4); scores stay. */
+  /**
+   * Daily: drop submitted text and the nickname (free text a player may have filled with a real
+   * name) older than ARENA_RETENTION_DAYS (§6.2.4); scores stay, under the random player id.
+   */
   async scheduled(controller, env): Promise<void> {
     const cutoff = controller.scheduledTime - ARENA_RETENTION_DAYS * DAY_MS;
     const r = await env.DB.prepare(
-      'UPDATE submissions SET text = NULL WHERE text IS NOT NULL AND created_at < ?',
+      `UPDATE submissions SET text = NULL, nickname = ''
+        WHERE (text IS NOT NULL OR nickname != '') AND created_at < ?`,
     )
       .bind(cutoff)
       .run();

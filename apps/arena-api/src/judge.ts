@@ -23,7 +23,7 @@ export type Verdict = 'equivalent' | 'not_equivalent' | 'unsure';
 export interface Judgment {
   verdict: Verdict;
   /** Why the verdict is `unsure` when the model was not asked or did not answer. */
-  skipped?: 'no-binding' | 'sensitive' | 'invalid' | 'error';
+  skipped?: 'no-binding' | 'sensitive' | 'invalid' | 'error' | 'quota';
 }
 
 const Answer = z.object({

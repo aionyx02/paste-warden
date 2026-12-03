@@ -119,16 +119,49 @@ export async function handleSetState(request: Request, env: Env): Promise<Respon
   return json({ ok: true });
 }
 
-/** POST /admin/api/hide {id}: hides the author of a submission from the leaderboard. */
+/**
+ * GET /admin/api/players: everyone with points, hidden or not, with every nickname they used.
+ * The leaderboard and the pending list do not show every player (an attempt the judge accepted
+ * never waits for review), so this is where the presenter hides one.
+ */
+export async function handlePlayers(env: Env): Promise<Response> {
+  const { results } = await env.DB.prepare(
+    `SELECT s.player,
+            SUM(s.points) AS points,
+            GROUP_CONCAT(DISTINCT s.nickname) AS nicknames,
+            EXISTS (SELECT 1 FROM hidden_players h WHERE h.player = s.player) AS hidden
+       FROM submissions s
+      GROUP BY s.player
+     HAVING SUM(s.points) > 0
+      ORDER BY hidden ASC, points DESC
+      LIMIT ?`,
+  )
+    .bind(ARENA_ADMIN_PAGE)
+    .all();
+  return json({ rows: results });
+}
+
+/**
+ * POST /admin/api/hide {id} or {player}: hides a player (the author of submission `id`, or the
+ * player id itself) from the leaderboard and rejects their later attempts.
+ */
 export async function handleHide(request: Request, env: Env): Promise<Response> {
   const body = await readJson(request, ARENA_MAX_BODY_BYTES);
-  const id = typeof body.id === 'string' ? body.id : '';
-  const row = await env.DB.prepare('SELECT player FROM submissions WHERE id = ?')
-    .bind(id)
-    .first<{ player: string }>();
-  if (!row) throw new HttpError(404, 'not-found');
+  let player: string | null = null;
+  if (typeof body.player === 'string') {
+    const known = await env.DB.prepare('SELECT 1 FROM submissions WHERE player = ? LIMIT 1')
+      .bind(body.player)
+      .first();
+    player = known ? body.player : null;
+  } else if (typeof body.id === 'string') {
+    const row = await env.DB.prepare('SELECT player FROM submissions WHERE id = ?')
+      .bind(body.id)
+      .first<{ player: string }>();
+    player = row?.player ?? null;
+  }
+  if (!player) throw new HttpError(404, 'not-found');
   await env.DB.prepare('INSERT OR IGNORE INTO hidden_players (player) VALUES (?)')
-    .bind(row.player)
+    .bind(player)
     .run();
   return json({ ok: true });
 }

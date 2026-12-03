@@ -6,6 +6,7 @@
 import glue, * as pw from '../engine/paste_warden.js';
 import wasm from '../engine/paste_warden_bg.wasm';
 import type { Deobfuscated, Report } from '../engine/types';
+import { ARENA_PII_PACKS } from './limits';
 
 let ready: Promise<void> | undefined;
 
@@ -49,7 +50,9 @@ function outcomeOf(level: string): Outcome {
  */
 export async function score(text: string, token: string, locale: Locale): Promise<Score> {
   await engine();
-  const report = JSON.parse(pw.analyze(text, JSON.stringify({ locale }))) as Report;
+  const report = JSON.parse(
+    pw.analyze(text, JSON.stringify({ locale, settings: { packs: ARENA_PII_PACKS } })),
+  ) as Report;
   const peeled = JSON.parse(pw.deobfuscate(text, locale)) as Deobfuscated;
   const haystack = [
     text,
