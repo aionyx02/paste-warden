@@ -9,16 +9,16 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       name="description"
-      content="PasteWarden playground: paste any text and see whether it is a ClickFix attack, hides characters, or leaks secrets. Runs entirely in your browser."
+      content="PasteWarden is a free, open-source clipboard guard: it blocks commands you're tricked into pasting (ClickFix, pastejacking) and asks before ID numbers, card numbers or API keys are pasted out. Everything runs on your computer. Windows, macOS, Linux, Chrome, Edge."
     />
-    <title>PasteWarden playground</title>
+    <title>PasteWarden: blocks commands you're tricked into pasting, catches secrets before they go out</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <script src="./boot.js"></script>
   </head>
   <body class="bg-canvas text-fg antialiased">
     <div id="root"></div>
     <noscript>
-      <p style="padding: 1rem">PasteWarden's playground needs JavaScript: the engine runs in your browser.</p>
+      <p style="padding: 1rem">PasteWarden blocks commands you're tricked into pasting and catches secrets before they go out. This page needs JavaScript. Downloads are on the project's GitHub Releases page.</p>
     </noscript>
     <script type="module" src="./src/main.tsx"></script>
   </body>
