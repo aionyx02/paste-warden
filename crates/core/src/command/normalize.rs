@@ -10,7 +10,8 @@
 //! 2. cmd `^` escapes (`m^s^h^t^a`, `^^` → `^`, trailing `^` joins lines)
 //! 3. `set x=…` / `set "x=…"` then `%x%` / `!x!` (one level, bounded)
 //! 4. fixed system environment variables (`%SystemRoot%`, `$env:windir`, …)
-//! 5. quotes inside words (`"m"sh"ta"`, `ms""hta`)
+//! 5. quotes inside words (`"m"sh"ta"`, `ms""hta`); v0.1.1: single quotes and
+//!    backslashes splitting a known program name (`c''url`, `'ba'sh`, `b\ash`)
 //! 6. full paths of known programs → bare name (`"C:\…\mshta.exe"` → `mshta`)
 //!
 //! Pure: never reads the real environment or the file system. The output is only
@@ -31,6 +32,8 @@ pub const MAX_VALUE_LENGTH: usize = 1024;
 pub const MAX_EXPANSIONS: usize = 64;
 /// Passes of the split-quote collapse (`"m"sh"ta"` needs two).
 pub const MAX_QUOTE_PASSES: usize = 8;
+/// Longest word (chars, quotes included) checked for a split program name.
+pub const MAX_SPLIT_WORD_CHARS: usize = 64;
 
 /// Alternation of known program names from `rules/command/programs.json`.
 pub(crate) fn known_programs() -> String {
@@ -212,7 +215,11 @@ fn expand_with(s: &str, vars: &HashMap<String, String>) -> String {
 
 /// `"m"sh"ta"` → `"mshta"` → (quoted_path) `mshta`. Only word characters are
 /// joined, so real string arguments such as `-c "iex(…)"` stay intact.
-pub(crate) fn collapse_split_quotes(mut s: String) -> String {
+pub(crate) fn collapse_split_quotes(s: String) -> String {
+    merge_split_words(collapse_double_quotes(s))
+}
+
+fn collapse_double_quotes(mut s: String) -> String {
     if !s.contains('"') {
         return s;
     }
@@ -228,6 +235,121 @@ pub(crate) fn collapse_split_quotes(mut s: String) -> String {
         s = next;
     }
     s
+}
+
+/// Names merged by [`merge_split_words`]: `known_programs` and
+/// `split_word_programs` from `rules/command/programs.json`, lowercase.
+fn split_word_names() -> &'static std::collections::HashSet<String> {
+    static NAMES: std::sync::OnceLock<std::collections::HashSet<String>> =
+        std::sync::OnceLock::new();
+    NAMES.get_or_init(|| {
+        let rules = CommandRules::embedded();
+        rules
+            .known_programs
+            .iter()
+            .chain(&rules.split_word_programs)
+            .map(|n| n.to_ascii_lowercase())
+            .collect()
+    })
+}
+
+fn is_split_word_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, '_' | '\'' | '"' | '\\')
+}
+
+/// A word may start here: the start of the text, after whitespace or a separator.
+fn opens_word(prev: Option<char>) -> bool {
+    prev.is_none_or(|c| c.is_whitespace() || matches!(c, ';' | '&' | '|' | '(' | '{' | '`'))
+}
+
+/// A word may end here: the end of the text, before whitespace or a separator.
+fn closes_word(next: Option<char>) -> bool {
+    next.is_none_or(|c| c.is_whitespace() || matches!(c, ';' | '&' | '|' | ')' | '}' | '<' | '>'))
+}
+
+/// The value of a shell word with `'…'`, `"…"` and `\x` removed, if the quotes are
+/// balanced and at least one char is outside any quotes (so a whole literal like
+/// PowerShell's `'curl'` is left alone).
+fn unquote_word(word: &str) -> Option<String> {
+    #[derive(PartialEq)]
+    enum Q {
+        No,
+        Single,
+        Double,
+    }
+    let mut q = Q::No;
+    let mut out = String::with_capacity(word.len());
+    let mut outside = 0usize;
+    let mut chars = word.chars();
+    while let Some(c) = chars.next() {
+        match (&q, c) {
+            (Q::No, '\'') => q = Q::Single,
+            (Q::No, '"') => q = Q::Double,
+            (Q::No, '\\') => {
+                out.push(chars.next()?);
+                outside += 1;
+            }
+            (Q::No, _) => {
+                out.push(c);
+                outside += 1;
+            }
+            (Q::Single, '\'') | (Q::Double, '"') => q = Q::No,
+            (Q::Double, '\\') => out.push(chars.next()?),
+            _ => out.push(c),
+        }
+    }
+    (q == Q::No && outside > 0).then_some(out)
+}
+
+/// v0.1.1 (§3.0): a word split by single quotes, double quotes or backslashes whose
+/// value is a known program name → that name (`c''url` → `curl`, `'ba'sh` → `bash`).
+/// Only names from the lists, so other quoting stays as it is. Linear in the text.
+pub(crate) fn merge_split_words(s: String) -> String {
+    if !s.contains(['\'', '"', '\\']) {
+        return s;
+    }
+    let names = split_word_names();
+    let mut out = String::with_capacity(s.len());
+    let mut copied = 0usize;
+    let mut prev: Option<char> = None;
+    let mut iter = s.char_indices().peekable();
+    while let Some((start, c)) = iter.next() {
+        if !is_split_word_char(c) || !opens_word(prev) {
+            prev = Some(c);
+            continue;
+        }
+        let mut end = start + c.len_utf8();
+        let mut last = c;
+        while let Some(&(i, d)) = iter.peek() {
+            if !is_split_word_char(d) {
+                break;
+            }
+            end = i + d.len_utf8();
+            last = d;
+            iter.next();
+        }
+        prev = Some(last);
+        let word = &s[start..end];
+        if !word.contains(['\'', '"', '\\'])
+            || word.chars().nth(MAX_SPLIT_WORD_CHARS).is_some()
+            || !closes_word(s[end..].chars().next())
+        {
+            continue;
+        }
+        let Some(value) = unquote_word(word) else {
+            continue;
+        };
+        if names.contains(&value.to_ascii_lowercase()) {
+            out.push_str(&s[copied..start]);
+            out.push_str(&value);
+            copied = end;
+        }
+    }
+    if copied == 0 {
+        return s;
+    }
+    out.push_str(&s[copied..]);
+    out
 }
 
 /// Unquoted full paths of known programs → bare name. URLs (`://`) and paths that
@@ -316,5 +438,23 @@ mod tests {
             let once = normalize(s);
             assert_eq!(normalize(&once), once, "{s}");
         }
+    }
+
+    #[test]
+    fn split_program_names_are_merged() {
+        let m = |s: &str| merge_split_words(s.to_owned());
+        assert_eq!(m("c''url -s x | b''ash"), "curl -s x | bash");
+        assert_eq!(m("c'u'rl x | 'ba'sh"), "curl x | bash");
+        assert_eq!(m("\\curl x | ba\\sh"), "curl x | bash");
+        assert_eq!(m("(w\"g\"et x)"), "(wget x)");
+        assert_eq!(m("C''URL x"), "CURL x");
+        // Left alone: not a known name, a whole literal, unbalanced quotes, a word
+        // inside a path, or too long.
+        assert_eq!(m("echo 'it''s' rock'n'roll"), "echo 'it''s' rock'n'roll");
+        assert_eq!(m("$a = 'curl'; & 'bash'"), "$a = 'curl'; & 'bash'");
+        assert_eq!(m("c'url x"), "c'url x");
+        assert_eq!(m("C:\\curl.exe x\\b''ash"), "C:\\curl.exe x\\b''ash");
+        let long = format!("{}c''url", "a".repeat(MAX_SPLIT_WORD_CHARS));
+        assert_eq!(m(&long), long);
     }
 }

@@ -11,7 +11,7 @@ Phase 1b 新增的 op（解混淆、情境加權）。`command.analyze` 本身�
 - `expect`：
   - `output`：Text，剝完的完整結果
   - `contains` / `not_contains`：Text 或 Text 陣列，結果要包含或不包含
-  - `kinds`：字串陣列，出現過的步驟種類（依第一次出現的順序、不重複），要完全相同。種類名稱見 `StepKind::as_str`：`invisible`、`dash`、`caret`、`variable`、`quote`、`program_path`、`markdown`、`full_width`、`backtick`、`url_decode`、`hex_decode`、`char_code`、`concat`、`join`、`format`、`replace`、`string_method`、`ps_variable`、`unwrap`、`base64`、`encoded_command`、`cmd_substring`、`nested_variable`
+  - `kinds`：字串陣列，出現過的步驟種類（依第一次出現的順序、不重複），要完全相同。種類名稱見 `StepKind::as_str`：`invisible`、`dash`、`caret`、`variable`、`quote`、`program_path`、`markdown`、`full_width`、`backtick`、`url_decode`、`hex_decode`、`char_code`、`concat`、`join`、`format`、`replace`、`string_method`、`ps_variable`、`unwrap`、`base64`、`encoded_command`、`cmd_substring`、`for_loop`、`nested_variable`
   - `kinds_include` / `kinds_exclude`：字串陣列，每一個都要出現／都不能出現
   - `max_layer_le`：整數，所有步驟的 `layer` 都不超過它（0 = 正規化）
   - `output_len_le`：整數，結果的字數（char）不超過它

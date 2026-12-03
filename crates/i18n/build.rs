@@ -28,6 +28,13 @@ fn main() {
             }
         }
     }
+    // An empty table would build fine and ship every message as its bare id.
+    assert!(
+        entries.iter().any(|(lang, _)| lang == "zh-TW")
+            && entries.iter().any(|(lang, _)| lang == "en"),
+        "no .ftl files found under {}",
+        root.display()
+    );
     entries.sort();
     let mut out = String::from("pub(crate) const FILES: &[(&str, &str, &str)] = &[\n");
     for (lang, f) in entries {

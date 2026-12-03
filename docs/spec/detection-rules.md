@@ -107,6 +107,7 @@ Windows 會把通知排隊依序顯示，連續複製時，幾十秒後跳出的
 | 代入 `set x=…`、`set "x=…"` 設定的 `%x%`，以及延遲展開（`cmd /v:on`）的 `!x!`（只代入一層；最多 16 個變數、64 次代入、值最長 1024 字）。沒設定過的 `!x!` 不動，句子裡的驚嘆號不受影響（#21） | `set x=…&& call %x%`、`call !a!!b!` |
 | 展開固定的系統環境變數：`%SystemRoot%`、`%windir%`、`%SystemDrive%`、`%ComSpec%`、`%ProgramFiles%` 等，以及 PowerShell 的 `$env:windir` 寫法；1b 加上 ClickFix 常拿來切子字串的 `%PUBLIC%`、`%ALLUSERSPROFILE%`、`%ProgramData%`、`%OS%`、`%PATHEXT%`（清單在 `rules/command/programs.json`）。不讀本機的真實環境變數 | `%ComSpec% /c` → `cmd /c` |
 | 合併字中間的引號 | `"m"sh"ta"`、`ms""hta` → `mshta` |
+| v0.1.1：單引號和反斜線拆開的程式名稱。一個字（英數字、`_`、`'`、`"`、`\` 組成，最長 `MAX_SPLIT_WORD_CHARS` = 64 字）裡兩種引號各自成對，去掉引號和反斜線後剛好是 `rules/command/programs.json` 的 `known_programs` 或 `split_word_programs`（不分大小寫）才合併。只認得程式名稱，是為了不動到 PowerShell 的字串字面值（`'it''s'`）和一般英文（`rock'n'roll`）。記成 `quote` | `c''url`、`'ba'sh`、`b\ash` → `curl`、`bash` |
 | 已知程式（powershell、pwsh、mshta、cmd、certutil、bitsadmin、rundll32、regsvr32、msiexec、conhost、curl、wget，以及 #21 的 wscript、cscript、hh、cmstp、pcalua、odbcconf、installutil、ftp、explorer、net、net1）的完整路徑只留檔名，有沒有引號、`.exe` 都可以 | `"C:\…\System32\mshta.exe"` → `mshta` |
 
 - 只縮短「已知程式」的路徑：其他路徑（例如 `C:\x\a.ps1`）保持原樣，因為 PowerShell 的參數判斷要用到它。新增規則用到的程式時要一起加進清單（`CommandNormalizer.KnownPrograms`）。
@@ -144,11 +145,11 @@ macOS／Linux 訊號的強弱（1b，P1）：會叫起程式或交出控制權�
 
 | 寫法 | 例子（片段） |
 |---|---|
-| 下載結果 pipe 給 iex、Invoke-Expression、powershell、pwsh、cmd、sh / bash / zsh。下載指令後面至少要有一個參數，避免把表格 `\| curl \| cmd \|` 當成指令。1b：也可以先接 `sudo`（含參數）、`/bin/`、`/usr/bin/env` 這類路徑，以及 ksh、dash、osascript；python、perl、ruby、node 只有從標準輸入讀腳本時才算（後面沒有參數或只有 `-`），`\| python3 -m json.tool` 不算 | `irm … \| iex`、`curl … \| cmd`、`curl … \| powershell -`、`curl … \| sudo -E bash -`、`curl … \| python3` |
+| 下載結果 pipe 給 iex、Invoke-Expression、powershell、pwsh、cmd、sh / bash / zsh。v0.1.1：管線後面可以先接 PowerShell 的呼叫運算子 `&` 或 `.`（`\| & iex`、`\| . iex` 跟 `\| iex` 一樣）。下載指令後面至少要有一個參數，避免把表格 `\| curl \| cmd \|` 當成指令。1b：也可以先接 `sudo`（含參數）、`/bin/`、`/usr/bin/env` 這類路徑，以及 ksh、dash、osascript；python、perl、ruby、node 只有從標準輸入讀腳本時才算（後面沒有參數或只有 `-`），`\| python3 -m json.tool` 不算 | `irm … \| iex`、`curl … \| cmd`、`curl … \| powershell -`、`curl … \| sudo -E bash -`、`curl … \| python3` |
 | iex 直接包住下載 | `iex(iwr …)`、`iex ((New-Object Net.WebClient).DownloadString(…))`、`iex "& { $(irm …) }"` |
 | 1b：`.Invoke(…)` / `.InvokeScript(…)` 直接包住下載 | `$ExecutionContext.InvokeCommand.InvokeScript((irm …))` |
 | 1b：命令或程序替換（shell、python、perl、ruby、node 執行下載的內容） | `/bin/bash -c "$(curl …)"`、`eval "$(wget -qO- …)"`、`source <(curl …)`、`bash <(curl …)` |
-| 先存進變數，再 iex 那個變數 | `$c = iwr …` 加上 `iex $c` |
+| 先存進變數，再 iex 那個變數 | `$c = iwr …` 加上 `iex $c`；v0.1.1：`$c \| & iex` 也算 |
 | `[ScriptBlock]::Create`（1b 加上 `InvokeCommand.NewScriptBlock` / `InvokeScript`）搭配任何下載 | `&([scriptblock]::Create((irm …)))` |
 | 下載成檔案（`-OutFile`、`DownloadFile`、`curl -o`、`certutil -urlcache`、`bitsadmin /transfer`、`Start-BitsTransfer`）再啟動（`Start-Process`、`start`、`&`、在下指令的位置直接寫 `.exe` / `.bat` / `.msi`…；1b 加上 `rundll32` / `regsvr32` 載入檔案、`Invoke-Command -FilePath`） | `iwr … -OutFile a.exe; Start-Process a.exe`、`iwr … -OutFile $env:TEMP\a.dll; rundll32 $env:TEMP\a.dll,Start` |
 | 1b：curl / wget 存成檔案（`-o 檔名`、`-O`、`--output`、`> 檔名`；curl `-O` 和沒寫 `-O` 的 wget 用網址最後一段當檔名），之後在下指令的位置執行**同一個檔名**：直接執行（`./x`、`/tmp/x`）、交給 sh / bash / python 等、`source`、`open` | `curl -o /tmp/u … && chmod +x /tmp/u && /tmp/u`、`wget …/i.sh; sh i.sh` |
@@ -248,11 +249,13 @@ macOS／Linux 訊號的強弱（1b，P1）：會叫起程式或交出控制權�
 
 1b 已修掉的（有語料 `corpus/cases/command-1b-*.jsonl`）：cmd 子字串（`%x:~0,3%`、`!x:~0,3!`）與取代（`%x:a=b%`）、多層變數代入、PowerShell 變數或字串串接組出程式名稱（`& ('ms'+'hta')`）、反引號跳脫、全形英文字母（§3.5）；Homebrew、nvm、oh-my-zsh 的官方安裝指令（§3.2 路徑清單）；`[string]::Concat`、`.Insert()` 組出的網址（§3.2 拼字串清單）；msiexec 靜默安裝遠端套件、`.Invoke()`、`InvokeScript`、`Invoke-Command -FilePath`、`rundll32` 載入剛下載的 DLL（§3.1）。
 
+v0.1.1 修掉的（有語料 `corpus/cases/command-v011-*.jsonl`；這三個漏洞是發表時競技場三關的參考答案，競技場固定在 v0.1.0 的引擎，見 phase-6.md §6.11）：PowerShell 用變數呼叫（`$v='ie'+'x'; irm … \| & $v`，§3.1 管線後的 `&`／`.`）、cmd `for` 迴圈把程式名稱拆進迴圈變數（§3.5 `for_loop`）、單引號或反斜線拆開程式名稱（`c''url`、`'ba'sh`，§3.0）。
+
 | 缺口 | Issue |
 |---|---|
 | 超過 4096 字時，訊號分散在不同行而且不在開頭 4096 字內（例如第 1 行的指令配上第 200 行的誘餌註解）時，各行分開看，可能只判 Suspicious；同一行裡用超過 2048 個非空白字元把執行訊號和詐騙訊號隔開時也一樣；超過 256 KB / 4000 行的部分不分析。解混淆也是一段一段做，跨段的變數設定和使用不會接起來 | #19 的取捨 |
 | 剪貼簿超過 1 Mi 字的部分根本不讀（§2.2），所以先塞超過 1 Mi 字的空白再接指令也看不到（縮空白是在讀進來之後才做） | #24 的取捨 |
-| 解混淆只算「字面值」：`set /p`（從輸入讀值）、`for` 迴圈組字、執行時才知道的值（`$env:` 不在固定清單裡的變數、指令輸出）、算式（`[char](100+5)`）、`-split`、陣列反轉索引（`'atl'[-1..-3]`）、`.Substring()`、`Set-Alias`／`gcm i*x` 這類萬用字元找指令、壓縮過的內容（`GzipStream`、`DeflateStream`）都解不開。這些寫法大多仍會被 §3.2 的拼字串清單擋下官方清單，但組出來的程式名稱看不到，可能只判 Suspicious 或 None | 1b 的取捨（只做線性時間、不執行的字面分析） |
+| 解混淆只算「字面值」：`set /p`（從輸入讀值）、`for /f`、`for /l` 和清單含萬用字元的 `for` 迴圈、執行時才知道的值（`$env:` 不在固定清單裡的變數、指令輸出）、算式（`[char](100+5)`）、`-split`、陣列反轉索引（`'atl'[-1..-3]`）、`.Substring()`、`Set-Alias`／`gcm i*x` 這類萬用字元找指令、壓縮過的內容（`GzipStream`、`DeflateStream`）都解不開。這些寫法大多仍會被 §3.2 的拼字串清單擋下官方清單，但組出來的程式名稱看不到，可能只判 Suspicious 或 None | 1b 的取捨（只做線性時間、不執行的字面分析） |
 | 解混淆最多 5 層、文字最多膨脹 4 倍、總長最多 1 Mi 字（§3.5）；第 6 層以後的 `-enc` 不再解開（外層的 `-enc` 本身已經是強訊號） | 1b 的取捨 |
 | markdown 的判斷是簡化版：fence 行只認「三個以上反引號或 `~` 加最多一個語言名稱」，行內 code 只認一兩個反引號的同長度配對。不完全照 CommonMark，例如縮排 4 格的 code block 不特別處理 | 1b 的取捨 |
 | 官方清單（主機或路徑）的指令如果另外用拼字串、編碼等手法寫，一律不套用清單（判 Malicious，可以點通知還原） | #20 的取捨 |
@@ -271,12 +274,12 @@ macOS／Linux 訊號的強弱（1b，P1）：會叫起程式或交出控制權�
 | 層 | 步驟（依序） |
 |---|---|
 | 0 | §3.0 的正規化（每一小步各自記錄：`invisible`、`dash`、`caret`、`variable`、`quote`、`program_path`），再拿掉 markdown 標記（`markdown`：fence 行整行拿掉、行內 code 拿掉前後的反引號，判斷方式同 §3.2） |
-| 1–5 | 全形英數字（`full_width`，只換字母和數字，全形標點不動）→ PowerShell 反引號跳脫（`backtick`，行尾的反引號接下一行）→ `%xx` 網址編碼（`url_decode`，連續三個以上、解出來是 UTF-8 文字）→ `\xHH` 跳脫和 16 位以上的十六進位字串（`hex_decode`，解出來要是可列印 ASCII）→ `-EncodedCommand`（`encoded_command`，UTF-16LE，判斷同 §3.3）→ Base64（`base64`：`[Text.Encoding]::UTF8/Unicode/….GetString([Convert]::FromBase64String('…'))`、`echo … \| base64 -d`、`base64 -d <<< …`、Python `b64decode('…')`）→ `[char]NN`、`[char[]](…)`（`char_code`）→ PowerShell 字串變數 `$a = '…'`（`ps_variable`；同一個變數被設成不同值就不代入）→ cmd 子字串與取代（`cmd_substring`：`%x:~a,b%`、`!x:~a,b!`、`%x:舊=新%`、`%x:*舊=新%`，用 `set` 的值或固定系統變數）→ `[string]::Concat/Join/Format`（`string_method`）→ `'a'+'b'`（`concat`）→ `-join`（`join`）→ `-f`（`format`）→ `-replace` / `-creplace` / `.Replace()`（`replace`）→ 拆開被當成指令的字串（`unwrap`：`('x')` → `'x'`，`& 'mshta'` → `& mshta`，`iex 'iwr …'` → `iex iwr …`）→ 再跑一次正規化（這時的變數代入記成 `nested_variable`） |
+| 1–5 | 全形英數字（`full_width`，只換字母和數字，全形標點不動）→ PowerShell 反引號跳脫（`backtick`，行尾的反引號接下一行）→ `%xx` 網址編碼（`url_decode`，連續三個以上、解出來是 UTF-8 文字）→ `\xHH` 跳脫和 16 位以上的十六進位字串（`hex_decode`，解出來要是可列印 ASCII）→ `-EncodedCommand`（`encoded_command`，UTF-16LE，判斷同 §3.3）→ Base64（`base64`：`[Text.Encoding]::UTF8/Unicode/….GetString([Convert]::FromBase64String('…'))`、`echo … \| base64 -d`、`base64 -d <<< …`、Python `b64decode('…')`）→ `[char]NN`、`[char[]](…)`（`char_code`）→ PowerShell 字串變數 `$a = '…'`（`ps_variable`；同一個變數被設成不同值就不代入）→ cmd 子字串與取代（`cmd_substring`：`%x:~a,b%`、`!x:~a,b!`、`%x:舊=新%`、`%x:*舊=新%`，用 `set` 的值或固定系統變數）→ v0.1.1：cmd 的 `for` 迴圈（`for_loop`：`for %X in (清單) do 指令`，批次檔寫成 `%%X`；清單裡只有常數，不含 `*`、`?`、`%`、`!`，最多 `MAX_FOR_ITEMS` = 8 項，每層最多展開 `MAX_FOR_LOOPS` = 16 個迴圈；把迴圈變數代入 `do` 後面到行尾的指令，每一項各一份，用 ` & ` 接起來。`/f`、`/l` 等參數不展開）→ `[string]::Concat/Join/Format`（`string_method`）→ `'a'+'b'`（`concat`）→ `-join`（`join`）→ `-f`（`format`）→ `-replace` / `-creplace` / `.Replace()`（`replace`）→ 拆開被當成指令的字串（`unwrap`：`('x')` → `'x'`，`& 'mshta'` → `& mshta`，`iex 'iwr …'` → `iex iwr …`；v0.1.1：dot-source 的 `. 'iex'` → `. iex` 也一樣）→ 再跑一次正規化（這時的變數代入記成 `nested_variable`） |
 
 - 字面值指 `'…'`（`''` 跳脫）或不含 `$`、反引號的 `"…"`；任何一邊是變數或執行時的值就不算，原文保留。
 - 一層沒有任何改變就停。上限都是具名常數：最多 `MAX_LAYERS` = 5 層；每一步的結果不能超過輸入的 `MAX_GROWTH` = 4 倍，也不能超過 `MAX_OUTPUT_CHARS` = 1 Mi 字，超過的那一步丟掉並停止（`capped`）；`+` 串接每層最多 16 輪、清單最多 4096 項、`-replace` 每層最多 32 次、樣式最長 256 字（用 `regex` crate 編譯，有大小上限）；最多記 `MAX_STEPS` = 64 步。
 - **預覽**：從第一個改變的地方往前 24 字開始、最多 120 字，空白縮成一個空格，截斷處加 `…`；裡面的機密（§5 的規則，預設個資包）先遮罩。預覽是不可信的內容，UI 要跳脫後才顯示。
-- **拼字串步驟**：`backtick`、`url_decode`、`hex_decode`、`char_code`、`concat`、`join`、`format`、`replace`、`string_method`、`base64`、`encoded_command`、`cmd_substring`、`nested_variable`。**混淆步驟**：拼字串步驟加上 `full_width`。`ps_variable`、`unwrap` 和第 0 層都不算（`$u = 'https://astral.sh/…'; irm $u | iex` 仍套用官方清單）。
+- **拼字串步驟**：`backtick`、`url_decode`、`hex_decode`、`char_code`、`concat`、`join`、`format`、`replace`、`string_method`、`base64`、`encoded_command`、`cmd_substring`、`for_loop`、`nested_variable`。**混淆步驟**：拼字串步驟加上 `full_width`。`ps_variable`、`unwrap` 和第 0 層都不算（`$u = 'https://astral.sh/…'; irm $u | iex` 仍套用官方清單）。
 
 **判定怎麼用解混淆結果**（`verdict.rs`）：每一段（§3.0）照舊判定一次，再把剝完的文字用同一張判定表判定一次，取較高的等級、合併理由。
 

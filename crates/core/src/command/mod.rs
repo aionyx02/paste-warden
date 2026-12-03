@@ -106,6 +106,7 @@ pub const MESSAGE_IDS: &[&str] = &[
     "cmd-deob-base64",
     "cmd-deob-encoded-command",
     "cmd-deob-cmd-substring",
+    "cmd-deob-for-loop",
     "cmd-deob-nested-variable",
 ];
 

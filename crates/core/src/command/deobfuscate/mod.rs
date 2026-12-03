@@ -90,6 +90,8 @@ pub enum StepKind {
     EncodedCommand,
     /// cmd substring / replace expansion (`%x:~0,3%`, `%x:a=b%`).
     CmdSubstring,
+    /// cmd `for %i in (…) do …` with a constant list expanded (v0.1.1).
+    ForLoop,
     /// cmd variables substituted again (a value contained another variable).
     NestedVariable,
 }
@@ -120,6 +122,7 @@ impl StepKind {
             StepKind::Base64 => "base64",
             StepKind::EncodedCommand => "encoded_command",
             StepKind::CmdSubstring => "cmd_substring",
+            StepKind::ForLoop => "for_loop",
             StepKind::NestedVariable => "nested_variable",
         }
     }
@@ -149,6 +152,7 @@ impl StepKind {
             StepKind::Base64 => "cmd-deob-base64",
             StepKind::EncodedCommand => "cmd-deob-encoded-command",
             StepKind::CmdSubstring => "cmd-deob-cmd-substring",
+            StepKind::ForLoop => "cmd-deob-for-loop",
             StepKind::NestedVariable => "cmd-deob-nested-variable",
         }
     }
@@ -171,6 +175,7 @@ impl StepKind {
                 | StepKind::Base64
                 | StepKind::EncodedCommand
                 | StepKind::CmdSubstring
+                | StepKind::ForLoop
                 | StepKind::NestedVariable
         )
     }
@@ -182,7 +187,7 @@ impl StepKind {
     }
 
     /// Every kind, in pipeline order.
-    pub const ALL: [StepKind; 23] = [
+    pub const ALL: [StepKind; 24] = [
         StepKind::Invisible,
         StepKind::Dash,
         StepKind::Caret,
@@ -205,6 +210,7 @@ impl StepKind {
         StepKind::Base64,
         StepKind::EncodedCommand,
         StepKind::CmdSubstring,
+        StepKind::ForLoop,
         StepKind::NestedVariable,
     ];
 }
@@ -366,7 +372,7 @@ impl Peeler {
 }
 
 /// The transforms of one layer, in order.
-const LAYER: [(StepKind, Transform); 15] = [
+const LAYER: [(StepKind, Transform); 16] = [
     (StepKind::FullWidth, encoding::full_width),
     (StepKind::Backtick, powershell::backticks),
     (StepKind::UrlDecode, encoding::url_decode),
@@ -376,6 +382,7 @@ const LAYER: [(StepKind, Transform); 15] = [
     (StepKind::CharCode, powershell::char_codes),
     (StepKind::PsVariable, powershell::variables),
     (StepKind::CmdSubstring, cmd::substrings),
+    (StepKind::ForLoop, cmd::for_loops),
     (StepKind::StringMethod, powershell::string_methods),
     (StepKind::Concat, powershell::concat),
     (StepKind::Join, powershell::join),
@@ -685,6 +692,10 @@ mod tests {
             "$a='x'; $a ",
             "(('a')) ",
             "x -enc QQBBAEEAQQBBAEEAQQBBAA== ",
+            "for %i in (a b c d e f g h) do %i%i ",
+            "c''u'r'l ",
+            "\\b\\a\\s\\h ",
+            "| . 'iex' ",
         ] {
             let text = unit.repeat((1 << 20) / unit.len());
             let start = std::time::Instant::now();

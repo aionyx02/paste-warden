@@ -40,6 +40,7 @@ export type TraceKind =
   | 'base64'
   | 'encoded_command'
   | 'cmd_substring'
+  | 'for_loop'
   | 'nested_variable';
 
 export interface TraceStep {
