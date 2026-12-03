@@ -6,6 +6,12 @@
     "wscript", "cscript", "hh", "cmstp", "pcalua", "odbcconf", "installutil", "ftp",
     "explorer", "net1", "net"
   ],
+  "_comment_split": "v0.1.1 (docs/spec/detection-rules.md §3.0): besides known_programs, these names are merged when single quotes, double quotes or backslashes split them inside one word (c''url, 'ba'sh, b\\ash). Only names, so PowerShell literals and English text stay as they are. Lowercase letters and digits; no name from known_programs.",
+  "split_word_programs": [
+    "bash", "sh", "zsh", "ksh", "dash", "osascript", "python", "python3", "perl", "ruby", "node",
+    "eval", "source", "base64", "xxd", "openssl", "nc", "ncat", "netcat", "sudo", "env",
+    "xattr", "nohup", "iex", "iwr", "irm"
+  ],
   "_comment_env": "Fixed system environment variables expanded by the normalizer (%x%, !x! and $env:x). Never read from the real environment. Names match case-insensitively.",
   "known_env": [
     { "name": "SystemRoot", "value": "C:\\Windows" },

@@ -9,8 +9,8 @@
 | 項目 | 做法 | 確認 |
 |---|---|---|
 | 發表用電腦 | Windows 11，一般權限帳號；關掉通知勿擾模式（不然紅色通知不會跳出） | ☐ |
-| 桌面版 | 從 `v0.1.0` Release 安裝 msi；系統匣狀態是「防護中」 | ☐ |
-| 擴充功能 | Chrome 載入 `PasteWarden_0.1.0_chrome-edge.zip`；工具列已釘選 | ☐ |
+| 桌面版 | 從 `v0.1.1` Release 安裝 msi；系統匣狀態是「防護中」 | ☐ |
+| 擴充功能 | Chrome 載入 `PasteWarden_0.1.1_chrome-edge.zip`；工具列已釘選 | ☐ |
 | 靶頁 | 在 repo 根目錄執行 `pnpm --filter demo-fake-captcha serve`，用 Chrome 打開 `http://127.0.0.1:4321/`，左上角平台選 **Windows** | ☐ |
 | 試玩頁 | 開好分頁：<https://aionyx02.github.io/paste-warden/> | ☐ |
 | 紅藍隊報表 | 開好分頁：<https://aionyx02.github.io/paste-warden/docs/dev/generated/redteam-report/> | ☐ |

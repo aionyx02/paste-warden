@@ -73,6 +73,7 @@ cmd-deob-unwrap = Unwrapped a string that is run as a command
 cmd-deob-base64 = Decoded Base64
 cmd-deob-encoded-command = Decoded PowerShell -EncodedCommand
 cmd-deob-cmd-substring = Expanded cmd substrings (%x:~a,b%)
+cmd-deob-for-loop = Expanded cmd for loops (for %i in (…) do …)
 cmd-deob-nested-variable = Filled in cmd variables nested in other variables
 
 ## Explanations

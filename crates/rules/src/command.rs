@@ -197,6 +197,8 @@ pub struct Extensions {
 #[derive(Deserialize)]
 struct ProgramsFile {
     known_programs: Vec<String>,
+    #[serde(default)]
+    split_word_programs: Vec<String>,
     known_env: Vec<EnvVar>,
 }
 
@@ -214,6 +216,9 @@ struct BaitFile {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CommandRules {
     pub known_programs: Vec<String>,
+    /// Extra names (besides `known_programs`) merged when quotes or backslashes
+    /// split them (`c''url`, v0.1.1; §3.0).
+    pub split_word_programs: Vec<String>,
     pub known_env: Vec<EnvVar>,
     pub official_hosts: Vec<OfficialHost>,
     pub official_paths: Vec<OfficialPath>,
@@ -248,6 +253,7 @@ impl CommandRules {
         let (signals_execution, signals_scam) = checked_signals(signals, &mut signal_problems);
         let rules = CommandRules {
             known_programs: programs.known_programs,
+            split_word_programs: programs.split_word_programs,
             known_env: programs.known_env,
             official_hosts: hosts.hosts,
             official_paths: paths.prefixes,
@@ -300,6 +306,17 @@ impl CommandRules {
                     .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
         };
         check_list("known_programs", &self.known_programs, word, &mut problems);
+        check_list(
+            "split_word_programs",
+            &self.split_word_programs,
+            |s| {
+                !s.is_empty()
+                    && s.chars()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+                    && !self.known_programs.iter().any(|k| k == s)
+            },
+            &mut problems,
+        );
         for (name, list) in [
             ("extensions.remote_file", &self.extensions.remote_file),
             ("extensions.launch", &self.extensions.launch),

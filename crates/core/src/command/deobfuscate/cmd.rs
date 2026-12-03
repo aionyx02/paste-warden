@@ -1,11 +1,23 @@
 //! cmd variable edits: substrings `%x:~start,length%` / `!x:~start,length!` and
 //! replacements `%x:old=new%` / `%x:*old=new%`, on `set` variables and the fixed
-//! system variables (`%ComSpec:~-7,3%` → `cmd`). Never reads the environment.
+//! system variables (`%ComSpec:~-7,3%` → `cmd`), and (v0.1.1) `for` loops over a
+//! constant list. Never reads the environment.
 
 use crate::command::normalize::{MAX_EXPANSIONS, lookup_variable, set_variables};
 use crate::command::re::lazy_re;
 
 const NAME: &str = r"[a-z_][\w.#$@()-]{0,63}";
+
+/// A `for` loop expands only when its list has at most this many items.
+pub const MAX_FOR_ITEMS: usize = 8;
+/// At most this many `for` loops are expanded per layer.
+pub const MAX_FOR_LOOPS: usize = 16;
+
+lazy_re! {
+    /// `for %i in (a b) do …` / `for %%i in (…) do …` (batch): no switches, a list
+    /// of constants (no wildcards or variables), the body up to the end of the line.
+    fn for_loop = r#"(?im)(?P<pre>^|[\s&|(;])for\s+(?P<v>%%?[a-z])\s+in\s*\((?P<l>[^()\r\n%!*?]{0,256})\)\s*do\s+(?P<b>[^\r\n]*)"#;
+}
 
 lazy_re! {
     fn substring = format!(
@@ -126,6 +138,54 @@ pub(super) fn substrings(s: &str) -> Option<(String, usize)> {
     (count > 0).then_some((out, count))
 }
 
+/// v0.1.1 (§3.5): `for %i in (ms) do %ihta x` → `mshta x`; one copy of the body per
+/// item, joined with ` & `. `/f`, `/l` and lists with `*`, `?`, `%` or `!` stay.
+pub(super) fn for_loops(s: &str) -> Option<(String, usize)> {
+    if !s.to_ascii_lowercase().contains("for") {
+        return None;
+    }
+    let re = for_loop().get()?;
+    let mut out = String::with_capacity(s.len());
+    let mut copied = 0usize;
+    let mut count = 0usize;
+    for c in re.captures_iter(s) {
+        if count >= MAX_FOR_LOOPS {
+            break;
+        }
+        let (Some(m), Some(pre), Some(v), Some(l), Some(b)) = (
+            c.get(0),
+            c.name("pre"),
+            c.name("v"),
+            c.name("l"),
+            c.name("b"),
+        ) else {
+            continue;
+        };
+        let items: Vec<&str> = l
+            .as_str()
+            .split(|ch: char| ch.is_whitespace() || matches!(ch, ',' | ';' | '='))
+            .filter(|i| !i.is_empty())
+            .collect();
+        if items.is_empty() || items.len() > MAX_FOR_ITEMS || !b.as_str().contains(v.as_str()) {
+            continue;
+        }
+        let bodies: Vec<String> = items
+            .iter()
+            .map(|item| b.as_str().replace(v.as_str(), item))
+            .collect();
+        out.push_str(&s[copied..m.start()]);
+        out.push_str(pre.as_str());
+        out.push_str(&bodies.join(" & "));
+        copied = m.end();
+        count += 1;
+    }
+    if count == 0 {
+        return None;
+    }
+    out.push_str(&s[copied..]);
+    Some((out, count))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -134,6 +194,35 @@ mod tests {
     fn all_patterns_compile() {
         assert!(substring().compiled());
         assert!(substitute().compiled());
+        assert!(for_loop().compiled());
+    }
+
+    fn fl(s: &str) -> Option<String> {
+        for_loops(s).map(|(t, _)| t)
+    }
+
+    #[test]
+    fn for_loops_expand_constant_lists() {
+        assert_eq!(fl("for %i in (ms) do %ihta x").as_deref(), Some("mshta x"));
+        assert_eq!(
+            fl("@echo off\nfor %%a in (m) do %%ashta x").as_deref(),
+            Some("@echo off\nmshta x")
+        );
+        assert_eq!(
+            fl("for %f in (a,b) do echo %f").as_deref(),
+            Some("echo a & echo b")
+        );
+        assert_eq!(
+            fl("x & FOR %I IN (ms) DO %Ihta y").as_deref(),
+            Some("x & mshta y")
+        );
+        // Not expanded: wildcards, variables, switches, too many items, unused variable.
+        assert_eq!(fl("for %f in (*.txt) do type %f"), None);
+        assert_eq!(fl("for %f in (%x%) do echo %f"), None);
+        assert_eq!(fl("for /f %f in (a) do echo %f"), None);
+        assert_eq!(fl("for %f in (1 2 3 4 5 6 7 8 9) do echo %f"), None);
+        assert_eq!(fl("for %f in (a) do echo hi"), None);
+        assert_eq!(fl("the for loop in (theory) do stuff"), None);
     }
 
     #[test]

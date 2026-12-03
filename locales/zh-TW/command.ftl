@@ -72,6 +72,7 @@ cmd-deob-unwrap = 拆開被當成指令執行的字串
 cmd-deob-base64 = 解開 Base64
 cmd-deob-encoded-command = 解開 PowerShell 的 -EncodedCommand
 cmd-deob-cmd-substring = 展開 cmd 的子字串（%x:~a,b%）
+cmd-deob-for-loop = 展開 cmd 的 for 迴圈（for %i in (…) do …）
 cmd-deob-nested-variable = 代入藏在其他變數裡的 cmd 變數
 
 ## 白話說明

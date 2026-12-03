@@ -59,7 +59,7 @@ lazy_re! {
     );
 }
 lazy_re! { fn paren_lit = format!(r"(?m)(?P<pre>^|[^\w\]\.])\(\s*(?P<l>{LIT})\s*\)"); }
-lazy_re! { fn run_lit = format!(r"(?i)(?P<op>&|(?-u:\b)iex(?-u:\b)|(?-u:\b)invoke-expression(?-u:\b))\s*(?P<l>{LIT})"); }
+lazy_re! { fn run_lit = format!(r"(?im)(?P<op>&|(?:^|[\s;|({{])\.|(?-u:\b)iex(?-u:\b)|(?-u:\b)invoke-expression(?-u:\b))\s*(?P<l>{LIT})"); }
 
 /// Literal values of a matched list.
 fn items(list: &str) -> Option<Vec<String>> {
@@ -416,7 +416,7 @@ fn ends_expression(rest: &str) -> bool {
 }
 
 /// `('x')` → `'x'` (not a call like `f('x')` or `[char]('x')`); then
-/// `& 'mshta'` → `& mshta` (a single token) and `iex 'iwr …'` → `iex iwr …`
+/// `& 'mshta'` / `. 'iex'` → `& mshta` / `. iex` (a single token) and `iex 'iwr …'` → `iex iwr …`
 /// (when the literal ends the expression).
 pub(super) fn unwrap(s: &str) -> Option<(String, usize)> {
     if !s.contains('\'') && !s.contains('"') {
@@ -440,11 +440,14 @@ pub(super) fn unwrap(s: &str) -> Option<(String, usize)> {
         if value.is_empty() {
             return None;
         }
-        if op == "&" {
+        // `& 'x'` and (v0.1.1) dot-source `. 'x'`: a single token becomes a bare name.
+        let call = op.strip_suffix('.').map(|pre| (pre, "."));
+        if op == "&" || call.is_some() {
             let token = value.chars().all(|ch| {
                 ch.is_alphanumeric() || matches!(ch, '.' | '\\' | ':' | '/' | '~' | '-' | '_')
             });
-            token.then(|| format!("& {value}"))
+            let (pre, sym) = call.unwrap_or(("", "&"));
+            token.then(|| format!("{pre}{sym} {value}"))
         } else {
             ends_expression(&src[l.end()..]).then(|| format!("{op} {value}"))
         }
@@ -507,6 +510,11 @@ mod tests {
         assert_eq!(t(char_codes, "[char]0"), "[char]0");
         assert_eq!(t(unwrap, "x.DownloadString('u')"), "x.DownloadString('u')");
         assert_eq!(t(unwrap, "iex ('a' + $b)"), "iex ('a' + $b)");
+        // v0.1.1: dot-source of a literal name, at line start or after a separator.
+        assert_eq!(t(unwrap, "x | . 'iex'"), "x | . iex");
+        assert_eq!(t(unwrap, ". 'iex'"), ". iex");
+        assert_eq!(t(unwrap, "$a.'b'"), "$a.'b'");
+        assert_eq!(t(unwrap, "x | . 'a b'"), "x | . 'a b'");
         assert_eq!(
             t(unwrap, "& 'C:\\Program Files\\x.exe' /s"),
             "& 'C:\\Program Files\\x.exe' /s"

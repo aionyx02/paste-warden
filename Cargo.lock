@@ -3297,7 +3297,7 @@ dependencies = [
 
 [[package]]
 name = "paste-warden-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -3320,7 +3320,7 @@ dependencies = [
 
 [[package]]
 name = "paste-warden-conformance"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "paste-warden-core",
@@ -3333,7 +3333,7 @@ dependencies = [
 
 [[package]]
 name = "paste-warden-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.23.1",
  "bs58",
@@ -3352,7 +3352,7 @@ dependencies = [
 
 [[package]]
 name = "paste-warden-corpus"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "serde",
@@ -3361,7 +3361,7 @@ dependencies = [
 
 [[package]]
 name = "paste-warden-desktop"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "objc2",
  "paste-warden-core",
@@ -3381,7 +3381,7 @@ dependencies = [
 
 [[package]]
 name = "paste-warden-i18n"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "fluent-bundle",
  "paste-warden-core",
@@ -3390,7 +3390,7 @@ dependencies = [
 
 [[package]]
 name = "paste-warden-llm"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "paste-warden-core",
  "proptest",
@@ -3403,7 +3403,7 @@ dependencies = [
 
 [[package]]
 name = "paste-warden-platform"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "getrandom 0.4.3",
  "keyring",
@@ -3430,7 +3430,7 @@ dependencies = [
 
 [[package]]
 name = "paste-warden-py"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "paste-warden-core",
  "paste-warden-report",
@@ -3439,7 +3439,7 @@ dependencies = [
 
 [[package]]
 name = "paste-warden-report"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "paste-warden-core",
  "paste-warden-i18n",
@@ -3450,7 +3450,7 @@ dependencies = [
 
 [[package]]
 name = "paste-warden-rules"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "regex",
  "serde",
@@ -3459,7 +3459,7 @@ dependencies = [
 
 [[package]]
 name = "paste-warden-wasm"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "paste-warden-report",
  "wasm-bindgen",
@@ -6498,7 +6498,7 @@ checksum = "acf4d1bc32aa46eec18caa634ec3cf4c05bfa151f12b93b510b15190f69a1ca8"
 
 [[package]]
 name = "xtask"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "paste-warden-conformance",
