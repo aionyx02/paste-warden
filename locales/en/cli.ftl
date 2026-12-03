@@ -26,6 +26,7 @@ cli-hook-deny-command = PasteWarden blocked this command: it was classified as m
 cli-hook-ask-command = PasteWarden warning: this command may be risky (risk score { $score }/100). Reasons: { $reasons }. Ask the user to confirm before running it.
 cli-hook-deny-content = PasteWarden blocked this tool call: the content contains a malicious command. Reasons: { $reasons }. Stop and tell the user.
 cli-hook-deny-secret = PasteWarden blocked this tool call: it would send secrets out ({ $secrets }). Use the masked text instead, or let the user handle it.
+cli-hook-deny-too-large = PasteWarden blocked this tool call: its content is longer than PasteWarden can check (at most 256 Ki chars and 4000 lines per command or string, 256 strings and 4 Mi chars per call). Unchecked content cannot pass; split it into smaller steps or let the user handle it.
 cli-hook-ask-secret = PasteWarden warning: this command contains secrets ({ $secrets }). Ask the user to confirm before running it.
 cli-hook-block-prompt = PasteWarden stopped this message before it reached the model: it contains secrets ({ $secrets }). Paste the masked version instead (paste-warden mask).
 cli-hook-fail-closed = PasteWarden could not finish its check ({ $cause }) and blocked the call to stay safe. Tell the user.
