@@ -75,16 +75,74 @@ async function run(browserType) {
     await page.keyboard.press('Escape');
     assert.equal(await result(), 'cancel');
   });
-  await check('a real click on "Paste original" works', async () => {
-    await open(`overlay.showPasteConfirm(fixtures.secrets, { locale: 'en', armDelayMs: 0 })`);
-    const box = await inRoot((r) => {
+  const originalBox = () =>
+    inRoot((r) => {
       const b = [...r.querySelectorAll('button')].find((x) => x.textContent === 'Paste original');
       const { x, y, width, height } = b.getBoundingClientRect();
       return { x: x + width / 2, y: y + height / 2 };
     });
-    await page.mouse.click(box.x, box.y);
-    assert.equal(await result(), 'original');
-  });
+  // Did the open dialog settle within `ms`? (A click the guard ignores leaves it open.)
+  const settledWithin = (ms) =>
+    page.evaluate(
+      (ms) =>
+        Promise.race([
+          window.pending.then(() => true),
+          new Promise((r) => setTimeout(() => r(false), ms)),
+        ]),
+      ms,
+    );
+  const focusOriginal = async () => {
+    for (let i = 0; i < 4; i++) {
+      if ((await inRoot((r) => r.activeElement?.textContent)) === 'Paste original') return;
+      await page.keyboard.press('Tab');
+    }
+    throw new Error('"Paste original" never got focus');
+  };
+
+  // Clickjacking guard (security audit 2026-12-03): the risky buttons take a mouse click only
+  // while IntersectionObserver v2 reports them unobstructed (Chromium); without it only keyboard
+  // activation counts (Firefox).
+  if (name === 'chromium') {
+    await check('a real click on "Paste original" works once reported unobstructed', async () => {
+      await open(`overlay.showPasteConfirm(fixtures.secrets, { locale: 'en', armDelayMs: 0 })`);
+      await page.waitForTimeout(400); // first IntersectionObserver v2 report (delay 100 ms)
+      const box = await originalBox();
+      await page.mouse.click(box.x, box.y);
+      assert.equal(await result(), 'original');
+    });
+    await check('a page popover over the dialog voids the click (clickjacking)', async () => {
+      await open(`overlay.showPasteConfirm(fixtures.secrets, { locale: 'en', armDelayMs: 0 })`);
+      await page.evaluate(() => {
+        const trap = document.createElement('div');
+        trap.id = 'trap';
+        trap.popover = 'manual';
+        trap.style.cssText =
+          'pointer-events:none;inset:0;width:100vw;height:100vh;margin:0;border:0;background:rgba(0,0,0,0.02)';
+        document.body.append(trap);
+        trap.showPopover();
+      });
+      await page.waitForTimeout(400);
+      const box = await originalBox();
+      await page.mouse.click(box.x, box.y);
+      assert.equal(await settledWithin(500), false);
+      await page.evaluate(() => document.getElementById('trap').remove());
+      await page.keyboard.press('Escape');
+      assert.equal(await result(), 'cancel');
+    });
+  } else {
+    await check(
+      'without IntersectionObserver v2 a mouse click does not count; Space does',
+      async () => {
+        await open(`overlay.showPasteConfirm(fixtures.secrets, { locale: 'en', armDelayMs: 0 })`);
+        const box = await originalBox();
+        await page.mouse.click(box.x, box.y);
+        assert.equal(await settledWithin(500), false);
+        await focusOriginal();
+        await page.keyboard.press('Space');
+        assert.equal(await result(), 'original');
+      },
+    );
+  }
   await check(
     'blocked dialog: Enter keeps it blocked, a page cannot click "allow once"',
     async () => {
