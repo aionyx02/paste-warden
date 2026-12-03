@@ -10,6 +10,22 @@ on:
     branches: [dev, main]
   pull_request:
     branches: [dev, main]
+    # PRs run only when something this workflow builds or tests changed; pushes to
+    # dev / main always run (the required check is ci.yml's build-test).
+    paths:
+      - 'demo/**'
+      - 'packages/core-js/**'
+      - 'crates/**'
+      - 'rules/**'
+      - 'locales/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - 'biome.json'
+      - '.github/workflows/demo.yml'
 
 permissions:
   contents: read

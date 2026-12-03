@@ -1,16 +1,35 @@
 name: desktop
 
 # Desktop app (apps/desktop, Tauri v2, docs/plan/phase-4.md): clippy and unit tests of the app
-# crate, then the installers per OS (Windows msi + nsis, macOS dmg, Linux AppImage + deb) with
-# paste-warden-nmh bundled next to the app executable (src-tauri/tauri.release.conf.json), uploaded
-# as artifacts. The app crate needs the built frontend (tauri::generate_context! embeds dist/), so
-# ci.yml's rust job excludes it and it is checked here.
+# crate, then (on pushes and manual runs, not PRs) the installers per OS (Windows msi + nsis,
+# macOS dmg, Linux AppImage + deb) with paste-warden-nmh bundled next to the app executable
+# (src-tauri/tauri.release.conf.json), uploaded as artifacts. The app crate needs the built
+# frontend (tauri::generate_context! embeds dist/), so ci.yml's rust job excludes it and it is
+# checked here.
 
 on:
   push:
     branches: [dev, main]
   pull_request:
     branches: [dev, main]
+    # PRs run only when something this workflow builds or tests changed; pushes to
+    # dev / main always run (the required check is ci.yml's build-test).
+    paths:
+      - 'apps/desktop/**'
+      - 'packages/ui/**'
+      - 'packages/core-js/**'
+      - 'assets/**'
+      - 'crates/**'
+      - 'rules/**'
+      - 'locales/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - 'biome.json'
+      - '.github/workflows/desktop.yml'
   workflow_dispatch:
 
 permissions:
@@ -79,10 +98,15 @@ jobs:
       - run: cargo clippy -p paste-warden-desktop --all-targets --locked -- -D warnings
       - run: cargo test -p paste-warden-desktop --locked
 
+      # Installers take most of this job (7 min on macOS), so PRs stop after clippy and
+      # tests; pushes to dev / main and manual runs still bundle, and release.yml
+      # builds the published installers itself.
       - name: installers (cargo tauri build)
+        if: github.event_name != 'pull_request'
         working-directory: apps/desktop
         run: cargo tauri build --ci --bundles ${{ matrix.bundles }} --config src-tauri/tauri.release.conf.json
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: paste-warden-desktop-${{ runner.os }}
           path: ${{ matrix.artifacts }}
