@@ -7,7 +7,7 @@ exclude = ["fuzz"]
 [workspace.package]
 version = "0.1.1"
 edition = "2024"
-rust-version = "1.90"
+rust-version = "1.92"
 license = "MIT"
 repository = "https://github.com/aionyx02/paste-warden"
 publish = false
@@ -32,7 +32,7 @@ hmac = "0.13"
 predicates = "3"
 proptest = "1"
 pyo3 = { version = "0.30", features = ["abi3-py310"] }
-rmcp = { version = "3.11", default-features = false, features = ["server", "macros", "schemars", "transport-io"] }
+rmcp = { version = "3.12", default-features = false, features = ["server", "macros", "schemars", "transport-io"] }
 schemars = "1"
 criterion = { version = "0.8", default-features = false }
 sha2 = "0.11"
