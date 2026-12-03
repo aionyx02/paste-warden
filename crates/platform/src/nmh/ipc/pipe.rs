@@ -7,8 +7,10 @@
 //! - The client opens it with `SECURITY_IDENTIFICATION` (the server can't
 //!   impersonate us) and checks that the server process runs as our SID
 //!   before sending anything.
-//! - Server-side reads have no timeout (synchronous pipe I/O); only our own
-//!   user can connect and at most `IPC_MAX_CONNECTIONS` threads exist.
+//! - Synchronous pipe I/O has no timeout of its own, so each connection gets
+//!   a watchdog: past [`IPC_SERVER_DEADLINE`] it cancels the connection
+//!   thread's pending read or write (`CancelSynchronousIo`). An idle client of
+//!   our own user can no longer hold one of the `IPC_MAX_CONNECTIONS` slots.
 #![allow(unsafe_code)]
 
 use std::fs::{File, OpenOptions};
@@ -17,6 +19,7 @@ use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
@@ -34,18 +37,54 @@ use windows::Win32::Security::{
 use windows::Win32::Storage::FileSystem::{
     FILE_FLAG_FIRST_PIPE_INSTANCE, FlushFileBuffers, PIPE_ACCESS_DUPLEX, SECURITY_IDENTIFICATION,
 };
+use windows::Win32::System::IO::CancelSynchronousIo;
 use windows::Win32::System::Pipes::{
     ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, GetNamedPipeServerProcessId,
     PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_UNLIMITED_INSTANCES,
     PIPE_WAIT, WaitNamedPipeW,
 };
 use windows::Win32::System::Threading::{
-    GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
+    GetCurrentProcess, GetCurrentThreadId, OpenProcess, OpenProcessToken, OpenThread,
+    PROCESS_QUERY_LIMITED_INFORMATION, THREAD_TERMINATE,
 };
 use windows::core::{HSTRING, PWSTR};
 
 use super::super::NMH_MAX_MESSAGE_BYTES;
 use super::{ConnLimit, DesktopHandler, IPC_TIMEOUT_MS, IpcError, from_io, serve_connection};
+
+/// A server connection still busy after this is cut (its pending pipe I/O is
+/// cancelled). Twice the client's own [`IPC_TIMEOUT_MS`]: the client has given
+/// up by then anyway.
+pub const IPC_SERVER_DEADLINE: Duration = Duration::from_millis(2 * IPC_TIMEOUT_MS);
+/// After the deadline the watchdog cancels again at this interval until the
+/// connection thread is done (a cancel that lands between two I/O calls is lost).
+const CANCEL_RETRY: Duration = Duration::from_millis(100);
+
+/// Starts a watchdog for the calling thread; send on (or drop) the returned
+/// sender when the connection is done. `None` if the thread could not be opened
+/// (the connection then runs without a deadline, as before).
+fn watchdog() -> Option<(mpsc::Sender<()>, JoinHandle<()>)> {
+    // SAFETY: opens a handle to the current thread with THREAD_TERMINATE, the
+    // access CancelSynchronousIo needs; it is closed when `me` drops.
+    let me = unsafe { OpenThread(THREAD_TERMINATE, false, GetCurrentThreadId()) }.ok()?;
+    // SAFETY: `me` is a fresh handle we own.
+    let me = unsafe { OwnedHandle::from_raw_handle(me.0) };
+    let (tx, rx) = mpsc::channel::<()>();
+    let handle = thread::Builder::new()
+        .name("pw-nmh-ipc-watchdog".into())
+        .spawn(move || {
+            let mut wait = IPC_SERVER_DEADLINE;
+            while let Err(RecvTimeoutError::Timeout) = rx.recv_timeout(wait) {
+                // SAFETY: `me` is a valid thread handle with THREAD_TERMINATE.
+                unsafe {
+                    let _ = CancelSynchronousIo(HANDLE(me.as_raw_handle()));
+                }
+                wait = CANCEL_RETRY;
+            }
+        })
+        .ok()?;
+    Some((tx, handle))
+}
 
 /// Pipe name prefix; the user SID follows.
 pub const PIPE_PREFIX: &str = r"\\.\pipe\paste-warden-";
@@ -266,6 +305,7 @@ pub fn serve_at(
                     .name("pw-nmh-ipc-conn".into())
                     .spawn(move || {
                         let _slot = slot;
+                        let dog = watchdog();
                         let mut file = File::from(pipe);
                         serve_connection(&mut file, &*handler);
                         let h = HANDLE(file.as_raw_handle());
@@ -273,6 +313,10 @@ pub fn serve_at(
                         unsafe {
                             let _ = FlushFileBuffers(h);
                             let _ = DisconnectNamedPipe(h);
+                        }
+                        if let Some((done, handle)) = dog {
+                            let _ = done.send(());
+                            let _ = handle.join();
                         }
                     });
             }

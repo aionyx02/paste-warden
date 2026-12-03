@@ -1,0 +1,16 @@
+# cargo audit configuration (security audit 2026-12-03). Every ignore below says why
+# and when to remove it; .github/workflows/audit.yml fails on any warning not listed.
+[advisories]
+ignore = [
+  # chrono (unmaintained): only in Cargo.lock as an optional dependency of serde_with
+  # (via tauri-utils), whose chrono feature is off; nothing builds it
+  # (`cargo tree -i chrono -e all --target all` is empty). rmcp 3.12 dropped it.
+  "RUSTSEC-2026-0543",
+  # zbus_names / zvariant / zvariant_derive (unmaintained, merged into zbus 6): pulled in
+  # by tauri-plugin-notification 2.8, tauri-plugin-single-instance 2.5 and
+  # zbus-secret-service-keyring-store 1.0, whose latest releases still need zbus 5.
+  # Linux desktop only. Remove once they move to zbus 6.
+  "RUSTSEC-2026-0370",
+  "RUSTSEC-2026-0371",
+  "RUSTSEC-2026-0372",
+]

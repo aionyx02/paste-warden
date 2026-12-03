@@ -153,6 +153,37 @@ fn refuses_to_replace_a_regular_file() {
 #[cfg(windows)]
 #[test]
 #[ignore = "creates a named pipe; run by hand on Windows"]
+fn windows_idle_clients_do_not_hold_the_slots() {
+    use paste_warden_platform::nmh::ipc::{
+        Endpoint, IPC_MAX_CONNECTIONS, IPC_SERVER_DEADLINE, serve_at,
+    };
+    let name = format!(r"\\.\pipe\paste-warden-idle-{}", std::process::id());
+    let desk = Arc::new(Desk(AtomicUsize::new(0)));
+    let _server = serve_at(Endpoint(name.clone()), desk.clone()).unwrap();
+    // Every slot taken by a client that connects and never sends a byte.
+    let idle: Vec<std::fs::File> = (0..IPC_MAX_CONNECTIONS)
+        .filter_map(|_| {
+            std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open(&name)
+                .ok()
+        })
+        .collect();
+    assert_eq!(idle.len(), IPC_MAX_CONNECTIONS);
+    // Past the deadline the watchdogs free the slots: a real query works again.
+    std::thread::sleep(IPC_SERVER_DEADLINE + std::time::Duration::from_millis(500));
+    let client = IpcClient::at(Endpoint(name.clone()));
+    assert!(matches!(
+        client.query(&hello()).unwrap(),
+        Response::Hello { .. }
+    ));
+    drop(idle);
+}
+
+#[cfg(windows)]
+#[test]
+#[ignore = "creates a named pipe; run by hand on Windows"]
 fn windows_pipe_round_trip() {
     use paste_warden_platform::nmh::ipc::{Endpoint, serve_at};
     let name = format!(r"\\.\pipe\paste-warden-test-{}", std::process::id());

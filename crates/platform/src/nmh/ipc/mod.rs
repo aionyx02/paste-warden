@@ -33,7 +33,7 @@ pub use unix::{Endpoint, IpcServer, default_endpoint, serve_at};
 #[cfg(windows)]
 mod pipe;
 #[cfg(windows)]
-pub use pipe::{Endpoint, IpcServer, default_endpoint, serve_at};
+pub use pipe::{Endpoint, IPC_SERVER_DEADLINE, IpcServer, default_endpoint, serve_at};
 
 /// How long one query may take end to end (phase-4.md §4.3).
 pub const IPC_TIMEOUT_MS: u64 = 500;
