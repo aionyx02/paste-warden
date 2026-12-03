@@ -32,6 +32,29 @@ export interface OverlayOptions {
   trustedEventsOnly?: boolean;
   /** ms before the risky button can be used. Default 600. */
   armDelayMs?: number;
+  /**
+   * Clickjacking guard for the risky buttons ("allow once", "paste original"): a page can put
+   * a top-layer element (popover) over our modal with `pointer-events: none` and draw a fake
+   * button there, so a real click lands on ours. Where IntersectionObserver v2 exists
+   * (Chromium), a mouse click counts only while the button is reported unobstructed; elsewhere
+   * only keyboard activation (Tab, then Space) counts, and a hint says so. Default: same as
+   * `trustedEventsOnly`.
+   */
+  occlusionGuard?: boolean;
+}
+
+/** IntersectionObserver v2 (`trackVisibility`, `isVisible`): Chromium only. */
+function hasVisibilityTracking(): boolean {
+  return (
+    typeof IntersectionObserver === 'function' &&
+    typeof IntersectionObserverEntry === 'function' &&
+    'isVisible' in IntersectionObserverEntry.prototype
+  );
+}
+
+/** A click from Enter / Space on a focused button has `detail` 0; a pointer click has 1+. */
+function fromKeyboard(event: Event): boolean {
+  return 'detail' in event && (event as MouseEvent).detail === 0;
 }
 
 export interface BlockedOptions extends OverlayOptions {
@@ -89,6 +112,8 @@ interface Frame<T> {
   promise: Promise<T>;
   trusted: (event: Event) => boolean;
   arm: (button: HTMLButtonElement) => void;
+  /** Wires a risky button: `onActivate` runs only for a trusted, unobstructed activation. */
+  risky: (button: HTMLButtonElement, onActivate: () => void) => HTMLElement | null;
 }
 
 function openFrame<T>(opts: OverlayOptions, safe: T, tone: 'q' | 'w'): Frame<T> {
@@ -98,6 +123,8 @@ function openFrame<T>(opts: OverlayOptions, safe: T, tone: 'q' | 'w'): Frame<T> 
   const t = (id: string, args?: Record<string, string | number>) => format(strings, id, args);
   const trustedOnly = opts.trustedEventsOnly ?? true;
   const armDelay = opts.armDelayMs ?? 600;
+  const occlusionGuard = opts.occlusionGuard ?? trustedOnly;
+  const cleanups: (() => void)[] = [];
   const previousFocus = doc.activeElement as HTMLElement | null;
 
   const host = doc.createElement(HOST_TAG);
@@ -120,6 +147,7 @@ function openFrame<T>(opts: OverlayOptions, safe: T, tone: 'q' | 'w'): Frame<T> 
     if (done) return;
     done = true;
     for (const id of timers) clearTimeout(id);
+    for (const fn of cleanups) fn();
     try {
       if (dialog.open && typeof dialog.close === 'function') dialog.close();
     } catch {
@@ -184,6 +212,32 @@ function openFrame<T>(opts: OverlayOptions, safe: T, tone: 'q' | 'w'): Frame<T> 
     settle,
     promise,
     trusted: (event) => !trustedOnly || event.isTrusted,
+    risky: (button, onActivate) => {
+      let unobstructed = !occlusionGuard;
+      let hint: HTMLElement | null = null;
+      if (occlusionGuard && hasVisibilityTracking()) {
+        const io = new IntersectionObserver(
+          (entries) => {
+            const last = entries[entries.length - 1] as
+              | (IntersectionObserverEntry & { isVisible?: boolean })
+              | undefined;
+            unobstructed = last?.isVisible === true;
+          },
+          // trackVisibility / delay are IntersectionObserver v2 (not in the TS lib yet).
+          { threshold: [1], trackVisibility: true, delay: 100 } as IntersectionObserverInit,
+        );
+        io.observe(button);
+        cleanups.push(() => io.disconnect());
+      } else if (occlusionGuard) {
+        hint = el(doc, 'p', { class: 'hint kb' }, t('ui-overlay-keyboard-only'));
+      }
+      button.addEventListener('click', (event) => {
+        if (trustedOnly && !event.isTrusted) return;
+        if (!fromKeyboard(event) && !unobstructed) return;
+        onActivate();
+      });
+      return hint;
+    },
     arm: (button) => {
       if (armDelay <= 0) return;
       button.disabled = true;
@@ -274,9 +328,7 @@ export function showClipboardBlocked(report: Report, opts: BlockedOptions): Prom
   const keep = el(doc, 'button', { type: 'button', class: 'pri' }, t('ui-overlay-keep-blocked'));
   const allow = el(doc, 'button', { type: 'button', class: 'dan' }, t('ui-overlay-allow-once'));
   keep.addEventListener('click', () => f.settle('keep-blocked'));
-  allow.addEventListener('click', (event) => {
-    if (f.trusted(event)) f.settle('allow-once');
-  });
+  const allowHint = f.risky(allow, () => f.settle('allow-once'));
   f.arm(allow);
 
   const reasons = report.command.reasons;
@@ -309,6 +361,7 @@ export function showClipboardBlocked(report: Report, opts: BlockedOptions): Prom
       'div',
       { class: 'ft' },
       el(doc, 'p', { class: 'hint' }, t('ui-overlay-blocked-hint')),
+      allowHint,
       allow,
       keep,
     ),
@@ -350,9 +403,7 @@ export function showPasteConfirm(report: Report, opts: OverlayOptions = {}): Pro
   const cancel = el(doc, 'button', { type: 'button' }, t('ui-overlay-paste-cancel'));
   masked.addEventListener('click', () => f.settle('masked'));
   cancel.addEventListener('click', () => f.settle('cancel'));
-  original.addEventListener('click', (event) => {
-    if (f.trusted(event)) f.settle('original');
-  });
+  const originalHint = f.risky(original, () => f.settle('original'));
   f.arm(original);
 
   dialog.append(
@@ -377,6 +428,7 @@ export function showPasteConfirm(report: Report, opts: OverlayOptions = {}): Pro
       'div',
       { class: 'ft' },
       el(doc, 'p', { class: 'hint' }, t('ui-overlay-paste-hint')),
+      originalHint,
       cancel,
       original,
       masked,

@@ -20,7 +20,9 @@ PasteWarden handles the most sensitive things on your clipboard, so these rules 
 |---|---|
 | Access to all sites (`<all_urls>`) | Intercept clipboard writes and check pastes in every page and iframe. Nothing else on the page is read |
 | `storage` | Your settings and the block summaries |
+| `clipboardWrite` | Replaces a malicious command a page wrote to the clipboard with a notice |
 | `offscreen` (Chrome only) | Used only when the clipboard has to be overwritten |
+| `nativeMessaging` (optional, not requested by default) | Asked for only when you click "Connect to the desktop app" in the settings; tells the desktop app about blocks (rule, site host name and action), never what you copied |
 
 PasteWarden does **not** ask for `tabs`, `history` or similar permissions and never reads your browsing history.
 

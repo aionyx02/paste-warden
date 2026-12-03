@@ -18,3 +18,4 @@ ui-overlay-paste-original = Paste original
 ui-overlay-paste-cancel = Cancel
 ui-overlay-paste-hint = Enter pastes the masked version, Esc cancels
 ui-overlay-blocked-hint = Esc keeps it blocked
+ui-overlay-keyboard-only = This browser cannot tell whether the page covers this button: press Tab to reach the red button, then Space.
