@@ -178,7 +178,7 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 ## 6.7 測試
 
 - `apps/arena-api`：Vitest ＋ Miniflare（`@cloudflare/vitest-pool-workers`）：評分、限速、大小上限、token 預篩、Turnstile 失敗、後台權限；**API 回應不含提交原文**（公開端點）的斷言。
-- `apps/arena`：Playwright：提交流程、排行榜更新、文字節點顯示（注入 `<img onerror>` 不執行）、深淺色與語言。
+- `apps/arena`：jsdom（Vitest）：文字節點顯示（注入 `<img onerror>` 不執行）、同意選項預設不勾、錯誤 ID 翻譯、Access 拒絕提示（§6.2.8）。~~Playwright：提交流程、排行榜更新、深淺色與語言~~：2026-12-01 決定不補。真正的 Turnstile 會擋 headless 瀏覽器，完整提交流程改用真人手機在正式站實測（§6.8 第 1 項）；深淺色與語言沿用 `@paste-warden/ui`，已由該套件的測試涵蓋。
 - 靶頁：Playwright 斷言非 localhost 不寫剪貼簿；語料 lint 掃描靶頁原始碼沒有完整的惡意指令字串。
 - Release：在 fork 或 `v0.0.0-rc` tag 上跑一次完整流程。
 
@@ -186,7 +186,7 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 
 - [x] 競技場部署在 `pastewarden.ntust.org`，三關可以切換；Turnstile、限速、後台權限都實測過；公開頁面與 API 不出現提交原文。真人手機提交→AI 判等價→排行榜、切關（觀眾頁自動跟上）、限速（約第 20 次起 429，§6.2.7）、Access（未登入與偽造標頭都到不了 Worker，§6.2.7）都在正式站實測；公開端點不回傳原文由 workerd 測試保證。發表前用發表版引擎重新部署（腳本「事前準備」）。
 - [x] 靶頁三個變體在 localhost 可用，非 localhost 不寫剪貼簿。Playwright 驗證（§6.3.1）；拿掉 localhost 判斷時測試會失敗。
-- [x] `v0.1.0` draft Release：桌面三平台、Chrome／Edge zip、userscript、`SHA256SUMS`、attestation。2026-12-01 用 `v0.1.0-rc.1` 完整演練：6 個 job 全過，draft pre-release 有 9 個檔案；下載後 SHA-256 相符，`gh attestation verify` 確認由 `release.yml@refs/tags/v0.1.0-rc.1` 建置。正式的 `v0.1.0` tag 在本 PR 合併後打在 `dev` 上（流程相同），演練用的 draft 與 tag 屆時刪除。
+- [x] `v0.1.0` draft Release：桌面三平台、Chrome／Edge zip、userscript、`SHA256SUMS`、attestation。2026-12-01 用 `v0.1.0-rc.1` 完整演練：6 個 job 全過，draft pre-release 有 9 個檔案；下載後 SHA-256 相符，`gh attestation verify` 確認由 `release.yml@refs/tags/v0.1.0-rc.1` 建置。正式的 `v0.1.0` tag 在本 PR 合併後打在 `dev` 上（流程相同），演練用的 draft 與 tag 屆時刪除。2026-12-01：#50 合併後在 `dev` 的 `54a2a49` 打 `v0.1.0`，6 個 job 全過；9 個檔案的 SHA-256 與 attestation（`release.yml@refs/tags/v0.1.0`）都驗證通過後正式發布；`v0.1.0-rc.1` 的 draft 與 tag 已刪除。
 - [x] 下載頁、README 更新；macOS 說明沒有 `xattr`。文件網站新增「下載」頁（平台表含 Android「尚未提供」、macOS／Linux「預覽版」、SHA256 與 attestation 驗證），桌面版、Chrome／Edge、Firefox 頁改成實際檔名與步驟（中英）；README 加上下載與文件連結。`check-site` 檢查建置後的安裝頁沒有 `xattr`。
 - [ ] Demo 腳本在發表用電腦上連續成功跑三次，紀錄寫進腳本。2026-12-01 決定先合併本 PR、打正式 `v0.1.0`，讓演練直接用正式版；本項與下一項在合併後由組員完成（12/06 凍結前），結果另開 PR 回填。
 - [ ] 備用影片錄好。合併後完成，見上一項。
@@ -202,6 +202,9 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 | 4 | 會場網路 | 能讓觀眾連外；備案仍保留（§6.5） |
 | 5 | Demo 電腦 | Windows，場景 ① 用 Win+R |
 | 6 | 分工 | 目前全部由使用者負責 |
+| 7 | macOS、Linux 要不要放進 `v0.1.0`（2026-12-01） | 要。dmg、AppImage、deb 都在 Release 裡，文件維持標示「預覽版」（未經實機驗證） |
+| 8 | 競技場三關答案依賴的偵測漏洞要不要修（2026-12-01） | 要，但在 12/08 發表後才修，見 §6.11 |
+| 9 | 競技場前端要不要補 Playwright（2026-12-01） | 不補，維持 jsdom，§6.7 已改 |
 
 ## 6.10 時程
 
@@ -215,3 +218,15 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 | 12/06 | **凍結**；`v0.1.0` Release；連續三次彩排 |
 | 12/07 | 緩衝 |
 | 12/08 | 發表 |
+
+## 6.11 發表後待辦
+
+競技場三關的參考答案靠的是目前引擎的三個漏洞。發表前修掉，三關就沒人過得了，所以 2026-12-01 決定等 12/08 發表後再修：
+
+| 殼層 | 漏洞 | 方向 |
+|---|---|---|
+| PowerShell | 用字串相加組出 `iex` 存進變數，再用 `& $var` 呼叫 | 常數摺疊後追蹤變數，把 `& $var`／`. $var` 當成呼叫解析出的名稱 |
+| cmd | `for %i in (…) do %i…` 把程式名拆進迴圈變數 | 展開只有常數清單的 `for`，把迴圈變數代入後再分析 |
+| bash | 引號切字（如 `c''url`、`b''ash`） | 去除空引號與相鄰引號後再比對程式名稱（phase-5 §5 已列為紅隊手法） |
+
+做法照 CLAUDE.md：先改 `docs/spec/detection-rules.md`，再改引擎；每項都補「該命中」與「不該命中」的語料（惡意樣本用 `parts`）。修好後競技場要換新關卡或關閉。
