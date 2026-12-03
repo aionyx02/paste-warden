@@ -234,5 +234,5 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 **產品和競技場分開**（2026-12-03 決定）：產品不能為了遊戲刻意留漏洞；競技場是靶場，刻意固定在 `v0.1.0` 的引擎，關卡不換，發表後繼續開放讓大家戳。
 
 - 競技場評分用的是部署時打包進 Worker 的 WASM（目前 version `fcf0b7c4`，等於 `v0.1.0`），`dev` 之後的修改不會影響它，除非重新部署。
-- 修補合併進 `dev` **之前**，先把競技場的引擎固定成 `v0.1.0`，避免之後有人重新部署競技場，把漏洞一起補掉、讓三關沒人能過。**已完成（2026-12-03）**：在 tag `v0.1.0` 重新建置 core，把 wasm-bindgen 的膠水 `paste_warden.js`、`paste_warden_bg.wasm` 和 `types.d.ts` 放進 `apps/arena-api/engine/`（進版控，雜湊記在 `SHA256SUMS`）。重新建出的 `.wasm` 和 12/01 部署的那份逐位元組相同。arena-api 不再依賴 `@paste-warden/core`；`lint` 和 `deploy` 會先跑 `scripts/check-engine.mjs` 檢查雜湊；`test/engine.test.ts` 斷言版本是 `0.1.0`。arena 的 CI 不再編譯 Rust。部署只需要 `cd apps/arena-api && pnpm run deploy`，不必先建置 core。
+- 修補合併進 `dev` **之前**，先把競技場的引擎固定成 `v0.1.0`，避免之後有人重新部署競技場，把漏洞一起補掉、讓三關沒人能過。**已完成（2026-12-03）**：在 tag `v0.1.0` 重新建置 core，把 wasm-bindgen 的膠水 `paste_warden.js`、`paste_warden_bg.wasm` 和 `types.d.ts` 放進 `apps/arena-api/engine/`（進版控，雜湊記在 `SHA256SUMS`）。重新建出的 `.wasm` 和 12/01 部署的那份逐位元組相同。arena-api 不再依賴 `@paste-warden/core`；`lint` 和 `deploy` 會先跑 `scripts/check-engine.mjs` 檢查雜湊；`test/engine.test.ts` 斷言版本是 `0.1.0`。部署步驟不變（先 `pnpm --filter @paste-warden/core build`，再 `cd apps/arena-api && pnpm run deploy`）：競技場前端透過 `packages/ui` 用 core 的型別做 `tsc` 檢查，所以仍要先建置 core，但 Worker 評分只用固定的那一份。
 - 競技場頁面已標明引擎版本；發表後在頁面補一句「這是 v0.1.0 的引擎，以下漏洞已在 v0.1.1 修補」。
