@@ -3,7 +3,7 @@ name: fuzz
 on:
   pull_request:
     branches: [dev, main]
-    paths: ["crates/core/**", "crates/rules/**", "rules/**", "fuzz/**", ".github/workflows/fuzz.yml"]
+    paths: ["crates/core/**", "crates/rules/**", "crates/report/**", "crates/i18n/**", "locales/**", "rules/**", "fuzz/**", ".github/workflows/fuzz.yml"]
   schedule:
     - cron: "17 3 * * 1"   # weekly, Monday 03:17 UTC
   workflow_dispatch:
@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [command, secret, hidden_wallet, policy]
+        target: [command, secret, hidden_wallet, policy, engine, rules_load, report_api]
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install nightly --profile minimal

@@ -125,7 +125,7 @@ pub struct Report {
 | 單元測試 | 每個模組都要有，包含命中和不命中 |
 | 語料測試 | `cargo test` 會跑全部語料，並套用 `corpus/divergences/<area>.toml` |
 | proptest | 遮罩結果不包含機密原文；位置對照表的範圍落在 char 邊界上；正規化跑兩次結果不變；解混淆的層數和長度不超過上限；`analyze` 的結果是固定的（同樣輸入，同樣輸出） |
-| fuzz（`cargo-fuzz`） | 涵蓋 `analyze`、命令正規化、機密正規化、解混淆、`masked`、規則載入。CI 每個 target 跑 60 秒，用 nightly，放在獨立的 job |
+| fuzz（`cargo-fuzz`） | 涵蓋 `analyze`、命令正規化、機密正規化、解混淆、`masked`、規則載入。CI 每個 target 跑 60 秒，用 nightly，放在獨立的 job。2026-12-03 安全檢查發現原本只有 4 個 target（command、secret、hidden_wallet、policy），`Engine::analyze`／`masked`、規則載入和 WASM 邊界的 JSON 都沒涵蓋；補上 `engine`、`rules_load`、`report_api` 三個 target |
 | 效能（criterion） | 一般 1 KB 輸入 ≤ 1 ms；1 Mi 字的病態輸入（所有關鍵字都出現）≤ 150 ms；每條規則的病態輸入 ≤ 50 ms。CI 只有在超過預算 2 倍時才失敗 |
 | WASM | `cargo build --target wasm32-unknown-unknown` 必須通過 |
 

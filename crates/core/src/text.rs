@@ -8,9 +8,14 @@ pub fn utf16_len(s: &str) -> usize {
     s.chars().map(char::len_utf16).sum()
 }
 
-/// Converts a UTF-8 byte offset (must be on a char boundary) to a UTF-16 offset.
+/// Converts a UTF-8 byte offset to a UTF-16 offset. An offset inside a char rounds
+/// down to the start of that char (never panics, whatever the offset).
 pub fn byte_to_utf16(s: &str, byte: usize) -> usize {
-    utf16_len(&s[..byte.min(s.len())])
+    let mut end = byte.min(s.len());
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    utf16_len(&s[..end])
 }
 
 /// Converts a UTF-16 offset to the UTF-8 byte offset of the char that starts there
@@ -44,6 +49,17 @@ pub(crate) fn perf_budget_ms(base: u128) -> u128 {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn byte_to_utf16_rounds_down_inside_a_char() {
+        let s = "a😀b";
+        assert_eq!(byte_to_utf16(s, 1), 1);
+        for inside in 2..5 {
+            assert_eq!(byte_to_utf16(s, inside), 1, "{inside}");
+        }
+        assert_eq!(byte_to_utf16(s, 5), 3);
+        assert_eq!(byte_to_utf16(s, 99), 4);
+    }
     use super::*;
 
     #[test]
