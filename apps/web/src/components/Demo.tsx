@@ -1,5 +1,14 @@
 import { useLocale } from '@paste-warden/ui';
-import { type ReactNode, type RefObject, useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   type Frame,
   frameAt,
@@ -161,6 +170,7 @@ export function Demo() {
 
 function Stage({ frame }: { frame: Frame }) {
   const box = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   useEffect(() => {
     const el = box.current;
@@ -182,6 +192,7 @@ function Stage({ frame }: { frame: Frame }) {
       className="relative aspect-video w-full overflow-hidden rounded-l2 bg-gray-3 select-none"
     >
       <div
+        ref={stage}
         className="absolute top-0 left-0 origin-top-left"
         style={{ width: STAGE_W, height: STAGE_H, transform: `scale(${scale})` }}
       >
@@ -194,7 +205,7 @@ function Stage({ frame }: { frame: Frame }) {
         />
         <Scene f={frame} />
         <Keys f={frame} />
-        <Pointer f={frame} />
+        <Pointer f={frame} stage={stage} scale={scale} />
       </div>
     </div>
   );
@@ -207,6 +218,7 @@ const SCENES: Record<ScenarioId, (p: { f: Frame }) => ReactNode> = {
   hidden: HiddenScene,
 };
 
+const FADE_MS = 500;
 const FADE = 'transition-all duration-500 ease-out motion-reduce:transition-none';
 const shown = (on: boolean, from = 'translate-y-2') =>
   on ? 'translate-x-0 translate-y-0 opacity-100' : `pointer-events-none ${from} opacity-0`;
@@ -227,6 +239,7 @@ function ClickFixScene({ f }: { f: Frame }) {
         <p className="mt-1 text-[14px] text-fg-muted">{t('ui-web-demo-clickfix-page-sub')}</p>
         <div className="mt-6 flex w-[360px] items-center gap-4 rounded-l2 border border-border-default bg-bg-subtle px-5 py-4 shadow-xs">
           <span
+            data-aim="checkbox"
             className={`flex size-7 items-center justify-center rounded-[5px] border-2 ${FADE} ${
               f.on('checked') ? 'border-allow bg-allow text-gray-1' : 'border-gray-8 bg-bg-default'
             }`}
@@ -275,7 +288,10 @@ function ClickFixScene({ f }: { f: Frame }) {
           <p className="text-[13px] text-fg-muted">{t('ui-web-demo-run-hint')}</p>
           <div className="mt-3 flex items-center gap-3">
             <span className="text-[13px] text-fg">{t('ui-web-demo-run-open')}</span>
-            <div className="flex h-8 min-w-0 flex-1 items-center rounded-[5px] border border-gray-8 bg-bg-default px-2 text-[12px] text-fg">
+            <div
+              data-aim="run"
+              className="flex h-8 min-w-0 flex-1 items-center rounded-[5px] border border-gray-8 bg-bg-default px-2 text-[12px] text-fg"
+            >
               {f.on('pasted') ? (
                 <span className="truncate">{t('ui-ext-clipboard-notice')}</span>
               ) : (
@@ -321,6 +337,7 @@ function SecretsScene({ f }: { f: Frame }) {
           </div>
           <div className="px-8 pb-6">
             <div
+              data-aim="input"
               className={`flex min-h-12 items-center rounded-l3 border bg-bg-default px-4 text-[14px] text-fg shadow-xs ${FADE} ${
                 f.on('cursor-input') || f.on('dialog') ? 'border-gray-8' : 'border-border-default'
               }`}
@@ -397,6 +414,7 @@ function PastejackScene({ f }: { f: Frame }) {
         <div className="mt-5 flex w-[420px] items-center rounded-l2 bg-ink-900 px-4 py-3 font-mono text-[14px] text-ink-100">
           <span className="mr-2 opacity-60">$</span>
           <span
+            data-aim="selection"
             className={`rounded-sm ${FADE} ${f.on('selected') ? 'bg-[#2f6fdf] text-white' : ''}`}
           >
             {visible}
@@ -450,6 +468,7 @@ function HiddenScene({ f }: { f: Frame }) {
           <p className="text-[14.5px] leading-relaxed text-fg">{t('ui-web-demo-hidden-prompt')}</p>
           <div className="mt-3 flex justify-end">
             <span
+              data-aim="copy"
               className={`rounded-l2 px-3 py-1.5 text-[13px] font-semibold ${FADE} ${
                 f.on('copied') ? 'bg-bg-muted text-fg-muted' : 'bg-solid text-solid-fg'
               }`}
@@ -716,24 +735,58 @@ function Keys({ f }: { f: Frame }) {
   );
 }
 
-/** Where the pointer sits while each `cursor-*` span is active. */
-const POINTER: Record<string, { x: number; y: number }> = {
-  'cursor-checkbox': { x: 140, y: 196 },
-  'cursor-run': { x: 360, y: 420 },
-  'cursor-input': { x: 300, y: 450 },
-  'cursor-sel-a': { x: 150, y: 222 },
-  'cursor-sel-b': { x: 368, y: 222 },
-  'cursor-copy': { x: 470, y: 294 },
+/**
+ * What the pointer aims at while each `cursor-*` span is active: an element marked
+ * `data-aim` in the scene, and where on it (the selection is dragged from its start to
+ * its end). Positions are measured from the rendered scene, so they follow the real
+ * layout in every locale and font instead of fixed coordinates.
+ */
+const AIM: Record<string, { el: string; at: 'center' | 'start' | 'end' }> = {
+  'cursor-checkbox': { el: 'checkbox', at: 'center' },
+  'cursor-run': { el: 'run', at: 'center' },
+  'cursor-input': { el: 'input', at: 'center' },
+  'cursor-sel-a': { el: 'selection', at: 'start' },
+  'cursor-sel-b': { el: 'selection', at: 'end' },
+  'cursor-copy': { el: 'copy', at: 'center' },
 };
+/** The arrow's tip inside its 26 px box (path starts at 4,2 of a 24 viewBox). */
+const TIP = { x: 4, y: 2 };
 
-function Pointer({ f }: { f: Frame }) {
-  const active = Object.keys(POINTER).find((k) => f.on(k));
-  const [last, setLast] = useState({ x: 520, y: 440 });
-  useEffect(() => {
-    const p = active ? POINTER[active] : undefined;
-    if (p) setLast(p);
-  }, [active]);
-  const p = (active ? POINTER[active] : undefined) ?? last;
+function Pointer({
+  f,
+  stage,
+  scale,
+}: {
+  f: Frame;
+  stage: RefObject<HTMLDivElement | null>;
+  scale: number;
+}) {
+  const { locale } = useLocale();
+  const active = Object.keys(AIM).find((k) => f.on(k));
+  const [p, setP] = useState({ x: 520, y: 440 });
+  // Re-measure whenever the layout can differ: another scenario or language.
+  const layout = `${f.scenario}:${locale}`;
+  useLayoutEffect(() => {
+    if (!layout) return;
+    const aim = active ? AIM[active] : undefined;
+    const root = stage.current;
+    if (!aim || !root || scale <= 0) return;
+    const measure = () => {
+      const el = root.querySelector<HTMLElement>(`[data-aim="${aim.el}"]`);
+      if (!el) return;
+      const s = root.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      const left = (r.left - s.left) / scale;
+      const width = r.width / scale;
+      const x = aim.at === 'start' ? left : aim.at === 'end' ? left + width : left + width / 2;
+      const y = (r.top - s.top + r.height / 2) / scale;
+      setP({ x: x - TIP.x, y: y - TIP.y });
+    };
+    measure();
+    // The target may still be sliding in (FADE is 500 ms): aim again where it comes to rest.
+    const settle = setTimeout(measure, FADE_MS + 50);
+    return () => clearTimeout(settle);
+  }, [active, stage, scale, layout]);
   return (
     <svg
       aria-hidden="true"

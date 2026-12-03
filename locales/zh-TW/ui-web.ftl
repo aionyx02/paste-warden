@@ -1,25 +1,28 @@
-# 試玩網頁（apps/web）。id 用 `ui-web-` 前綴，必須和 en/ui-web.ftl 一致。
+# 網站（apps/web）：產品介紹與線上試玩。id 用 `ui-web-` 前綴，必須和 en/ui-web.ftl 一致。
 
-ui-web-title = PasteWarden：貼上前先看清楚
+ui-web-title = PasteWarden 剪貼簿守門員：擋下騙你貼上的指令，攔住要貼出去的機密
 ui-web-skip = 跳到主要內容
-ui-web-title-play = 試玩 · PasteWarden
+ui-web-title-play = 線上試玩 · PasteWarden
 ui-web-back-home = 回首頁
-ui-web-play-lead = 貼上任何文字，或選一個範例。邊打邊出現判定結果，文字不會離開這個分頁。
+ui-web-play-lead = 把覺得可疑的文字貼進來，或選一個範例，看看 PasteWarden 怎麼判斷、為什麼這樣判斷。文字只在這個分頁裡分析，不會上傳。
 
 ## 頁首與導覽
 ui-web-tagline = 剪貼簿守門員
 ui-web-nav-label = 主要導覽
-ui-web-nav-playground = 試玩
-ui-web-nav-privacy = 隱私
+ui-web-nav-features = 功能
+ui-web-nav-playground = 線上試玩
 ui-web-nav-download = 下載
 ui-web-nav-docs = 文件
 ui-web-nav-github = GitHub
 ui-web-prefs-label = 顯示偏好
 
 ## 主視覺
-ui-web-hero-title = 貼上任何文字，看它真正會做什麼。
-ui-web-hero-lead = PasteWarden 在「進來」時攔下假驗證指令、隱藏字元和被掉包的錢包地址，在「出去」時擋住身分證字號、API 金鑰和助記詞。這裡用的就是同一套偵測引擎。
-ui-web-privacy-badge = 全部在你的瀏覽器裡執行，不會上傳任何資料。
+ui-web-hero-badge = 免費、開源，所有判斷都在你的電腦上完成
+ui-web-hero-title-1 = 擋下騙你貼上的惡意指令，
+ui-web-hero-title-2 = 攔住不該貼出去的機密
+ui-web-hero-lead = 網頁偷偷放進剪貼簿的惡意指令，PasteWarden 會在你貼上之前換掉；身分證字號、信用卡號、API key 要貼出去之前，它會先問你一聲。裝好就能用，不用懂資安。
+ui-web-cta-download = 免費下載
+ui-web-hero-platforms = Windows、macOS、Linux、Chrome、Edge，以及支援 userscript 的瀏覽器
 
 ## 試玩
 ui-web-playground-title = 試玩
@@ -56,30 +59,77 @@ ui-web-copy-masked = 複製遮罩後的文字
 ui-web-copied = 已複製遮罩後的文字。
 ui-web-copy-failed = 無法複製。請在預覽中選取文字後自行複製。
 
-## 隱私
-ui-web-privacy-title = 你可以自己驗證的隱私
-ui-web-privacy-lead = 會讀剪貼簿的工具必須先贏得信任。這個頁面的設計讓你不必只聽我們說。
-ui-web-privacy-local-title = 在你的裝置上執行
-ui-web-privacy-local-body = 偵測引擎編譯成 WebAssembly，在這個分頁裡執行。拔掉網路線也能分析。
-ui-web-privacy-none-title = 資料不會離開頁面
-ui-web-privacy-none-body = 沒有分析追蹤、沒有 cookie，也不從其他網站載入字型或腳本。頁面的安全政策只允許連回自己的網址，而且載入完成後不再發出任何請求。
-ui-web-privacy-open-title = 開放原始碼
-ui-web-privacy-open-body = 引擎、規則和這個頁面都以 MIT 授權放在 GitHub。打開瀏覽器的開發者工具，切到「網路」分頁，打字時它會一直是空的。
+
+## 示範
+ui-web-demo-title = 看它怎麼擋
+ui-web-demo-lead = 四種常見的情況。點上方的標籤切換情境，點下方的章節可以跳著看。
+
+## 功能
+ui-web-features-title = 它會幫你擋下這些事
+ui-web-features-lead = 發現問題時，PasteWarden 會用白話告訴你發生什麼事、可以按哪個按鈕。
+ui-web-feature-clickfix-title = 假驗證指令
+ui-web-feature-clickfix-body = 網頁說要確認你不是機器人，叫你按 Win+R 貼上一段指令。PasteWarden 會在指令放進剪貼簿的那一刻把它換掉，貼出來的只是一段提示文字。
+ui-web-feature-pastejack-title = 複製的內容被掉包
+ui-web-feature-pastejack-body = 你複製的是一行安裝指令，網頁卻偷偷換成會下載惡意程式的版本。兩者不一樣而且有問題時，PasteWarden 會攔下來。
+ui-web-feature-secrets-title = 貼出機密前先問你
+ui-web-feature-secrets-body = 要貼出身分證字號、信用卡號、API key 或私鑰時，會先跳出確認。直接按 Enter 只會貼上遮罩後的版本。
+ui-web-feature-wallet-title = 錢包地址被換掉
+ui-web-feature-wallet-body = 剪貼簿惡意程式會把你複製的加密貨幣地址換成攻擊者的。桌面版發現地址被換掉時，會提醒你逐字核對。
+ui-web-feature-hidden-title = 看不見的字元
+ui-web-feature-hidden-body = 文字裡可以藏看不見的字元，讓你看到的和實際貼上的不一樣，甚至夾帶給 AI 的指令。貼上之前會先提醒你。
+ui-web-feature-agent-title = AI 寫程式助手
+ui-web-feature-agent-body = Claude Code、opencode 這類 AI 助手，可能被惡意網頁騙去執行指令。裝上命令列工具的 agent hook，危險的指令會直接被擋下。
+
+## 怎麼用
+ui-web-how-title = 裝好就不用管
+ui-web-how-1-title = 安裝
+ui-web-how-1-body = 選瀏覽器擴充功能或桌面版，照著安裝說明做。不用註冊，也不用設定。
+ui-web-how-2-title = 照常使用
+ui-web-how-2-body = 平常完全不會出現，你照常複製、貼上就好。
+ui-web-how-3-title = 有狀況才提醒
+ui-web-how-3-body = 發現問題時才跳出來說明。如果確定沒問題，按「我確定安全，放行一次」就好。
 
 ## 下載
-ui-web-download-title = 取得 PasteWarden
-ui-web-download-lead = 瀏覽器擴充功能會在每個網站守住你的剪貼簿。安裝檔發布在 GitHub Releases，安裝說明會一步步帶你完成。
-ui-web-dl-chrome = Chrome 與 Edge
-ui-web-dl-chrome-desc = 擴充功能（Manifest V3）。網頁把惡意指令寫進剪貼簿的當下就攔下來。
-ui-web-dl-firefox = Firefox
-ui-web-dl-firefox-desc = Firefox 版的同一個擴充功能。
-ui-web-dl-userscript = Userscript
-ui-web-dl-userscript-desc = 給 Tampermonkey 或 Violentmonkey，適合不能安裝擴充功能的環境。
+ui-web-download-title = 免費下載
+ui-web-download-lead = 所有檔案都放在 GitHub Releases，每個版本都附 SHA-256 和建置來源證明。擴充功能和桌面版擇一就能用，兩個都裝時會互相配合。
 ui-web-dl-desktop = 桌面版
-ui-web-dl-desktop-desc = Windows、macOS、Linux：守住整個系統的剪貼簿，不只瀏覽器。
+ui-web-dl-desktop-desc = 保護整台電腦：剪貼簿出現危險指令就清掉，打開「執行」視窗或終端機時再提醒一次，貼上機密前先確認。
+ui-web-dl-chrome = Chrome、Edge 擴充功能
+ui-web-dl-chrome-desc = 保護瀏覽器裡的每個網頁：攔下網頁寫進剪貼簿的惡意指令，在網頁上貼出機密前先問你。
+ui-web-dl-userscript = Firefox 與其他瀏覽器
+ui-web-dl-userscript-desc = 搭配 Violentmonkey 或 Tampermonkey 安裝 userscript，網頁上的保護和擴充功能相同。
+ui-web-dl-preview = 預覽版
 ui-web-dl-guide = 安裝說明
-ui-web-dl-soon = 即將推出
-ui-web-dl-releases = GitHub 上的所有版本
+ui-web-dl-releases = 前往 GitHub 下載
+ui-web-dl-never-paste = PasteWarden 的安裝說明永遠不會要你在終端機貼上指令。「為了安裝或驗證，請貼上這段指令」正是 ClickFix 的手法。
+
+## 隱私
+ui-web-privacy-title = 你的剪貼簿只留在你的電腦
+ui-web-privacy-lead = 會讀剪貼簿的工具，必須先讓你放心。
+ui-web-privacy-local-title = 在你的電腦上判斷
+ui-web-privacy-local-body = 偵測引擎在本機執行，剪貼簿的內容不會送到任何伺服器。
+ui-web-privacy-none-title = 不收集資料
+ui-web-privacy-none-body = 沒有使用統計，也沒有錯誤回報。AI 解說功能預設關閉，要你自己打開才會啟用。
+ui-web-privacy-open-title = 原始碼公開
+ui-web-privacy-open-body = 程式、偵測規則和這個網站都以 MIT 授權放在 GitHub，任何人都能檢查。
+
+## 試玩入口
+ui-web-try-title = 想先試試看？
+ui-web-try-body = 把可疑的文字貼進網頁，就能看到 PasteWarden 的判斷和理由。不用安裝，文字也不會離開你的瀏覽器。
+
+## 常見問題
+ui-web-faq-title = 常見問題
+ui-web-faq-security-q = 我不懂資安，用得來嗎？
+ui-web-faq-security-a = 可以。裝好之後不用任何設定。跳出警告時，會用白話說明發生什麼事，並告訴你可以按哪個按鈕。
+ui-web-faq-upload-q = 會不會把我的剪貼簿傳到網路上？
+ui-web-faq-upload-a = 不會。判斷全部在你的電腦上完成，不上傳、不記錄原文，也沒有使用統計。
+ui-web-faq-mistake-q = 擋錯了怎麼辦？
+ui-web-faq-mistake-a = 按「我確定安全，放行一次」就好。桌面版也可以從系統匣選「還原被清除的內容」。
+ui-web-faq-smartscreen-q = Windows 跳出「Windows 已保護您的電腦」，不讓我安裝？
+ui-web-faq-smartscreen-a = PasteWarden 還沒有程式碼簽章，所以 SmartScreen 會擋下。按「其他資訊」，再按「仍要執行」即可。
+ui-web-faq-limits-q = 有哪些情況保護不到？
+ui-web-faq-limits-a = 保護不到的情況都寫在文件裡。例如用右鍵選單貼上機密時，桌面版不會先問你。
+ui-web-faq-limits-link = 看保護範圍與平台限制
 
 ## 頁尾
 ui-web-footer-license = MIT 授權

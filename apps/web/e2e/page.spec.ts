@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 import { axeViolations, pickExample, waitForEngine } from './helpers';
 
 const COPY = {
-  'zh-TW': { quarantine: '已隔離', heroStart: '貼上任何文字' },
-  en: { quarantine: 'Quarantined', heroStart: 'Paste anything' },
+  'zh-TW': { quarantine: '已隔離', heroStart: '擋下騙你貼上的惡意指令' },
+  en: { quarantine: 'Quarantined', heroStart: "Blocks commands you're tricked into pasting" },
 } as const;
 
 for (const colorScheme of ['light', 'dark'] as const) {
@@ -42,7 +42,7 @@ test('?lang= wins, and switching language rewrites it', async ({ page }) => {
   await page.getByText('繁體中文').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-TW');
   await expect(page).toHaveURL(/[?&]lang=zh-TW/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('貼上任何文字');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('擋下騙你貼上的惡意指令');
   // System removes the parameter again.
   await page.getByRole('radio', { name: '系統' }).nth(1).check({ force: true });
   await expect(page).not.toHaveURL(/lang=/);
@@ -153,6 +153,8 @@ test.describe('home demo', () => {
   test('plays by default and can be paused', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('./?lang=en');
+    // The demo starts once it is on screen (it sits below the hero).
+    await page.getByTestId('demo').scrollIntoViewIfNeeded();
     const toggle = page.getByTestId('demo-toggle');
     await expect(toggle).toHaveAccessibleName('Pause the demo');
     await expect(page.getByTestId('demo-caption')).toContainText('clipboard', { timeout: 5_000 });
