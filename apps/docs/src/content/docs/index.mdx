@@ -1,10 +1,10 @@
 ---
 title: PasteWarden 剪貼簿守門員
-description: 把剪貼簿當成信任邊界：擋下 ClickFix 假驗證指令、Pastejacking，也防止機密被貼出去。
+description: 幫你看住剪貼簿：擋下 ClickFix 假驗證指令和 Pastejacking，也避免機密被貼出去。
 template: splash
 hero:
   title: PasteWarden
-  tagline: 把剪貼簿當成信任邊界。網頁塞進來的惡意指令先攔下，要貼出去的機密先遮起來。全部在你的電腦上判斷，不連網。
+  tagline: 幫你看住剪貼簿。網頁塞進來的惡意指令先攔下，要貼出去的機密先遮起來。裝好就能用，全部在你的電腦上判斷。
   image:
     file: ../../assets/logo.svg
   actions:
@@ -29,6 +29,6 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
     要把身分證字號、信用卡號、API key 貼到網頁時先問你，預設貼遮罩版。
   </Card>
   <Card title="只在你的電腦上執行" icon="laptop">
-    偵測引擎是本機的 WebAssembly，不上傳、不記錄原文、預設零遙測。AI 功能預設關閉。
+    偵測在你的電腦上完成，剪貼簿內容不上傳、不記錄原文，也不收集使用統計。AI 功能預設關閉。
   </Card>
 </CardGrid>
