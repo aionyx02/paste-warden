@@ -1,25 +1,28 @@
-# Playground website (apps/web). Ids use the `ui-web-` prefix; must match zh-TW/ui-web.ftl.
+# Website (apps/web): product page and online playground. Ids use the `ui-web-` prefix; must match zh-TW/ui-web.ftl.
 
-ui-web-title = PasteWarden: check what you paste
+ui-web-title = PasteWarden: blocks commands you're tricked into pasting, catches secrets before they go out
 ui-web-skip = Skip to content
 ui-web-title-play = Playground · PasteWarden
 ui-web-back-home = Home
-ui-web-play-lead = Paste any text or pick an example. The verdict appears as you type, and nothing leaves this tab.
+ui-web-play-lead = Paste text you are unsure about, or pick an example, and see what PasteWarden decides and why. The text is analyzed in this tab and never uploaded.
 
 ## Header and navigation
 ui-web-tagline = Clipboard guard
 ui-web-nav-label = Main
+ui-web-nav-features = Features
 ui-web-nav-playground = Playground
-ui-web-nav-privacy = Privacy
 ui-web-nav-download = Download
 ui-web-nav-docs = Docs
 ui-web-nav-github = GitHub
 ui-web-prefs-label = Display preferences
 
 ## Hero
-ui-web-hero-title = Paste anything. See what it really does.
-ui-web-hero-lead = PasteWarden catches fake “verify you are human” commands, hidden characters and swapped wallet addresses on the way in, and stops IDs, API keys and seed phrases on the way out. Try the same engine right here.
-ui-web-privacy-badge = Runs entirely in your browser. Nothing is uploaded.
+ui-web-hero-badge = Free and open source. Every check runs on your computer.
+ui-web-hero-title-1 = Blocks commands you're tricked into pasting,
+ui-web-hero-title-2 = catches secrets before they go out
+ui-web-hero-lead = When a web page slips a malicious command onto your clipboard, PasteWarden swaps it out before you can paste it. When you are about to paste an ID number, a credit card number or an API key, it asks first. Install it and you are done; no security knowledge needed.
+ui-web-cta-download = Download free
+ui-web-hero-platforms = Windows, macOS, Linux, Chrome, Edge, and any browser that runs userscripts
 
 ## Playground
 ui-web-playground-title = Playground
@@ -59,33 +62,80 @@ ui-web-copy-masked = Copy masked text
 ui-web-copied = Masked text copied.
 ui-web-copy-failed = Could not copy. Select the text in the preview and copy it yourself.
 
-## Privacy
-ui-web-privacy-title = Privacy you can check
-ui-web-privacy-lead = A tool that reads your clipboard has to earn trust. This page is built so you do not have to take our word for it.
-ui-web-privacy-local-title = Runs on your device
-ui-web-privacy-local-body = The detection engine is compiled to WebAssembly and runs in this tab. Analysis works with the network unplugged.
-ui-web-privacy-none-title = Nothing leaves the page
-ui-web-privacy-none-body = No analytics, no cookies, no fonts or scripts from other sites. The page's security policy only allows requests to its own address, and it makes none after loading.
-ui-web-privacy-open-title = Open source
-ui-web-privacy-open-body = The engine, the rules and this page are MIT-licensed on GitHub. Open your browser's developer tools, go to the Network tab, and watch it stay empty while you type.
+
+## Demo
+ui-web-demo-title = See it in action
+ui-web-demo-lead = Four common situations. Switch with the tabs above, or jump between chapters below.
+
+## Features
+ui-web-features-title = What it stops for you
+ui-web-features-lead = When something is wrong, PasteWarden tells you in plain language what happened and which button to press.
+ui-web-feature-clickfix-title = Fake verification commands
+ui-web-feature-clickfix-body = A page says it needs to check you are not a robot and tells you to press Win+R and paste a command. PasteWarden swaps the command out the moment it lands on the clipboard, so all you can paste is a notice.
+ui-web-feature-pastejack-title = Swapped copies
+ui-web-feature-pastejack-body = You copy an install command, and the page quietly replaces it with one that downloads malware. When the two differ and the new one is dangerous, PasteWarden stops it.
+ui-web-feature-secrets-title = Asks before secrets go out
+ui-web-feature-secrets-body = Before you paste an ID number, a credit card number, an API key or a private key, it asks. Pressing Enter pastes the masked version only.
+ui-web-feature-wallet-title = Swapped wallet addresses
+ui-web-feature-wallet-body = Clipboard malware replaces the crypto address you copied with the attacker's. The desktop app warns you to check it character by character.
+ui-web-feature-hidden-title = Invisible characters
+ui-web-feature-hidden-body = Text can hide characters you cannot see, so what you paste is not what you read, sometimes with instructions meant for an AI. You are warned before pasting.
+ui-web-feature-agent-title = AI coding assistants
+ui-web-feature-agent-body = Assistants such as Claude Code and opencode can be tricked by a web page into running a command. With the command-line tool's agent hook, dangerous commands are blocked.
+
+## How it works
+ui-web-how-title = Install it and forget it
+ui-web-how-1-title = Install
+ui-web-how-1-body = Pick the browser extension or the desktop app and follow the install guide. No account, nothing to configure.
+ui-web-how-2-title = Use your computer as usual
+ui-web-how-2-body = It stays out of sight while you copy and paste.
+ui-web-how-3-title = It speaks up only when needed
+ui-web-how-3-body = A warning explains what it found. If you are sure the content is fine, click "I'm sure it's safe, allow once".
 
 ## Download
-ui-web-download-title = Get PasteWarden
-ui-web-download-lead = The browser extension guards your clipboard on every site. Builds are published on GitHub Releases; the install guides walk you through each step.
-ui-web-dl-chrome = Chrome and Edge
-ui-web-dl-chrome-desc = Extension (Manifest V3). Blocks malicious commands the moment a page writes them to your clipboard.
-ui-web-dl-firefox = Firefox
-ui-web-dl-firefox-desc = The same extension for Firefox.
-ui-web-dl-userscript = Userscript
-ui-web-dl-userscript-desc = For Tampermonkey or Violentmonkey, when you cannot install extensions.
+ui-web-download-title = Download free
+ui-web-download-lead = Every file is on GitHub Releases, with SHA-256 checksums and build provenance. Either the extension or the desktop app is enough; with both, they work together.
 ui-web-dl-desktop = Desktop app
-ui-web-dl-desktop-desc = Windows, macOS and Linux: guards the system clipboard everywhere, not only in the browser.
+ui-web-dl-desktop-desc = Covers the whole computer: clears dangerous commands from the clipboard, warns again when you open the Run dialog or a terminal, and asks before you paste a secret.
+ui-web-dl-chrome = Chrome and Edge extension
+ui-web-dl-chrome-desc = Covers every web page in the browser: stops malicious commands pages write to the clipboard, and asks before you paste a secret into a page.
+ui-web-dl-userscript = Firefox and other browsers
+ui-web-dl-userscript-desc = Install the userscript with Violentmonkey or Tampermonkey for the same in-page protection as the extension.
+ui-web-dl-preview = preview
 ui-web-dl-guide = Install guide
-ui-web-dl-soon = Coming soon
-ui-web-dl-releases = All releases on GitHub
+ui-web-dl-releases = Download from GitHub
+ui-web-dl-never-paste = PasteWarden's install instructions never ask you to paste a command into a terminal. "Paste this command to install or verify" is exactly how ClickFix attacks work.
+
+## Privacy
+ui-web-privacy-title = Your clipboard stays on your computer
+ui-web-privacy-lead = A tool that reads your clipboard has to earn your trust first.
+ui-web-privacy-local-title = Checked on your computer
+ui-web-privacy-local-body = The detection engine runs locally. What is on your clipboard is never sent to a server.
+ui-web-privacy-none-title = No data collection
+ui-web-privacy-none-body = No usage statistics and no error reports. AI explanations are off until you turn them on.
+ui-web-privacy-open-title = Open source
+ui-web-privacy-open-body = The apps, the detection rules and this website are MIT-licensed on GitHub for anyone to inspect.
+
+## Try it
+ui-web-try-title = Want to try it first?
+ui-web-try-body = Paste suspicious text into the page and see PasteWarden's verdict and reasons. Nothing to install, and the text never leaves your browser.
+
+## FAQ
+ui-web-faq-title = Questions
+ui-web-faq-security-q = I know nothing about security. Can I use it?
+ui-web-faq-security-a = Yes. There is nothing to set up after installing. A warning explains in plain language what happened and which button to press.
+ui-web-faq-upload-q = Does it send my clipboard anywhere?
+ui-web-faq-upload-a = No. Everything is checked on your computer: nothing is uploaded, the original text is never logged, and there are no usage statistics.
+ui-web-faq-mistake-q = What if it blocks something by mistake?
+ui-web-faq-mistake-a = Click "I'm sure it's safe, allow once". The desktop app can also restore cleared content from the tray menu.
+ui-web-faq-smartscreen-q = Windows says "Windows protected your PC" and won't install it.
+ui-web-faq-smartscreen-a = PasteWarden is not code-signed yet, so SmartScreen stops it. Click "More info", then "Run anyway".
+ui-web-faq-limits-q = What can't it protect against?
+ui-web-faq-limits-a = Everything it cannot cover is listed in the docs. For example, the desktop app does not ask before you paste a secret with the right-click menu.
+ui-web-faq-limits-link = Protection scope and platform limits
 
 ## Footer
-ui-web-footer-license = MIT License
+ui-web-footer-license = MIT license
 ui-web-footer-engine = Engine { $version } · { $backend }
 ui-web-backend-wasm = WebAssembly
 ui-web-backend-wasm2js = JavaScript fallback

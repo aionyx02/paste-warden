@@ -112,3 +112,65 @@ export function GitHubIcon({ className }: IconProps) {
     </svg>
   );
 }
+
+export function TerminalIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
+      <path d="m7 9.5 3 2.5-3 2.5M12.5 15h4.5" />
+    </Svg>
+  );
+}
+
+export function SwapIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5" />
+    </Svg>
+  );
+}
+
+export function KeyIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <circle cx="8" cy="15" r="4" />
+      <path d="m10.8 12.2 8.7-8.7M16.5 6.5l2.5 2.5M14 9l2 2" />
+    </Svg>
+  );
+}
+
+export function WalletIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3" />
+      <rect x="4" y="7.5" width="16" height="12" rx="2.5" />
+      <path d="M16 13.5h.01" />
+    </Svg>
+  );
+}
+
+export function EyeOffIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 8.5 4 9.5 6a12 12 0 0 1-2.7 3.5M6.3 7.8C4.3 9.1 3 10.9 2.5 12c1 2 4.5 6 9.5 6a9.6 9.6 0 0 0 4-.9" />
+      <path d="M9.9 10a3 3 0 0 0 4.1 4.1" />
+    </Svg>
+  );
+}
+
+export function BotIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <rect x="4.5" y="8" width="15" height="11" rx="3" />
+      <path d="M12 4.5V8M9 13h.01M15 13h.01M2.5 13v2M21.5 13v2" />
+    </Svg>
+  );
+}
+
+export function CheckIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </Svg>
+  );
+}
