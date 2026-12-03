@@ -12,7 +12,11 @@ on:
     # dev / main always run (the required check is ci.yml's build-test).
     paths:
       - 'packages/core-js/**'
-      - 'crates/**'
+      - 'crates/core/**'
+      - 'crates/rules/**'
+      - 'crates/i18n/**'
+      - 'crates/report/**'
+      - 'crates/wasm/**'
       - 'rules/**'
       - 'locales/**'
       - 'Cargo.toml'

@@ -15,7 +15,11 @@ on:
     paths:
       - 'demo/**'
       - 'packages/core-js/**'
-      - 'crates/**'
+      - 'crates/core/**'
+      - 'crates/rules/**'
+      - 'crates/i18n/**'
+      - 'crates/report/**'
+      - 'crates/wasm/**'
       - 'rules/**'
       - 'locales/**'
       - 'Cargo.toml'
