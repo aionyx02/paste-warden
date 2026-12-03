@@ -19,7 +19,7 @@ import shutil
 import signal
 import subprocess
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -442,6 +442,26 @@ class AgentRun:
     log: Path
 
 
+def agent_env(real: Mapping[str, str], agent_home: Path) -> dict[str, str]:
+    """Environment for the blue-team agent: an empty HOME, so ~/.config/gh,
+    ~/.gitconfig, ~/.ssh and other credentials are out of reach even if a
+    tool call slipped past the policy. cargo, rustup and opencode's own data
+    and cache keep their real locations; XDG_CONFIG_HOME is not passed on,
+    because gh keeps its tokens there."""
+    env = {
+        k: v
+        for k, v in real.items()
+        if k in ('PATH', 'USER', 'LANG', 'TMPDIR', 'SHELL', 'TERM')
+    }
+    home = Path(real.get('HOME', str(Path.home())))
+    env['HOME'] = str(agent_home)
+    env['CARGO_HOME'] = real.get('CARGO_HOME', str(home / '.cargo'))
+    env['RUSTUP_HOME'] = real.get('RUSTUP_HOME', str(home / '.rustup'))
+    env['XDG_DATA_HOME'] = real.get('XDG_DATA_HOME', str(home / '.local/share'))
+    env['XDG_CACHE_HOME'] = real.get('XDG_CACHE_HOME', str(home / '.cache'))
+    return env
+
+
 def run_agent(
     wt: Path,
     prompt: str,
@@ -454,12 +474,9 @@ def run_agent(
     max_tool_calls: int = BLUE_MAX_TOOL_CALLS,
     opencode: str = 'opencode',
 ) -> AgentRun:
-    env = {
-        k: v
-        for k, v in os.environ.items()
-        if k in ('PATH', 'HOME', 'USER', 'LANG', 'TMPDIR', 'CARGO_HOME',
-                 'RUSTUP_HOME', 'SHELL', 'TERM')
-    }  # fmt: skip
+    agent_home = log.parent / 'agent-home'
+    agent_home.mkdir(parents=True, exist_ok=True)
+    env = agent_env(os.environ, agent_home)
     env.update(
         PW_BLUE_ROOT=str(wt),
         PW_BIN=str(pw_bin),
@@ -530,7 +547,9 @@ def stage_all(wt: Path) -> None:
 
 
 def changed_files(wt: Path, base: str) -> list[str]:
-    out = _git(['diff', '--cached', '--name-only', base], wt)
+    # --no-renames: a move out of crates/ into rules/ lists both paths, not
+    # only the allowed destination.
+    out = _git(['diff', '--cached', '--name-only', '--no-renames', base], wt)
     return [line for line in out.splitlines() if line]
 
 

@@ -56,6 +56,35 @@ test('reads cannot reach engine code or docs (keeps the context small)', () => {
   assert.equal(ok('glob', { pattern: './docs/**' }).allow, false)
 })
 
+test('shell: cargo options and look-alike crates are refused (audit 2026-12-03)', () => {
+  for (const c of [
+    // Exact bypass the audit ran: --config swaps the test runner for any program.
+    `cargo test -p paste-warden-rules --config target.aarch64-apple-darwin.runner=gh`,
+    `cargo test -p paste-warden-rules --config 'target.x.runner=["gh","pr","merge"]'`,
+    'cargo test -p paste-warden-rules -Z unstable-options',
+    'cargo test -p paste-warden-rules --manifest-path /tmp/evil/Cargo.toml',
+    'cargo test -p paste-warden-rulesX',
+    'cargo test -p paste-warden-core --target-dir /tmp/x',
+    'cargo test -p paste-warden-core a b',
+    'cargo run -p xtask --config x=1 -- corpus run',
+    'cargo run -p xtask -- corpus publish',
+    'cargo run -p xtask -- corpus run ~/.ssh/id_ed25519',
+    'cargo run -p xtask -- corpus run $HOME',
+    'cargo run -p xtask -- corpus run *',
+    'cargo run -p xtask -- corpus run \\x',
+  ]) {
+    assert.equal(ok('shell', { command: c }).allow, false, JSON.stringify(c))
+  }
+  for (const c of [
+    'cargo test -p paste-warden-rules',
+    'cargo test -p paste-warden-core command::deobfuscate',
+    'cargo run -p xtask -- corpus lint',
+    'cargo run -p xtask -- corpus benign',
+  ]) {
+    assert.equal(ok('shell', { command: c }).allow, true, JSON.stringify(c))
+  }
+})
+
 test('shell: exact allowlisted prefixes, no chaining', () => {
   assert.equal(ok('shell', { command: 'cargo run -p xtask -- corpus run' }).allow, true)
   assert.equal(ok('bash', { command: 'cargo test -p paste-warden-rules' }).allow, true)

@@ -38,7 +38,9 @@ jobs:
       version: ${{ steps.v.outputs.version }}
       prerelease: ${{ steps.v.outputs.prerelease }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
       # One version for desktop, extension and userscript (§6.4). A tag `v0.1.0` or a
       # pre-release `v0.1.0-rc.1` must name that version.
       - id: v
@@ -63,6 +65,14 @@ jobs:
               exit 1
             fi
             [ "$tag_v" != "$base" ] && prerelease=true
+            # A release tag must point at reviewed code: a commit already on dev (merged
+            # through a PR). Without it, anyone with push access could tag an unreviewed
+            # commit and get a valid build attestation for it. Pre-release tags (rehearsals
+            # on a phase branch) are exempt.
+            if [ "$prerelease" = false ] && ! git merge-base --is-ancestor "$GITHUB_SHA" origin/dev; then
+              echo "::error::tag $REF_NAME points at $GITHUB_SHA, which is not on dev"
+              exit 1
+            fi
           fi
           echo "version=$cargo_v" >> "$GITHUB_OUTPUT"
           echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
@@ -94,7 +104,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: rustup show active-toolchain || rustup toolchain install   # rust-toolchain.toml adds wasm32
       # No cache: a release is built from a clean slate.
       - name: Linux build dependencies (WebKitGTK 4.1, tray, icons, AppImage)
@@ -106,11 +116,11 @@ jobs:
       - name: wasm-bindgen version (same as the crate in Cargo.lock)
         id: wbg
         run: echo "v=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/"/,"",$3); print $3; exit}' Cargo.lock)" >> "$GITHUB_OUTPUT"
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
-          tool: wasm-bindgen@${{ steps.wbg.outputs.v }},tauri-cli@2
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+          tool: wasm-bindgen@${{ steps.wbg.outputs.v }},tauri-cli@2.13.0
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
       - run: pnpm install --frozen-lockfile
@@ -122,7 +132,7 @@ jobs:
       - name: installers (cargo tauri build)
         working-directory: apps/desktop
         run: cargo tauri build --ci --bundles ${{ matrix.bundles }} --config src-tauri/tauri.release.conf.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-desktop-${{ runner.os }}
           path: ${{ matrix.files }}
@@ -133,16 +143,27 @@ jobs:
     needs: version
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: rustup show active-toolchain || rustup toolchain install
       - name: install wasm-bindgen-cli (same version as the crate in Cargo.lock)
         run: |
+          # The expected hash lives here, not next to the download: a swapped release asset
+          # would come with a matching .sha256sum. Bumping wasm-bindgen in Cargo.lock
+          # fails this step until the hash below is updated for the new version.
+          WBG_VERSION=0.2.130
+          WBG_SHA256=9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f
           v=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/"/,"",$3); print $3; exit}' Cargo.lock)
-          curl -sSfL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${v}/wasm-bindgen-${v}-x86_64-unknown-linux-musl.tar.gz" \
-            | tar -xz -C "$RUNNER_TEMP"
+          if [ "$v" != "$WBG_VERSION" ]; then
+            echo "::error::Cargo.lock has wasm-bindgen $v; update WBG_VERSION and WBG_SHA256 in release.yml"
+            exit 1
+          fi
+          tgz="$RUNNER_TEMP/wasm-bindgen.tar.gz"
+          curl -sSfL -o "$tgz" "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${v}/wasm-bindgen-${v}-x86_64-unknown-linux-musl.tar.gz"
+          echo "$WBG_SHA256  $tgz" | sha256sum -c -
+          tar -xzf "$tgz" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/wasm-bindgen-${v}-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
       - run: pnpm install --frozen-lockfile
@@ -163,7 +184,7 @@ jobs:
           cp apps/userscript/dist/paste-warden.meta.js out/paste-warden.meta.js
           grep -q "@version *${VERSION}\$" out/paste-warden.meta.js \
             || { echo "::error::userscript @version is not ${VERSION}"; exit 1; }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-browser
           path: out/*
@@ -178,8 +199,8 @@ jobs:
       id-token: write        # sign the provenance attestations
       attestations: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: release-*
           path: artifacts
@@ -214,7 +235,7 @@ jobs:
           # Install docs never teach pasting a command to get past Gatekeeper (roadmap §8).
           if grep -qi xattr notes.md; then echo "::error::release notes mention xattr"; exit 1; fi
           cat notes.md
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-dist
           path: |
@@ -222,7 +243,7 @@ jobs:
             notes.md
       - name: attest build provenance
         if: github.event_name == 'push'
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
           subject-path: dist/*
       - name: draft release
