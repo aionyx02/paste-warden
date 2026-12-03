@@ -10,8 +10,13 @@
 use std::ops::RangeInclusive;
 use std::sync::OnceLock;
 
-use regex::Regex;
+use regex::{Regex, RegexBuilder};
 use serde::Deserialize;
+
+/// Compiled size limit for a rule-file signal regex (like the command data signals,
+/// detection-rules.md §3.7): a pathological rule fails to load instead of using
+/// unbounded memory.
+pub const MAX_SIGNAL_REGEX_BYTES: usize = 1 << 20;
 
 const SIGNALS_JSON: &str = include_str!("../../../../rules/pastejack/signals.json");
 const HIDDEN_CHARS_JSON: &str = include_str!("../../../../rules/pastejack/hidden-chars.json");
@@ -104,13 +109,19 @@ impl PastejackRules {
                     }
                     SignalMatcher::Invocation(s.invocation)
                 }
-                (true, Some(p)) if !p.is_empty() => match Regex::new(&expand_placeholders(p)) {
-                    Ok(re) => SignalMatcher::Regex(re),
-                    Err(e) => {
-                        problems.push(format!("signals.{}: regex does not compile: {e}", s.id));
-                        continue;
+                (true, Some(p)) if !p.is_empty() => {
+                    match RegexBuilder::new(&expand_placeholders(p))
+                        .size_limit(MAX_SIGNAL_REGEX_BYTES)
+                        .dfa_size_limit(MAX_SIGNAL_REGEX_BYTES)
+                        .build()
+                    {
+                        Ok(re) => SignalMatcher::Regex(re),
+                        Err(e) => {
+                            problems.push(format!("signals.{}: regex does not compile: {e}", s.id));
+                            continue;
+                        }
                     }
-                },
+                }
                 _ => {
                     problems.push(format!(
                         "signals.{}: needs exactly one of invocation / regex",

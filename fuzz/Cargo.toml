@@ -10,6 +10,8 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 paste-warden-core = { path = "../crates/core" }
+paste-warden-rules = { path = "../crates/rules" }
+paste-warden-report = { path = "../crates/report" }
 
 # Not part of the main workspace: needs nightly and libFuzzer.
 [workspace]
@@ -42,6 +44,27 @@ bench = false
 [[bin]]
 name = "policy"
 path = "fuzz_targets/policy.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "engine"
+path = "fuzz_targets/engine.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rules_load"
+path = "fuzz_targets/rules_load.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "report_api"
+path = "fuzz_targets/report_api.rs"
 test = false
 doc = false
 bench = false
