@@ -16,13 +16,13 @@
     "@paste-warden/overlay": "workspace:*"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
+    "@biomejs/biome": "^2.6.9",
     "@playwright/test": "1.65.1",
-    "@types/node": "^24.19.2",
+    "@types/node": "^26.6.11",
     "happy-dom": "^21.0.4",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8",
+    "vite": "^8.4.0",
     "vite-plugin-monkey": "^8.1.1",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   }
 }
