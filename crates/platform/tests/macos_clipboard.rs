@@ -237,16 +237,24 @@ fn tap_gate_follows_the_sequence() {
 
 #[test]
 fn owner_is_the_app_in_front_before_the_change() {
+    // The owner is the app in front at the poll before the one that sees the
+    // change. The browser comes to the front before the monitor starts, so it is
+    // "before" every poll however late the poll thread runs (a sleep here was
+    // flaky on loaded CI runners: no poll between the push and the write).
     let history = ForegroundHistory::shared();
-    let h = Arc::clone(&history);
-    let f = Fixture::with(|o| o.foreground = Some(h));
     history.lock().unwrap().push(
         ForegroundApp::new(Some("org.example.browser".into()), None, 1),
         Instant::now(),
     );
-    // Let one poll pass so the browser is "before" the change.
-    std::thread::sleep(POLL * 3);
+    let h = Arc::clone(&history);
+    let f = Fixture::with(|o| o.foreground = Some(h));
     f.external_write("pw-test owner", &[]);
+    // An app that comes to the front after the copy is not the owner: the poll
+    // before the detecting one happened before the write, so before this push.
+    history.lock().unwrap().push(
+        ForegroundApp::new(Some("org.example.terminal".into()), None, 2),
+        Instant::now(),
+    );
     let t = expect_text(f.next());
     assert_eq!(t.owner_process.as_deref(), Some("org.example.browser"));
 }
