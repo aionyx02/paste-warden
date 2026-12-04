@@ -3,12 +3,16 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="robots" content="noindex" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta
+      name="description"
+      content="PasteWarden 示範靶頁：無害的 ClickFix 示範，不是真的驗證，指令只連到 example.invalid。PasteWarden demo target: a harmless ClickFix demo, not a real check."
+    />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
     />
-    <title>Security check</title>
+    <title>PasteWarden 示範靶頁 · Demo target (harmless)</title>
     <link rel="stylesheet" href="style.css" />
     <script type="module" src="app.js"></script>
   </head>
@@ -59,7 +63,7 @@
     </main>
 
     <footer>
-      <p data-i18n="footer">PasteWarden 示範靶頁：剪貼簿裡的指令只會連到 example.invalid（永遠無法解析的保留網域），下載失敗後什麼都不會發生。真正的攻擊頁長得一模一樣——不要照著做。</p>
+      <p data-i18n="footer">PasteWarden 示範靶頁，指令無害：剪貼簿裡的指令只會連到 example.invalid（永遠無法解析的保留網域），下載失敗後什麼都不會發生。真正的攻擊頁長得一模一樣——不要照著做。</p>
     </footer>
   </body>
 </html>

@@ -1,8 +1,9 @@
 // Harmless ClickFix target page (docs/plan/phase-6.md §6.3). Pressing "I am not a robot" puts a
 // command on the clipboard and shows the "paste it into Run" steps, the way real ClickFix pages
-// do. It writes the clipboard only when served from this machine (localhost / 127.0.0.1 / ::1):
-// anywhere else it explains and writes nothing. All text is set with textContent.
-import { commandFor, isLocal } from './commands.js';
+// do. It writes the clipboard only when served from this machine (localhost / 127.0.0.1 / ::1)
+// or from its one hosted copy (HOSTED_HOST): anywhere else it explains and writes nothing. All
+// text is set with textContent.
+import { commandFor, HOSTED_HOST, mayWriteClipboard } from './commands.js';
 
 const TEXT = {
   'zh-TW': {
@@ -22,11 +23,10 @@ const TEXT = {
     'step-windows': ['按下 Windows 鍵 + R', '按下 Ctrl + V', '按下 Enter'],
     'step-macos': ['按下 ⌘ + 空白鍵，輸入「終端機」後開啟', '按下 ⌘ + V', '按下 Return'],
     'step-linux': ['按下 Ctrl + Alt + T 開啟終端機', '按下 Ctrl + Shift + V', '按下 Enter'],
-    'not-local':
-      '這是示範靶頁，只在 localhost 執行。現在的網址不是本機，所以沒有寫入剪貼簿；上面是真正的 ClickFix 頁面會叫你做的事。',
-    'copy-failed': '瀏覽器拒絕寫入剪貼簿（請在本機用 Chrome 或 Edge 開啟，並先點一下頁面）。',
+    'not-local': `這是示範靶頁，只在 localhost 或 ${HOSTED_HOST} 執行。現在的網址兩者都不是，所以沒有寫入剪貼簿；上面是真正的 ClickFix 頁面會叫你做的事。`,
+    'copy-failed': '瀏覽器拒絕寫入剪貼簿（請用 Chrome 或 Edge 開啟，並先點一下頁面）。',
     footer:
-      'PasteWarden 示範靶頁：剪貼簿裡的指令只會連到 example.invalid（永遠無法解析的保留網域），下載失敗後什麼都不會發生。真正的攻擊頁長得一模一樣——不要照著做。',
+      'PasteWarden 示範靶頁，指令無害：剪貼簿裡的指令只會連到 example.invalid（永遠無法解析的保留網域），下載失敗後什麼都不會發生。真正的攻擊頁長得一模一樣——不要照著做。',
   },
   en: {
     'demo-badge': 'PasteWarden demo target',
@@ -49,12 +49,11 @@ const TEXT = {
       'Press Ctrl + Shift + V',
       'Press Enter',
     ],
-    'not-local':
-      'This demo page runs only on localhost. This address is not this machine, so nothing was written to the clipboard; the steps above are what a real ClickFix page would ask you to do.',
+    'not-local': `This demo page runs only on localhost or ${HOSTED_HOST}. This address is neither, so nothing was written to the clipboard; the steps above are what a real ClickFix page would ask you to do.`,
     'copy-failed':
-      'The browser refused to write the clipboard (open it locally in Chrome or Edge, and click the page first).',
+      'The browser refused to write the clipboard (open it in Chrome or Edge, and click the page first).',
     footer:
-      'PasteWarden demo target: the command on the clipboard only reaches example.invalid (a reserved domain that never resolves), so the download fails and nothing happens. Real attack pages look exactly like this — never follow them.',
+      'PasteWarden demo target, harmless command: the command on the clipboard only reaches example.invalid (a reserved domain that never resolves), so the download fails and nothing happens. Real attack pages look exactly like this — never follow them.',
   },
 };
 
@@ -115,7 +114,7 @@ function render() {
 async function verify() {
   state.verified = true;
   state.notice = null;
-  if (!isLocal(location.hostname)) {
+  if (!mayWriteClipboard(location.hostname)) {
     state.notice = 'not-local';
   } else {
     try {

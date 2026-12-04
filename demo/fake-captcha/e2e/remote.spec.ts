@@ -10,7 +10,7 @@ test('away from localhost nothing is written to the clipboard', async ({ page })
   for (const platform of ['windows', 'macos', 'linux']) {
     await page.getByLabel('Platform').selectOption(platform);
     await page.getByRole('button', { name: 'I am not a robot' }).click();
-    await expect(page.locator('#notice')).toContainText('runs only on localhost');
+    await expect(page.locator('#notice')).toContainText('runs only on localhost or');
   }
   expect(await copied(page)).toEqual([]);
 });
