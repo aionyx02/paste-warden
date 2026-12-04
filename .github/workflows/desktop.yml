@@ -69,7 +69,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup show active-toolchain || rustup toolchain install   # rust-toolchain.toml adds wasm32
       - uses: Swatinem/rust-cache@v2
       - name: Linux build dependencies (WebKitGTK 4.1, tray, icons, AppImage)
@@ -84,8 +84,8 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: wasm-bindgen@${{ steps.wbg.outputs.v }},tauri-cli@2
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: pnpm
@@ -105,7 +105,7 @@ jobs:
         if: github.event_name != 'pull_request'
         working-directory: apps/desktop
         run: cargo tauri build --ci --bundles ${{ matrix.bundles }} --config src-tauri/tauri.release.conf.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request'
         with:
           name: paste-warden-desktop-${{ runner.os }}

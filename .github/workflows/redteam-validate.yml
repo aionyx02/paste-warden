@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: build validator container
         run: docker build -f redteam/validate.Dockerfile -t pw-validate redteam
       - name: validator tests (no network, read-only, non-root)
