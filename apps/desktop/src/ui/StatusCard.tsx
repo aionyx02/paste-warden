@@ -3,11 +3,13 @@ import {
   AREAS,
   type Capability,
   ipc,
+  type NotificationState,
   type ProtectionStatus,
   REASONS,
   type Reason,
 } from '../lib/ipc';
 import { Button, cx } from './controls';
+import { useNotificationState } from './useNotificationState';
 
 const ACCESSIBILITY_REASONS: readonly string[] = [
   'no-accessibility',
@@ -88,8 +90,41 @@ function CapabilityRow({ area, cap }: { area: string; cap: Capability }) {
   );
 }
 
+/**
+ * §4.8.5: Windows has our notifications off, so a blocked command would go unnoticed. Says so,
+ * with a button to the Windows settings (an administrator's policy cannot be changed from there).
+ */
+export function NotificationNotice({ state }: { state: NotificationState | null }) {
+  const t = useT();
+  if (state !== 'disabled-app' && state !== 'disabled-user' && state !== 'disabled-policy') {
+    return null;
+  }
+  return (
+    <div
+      role="alert"
+      data-notifications={state}
+      className="mb-3 rounded-lg border border-warn-line bg-warn-bg px-3 py-2.5"
+    >
+      <p className="text-sm font-semibold text-warn">{t('ui-desktop-notify-off-title')}</p>
+      <p className="mt-1 text-xs leading-relaxed text-fg">{t(`ui-desktop-notify-${state}`)}</p>
+      {state === 'disabled-policy' ? null : (
+        <Button
+          variant="primary"
+          className="mt-2"
+          onClick={() => {
+            ipc.openNotificationSettings().catch(() => {});
+          }}
+        >
+          {t('ui-desktop-open-notifications')}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export function StatusCard({ status }: { status: ProtectionStatus | null }) {
   const t = useT();
+  const notifications = useNotificationState();
   if (!status) {
     return (
       <p className="text-sm text-fg-muted" aria-live="polite">
@@ -99,6 +134,7 @@ export function StatusCard({ status }: { status: ProtectionStatus | null }) {
   }
   return (
     <div aria-live="polite">
+      <NotificationNotice state={notifications} />
       <p
         className={cx(
           'text-sm font-semibold',

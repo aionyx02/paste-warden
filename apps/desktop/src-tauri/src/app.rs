@@ -26,13 +26,15 @@ use tauri::{AppHandle, Manager, RunEvent, Runtime, WindowEvent};
 use crate::bridge::{NmhBridge, SharedNmh};
 use crate::diag;
 use crate::host_impl::{NullHost, start_host};
+use crate::notify_watch::NotifyWatch;
 use crate::persist::{MemoryPersistence, Persistence, StorePersistence};
 use crate::ui::{TauriUi, WINDOW_CONFIRM, WINDOW_ONBOARDING, WorkerTx, create_tray, show_window};
 use crate::worker::{Boot, PasteChoice, UiCommand, Worker, WorkerConfig, WorkerMsg};
 
 /// How long quitting waits for `pw-work` to remove the hook.
 pub const SHUTDOWN_TIMEOUT_MS: u64 = 2_000;
-/// macOS bundle id (also our `own_ids` entry there).
+/// macOS bundle id (also our `own_ids` entry there) and the Windows
+/// AppUserModelID the installers put on our shortcuts (the Tauri identifier).
 pub const BUNDLE_ID: &str = "org.pastewarden.app";
 /// The Native Messaging host shipped next to the app executable
 /// (`bundle.externalBin` in `tauri.release.conf.json`).
@@ -304,6 +306,10 @@ fn setup<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn std::error::Error
     };
     diag!("host started: {}", status_line(&host.status()));
     app.manage(WorkerTx(tx));
+    // §4.8.5: before `pw-work` starts, so `TauriUi::notify` can read it.
+    let notify_watch = NotifyWatch::default();
+    app.manage(notify_watch.clone());
+    crate::notify_watch::start(app, notify_watch, BUNDLE_ID);
 
     let nmh_shared = SharedNmh::new(env!("CARGO_PKG_VERSION"));
     start_nmh(app, &nmh_shared);
@@ -430,6 +436,16 @@ mod tests {
         let conf = std::fs::read_to_string(root.join("tauri.conf.json")).unwrap();
         assert!(conf.contains("windows/hooks.nsh"));
         assert!(conf.contains("windows/unregister-nmh.wxs"));
+    }
+
+    #[test]
+    fn bundle_id_is_the_tauri_identifier() {
+        // The installers set this AUMID on our shortcuts; the notification
+        // watcher (§4.8.5) asks Windows about the same id.
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let conf = std::fs::read_to_string(root.join("tauri.conf.json")).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&conf).unwrap();
+        assert_eq!(v["identifier"], BUNDLE_ID);
     }
 
     #[test]

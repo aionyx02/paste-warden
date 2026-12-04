@@ -309,6 +309,17 @@ hook 只看得到 §4.3 `PASTE_COMBOS` 列的按鍵。右鍵選單、App 的「�
   5. 鎖定畫面一分鐘後解鎖，不會出現「hook 失效」。
   6. dev build 的除錯指令 `debug_drop_hook` 拔掉 hook：約 60 秒內 UI 顯示失效，系統匣圖示改變；`debug_restore_hook` 後恢復。這兩個指令只存在於 `cfg(debug_assertions)`。
 
+### 4.8.5 Windows 關閉了通知（2026-12-04 新增）
+
+2026-12-04 在學校電腦實測：危險指令照常被清掉、也能還原，但複製機密和危險指令都沒有跳通知；到「設定 → 系統 → 通知」打開 PasteWarden 的通知後就正常了。Windows 可以把某個 App 的通知關掉（單一 App、整個帳號，或群組原則），這時 toast 的 `show()` 照樣成功，畫面上什麼都沒有。使用者只會看到「剪貼簿怎麼空了」，不知道是被攔下來的。這違反本節的原則，所以：
+
+- `crates/platform/src/notify.rs` 的 `NotificationState`（`enabled`、`disabled-app`、`disabled-user`、`disabled-policy`、`unknown`），Windows 用 `ToastNotificationManager::CreateToastNotifierWithId(identifier).Setting()` 查詢（`windows/notify.rs`）。AppUserModelID 用 Tauri 的 identifier `org.pastewarden.app`，就是 msi／nsis 安裝程式設在捷徑上的那個；有測試確認兩者一致。查詢失敗（例如 dev build 沒有捷徑）記為 `unknown`，不算關閉，避免誤報。
+- 桌面版的 `pw-notify` 執行緒每 `NOTIFICATION_POLL_MS` = 10 秒查一次。狀態改變時發出 `notification-state` 事件；**從開啟變成關閉時**（包含啟動時就是關閉的）打開設定視窗。
+- 設定頁的狀態卡片最上面顯示警告，說明危險指令仍會被清掉、但不會看到提醒。`disabled-app`、`disabled-user` 有「打開『通知』設定」按鈕（`ms-settings:notifications`，用 `%WINDIR%\explorer.exe` 的完整路徑開，不經過 PATH）；`disabled-policy` 是管理員設定的，不放按鈕。
+- 通知關閉時，每次要發通知都改成打開設定視窗，至少讓使用者看到有事發生。頻率受 §2.1 的通知 throttle 限制。
+- 做不到的：Windows 的「請勿打擾」和它的自動規則（例如接投影機「複製顯示器」時）只是把橫幅收進通知中心，`Setting` 仍是 `Enabled`，沒有公開 API 可以查。這種情況由 Demo 腳本的事前準備處理。macOS、Linux 目前一律回報 `unknown`。
+- 測試：`NotificationState` 的對應與 `is_disabled`、`notify_watch::transition`（只有「變成關閉」才開視窗；`unknown` 不觸發）、identifier 一致性；前端的警告元件、按鈕、事件更新、未知 id 不顯示。Windows 實機項目見 `docs/testing/windows-manual.md` B7。
+
 ## 4.9 4b：macOS、Linux、Android
 
 4b 沿用 4a 的執行緒分工（§4.2）、`PasteGate`、`ProtectionStatus`、UI、`store.rs` 介面和 Native Messaging 協定，只換掉平台介接。下面只寫和 Windows 不同的部分；沒寫的常數沿用 §4.3。

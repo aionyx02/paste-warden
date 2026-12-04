@@ -65,6 +65,8 @@ windows = { version = "0.62", features = [
     "Win32_Security_Authorization",
     # tests only: windows_paste_hook reports console control events
     "Win32_System_Console",
+    # §4.8.5: ToastNotifier.Setting (are our notifications shown?)
+    "UI_Notifications",
 ] }
 zeroize = "1"
 # Phase 4 desktop (phase-4.md §4.1): Tauri v2 only (CLAUDE.md), OS keyring.

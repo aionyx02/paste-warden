@@ -18,6 +18,7 @@ use tauri_plugin_notification::NotificationExt;
 use crate::model::{
     ConfirmPayload, Line, NavigatePayload, Notice, Section, SettingsPayload, StatusPayload, UiSink,
 };
+use crate::notify_watch::NotifyWatch;
 use crate::worker::{UiCommand, WorkerMsg};
 
 pub const TRAY_ID: &str = "main";
@@ -388,6 +389,16 @@ impl<R: Runtime> UiSink for TauriUi<R> {
             .title(title)
             .body(body)
             .show();
+        // §4.8.5: Windows drops the toast without an error when our
+        // notifications are off. Show our own window, which says so, so the
+        // user still sees that something happened.
+        if self
+            .app
+            .try_state::<NotifyWatch>()
+            .is_some_and(|w| w.get().is_disabled())
+        {
+            open_settings(&self.app, None);
+        }
     }
 
     fn open_confirm(&mut self, payload: &ConfirmPayload) {
