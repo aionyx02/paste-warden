@@ -47,6 +47,19 @@ describe('demo timelines', () => {
     expect(frameAt(s, stillTime(s)).on('sent')).toBe(true);
   });
 
+  it('agent: the tool call is denied by the hook before anything runs', () => {
+    const s = scenario('agent');
+    for (let t = 0; t < s.length; t += 100) {
+      const f = frameAt(s, t);
+      // The hook decides while the call waits, then denies: never both at once.
+      expect(f.on('hook') && f.on('denied')).toBe(false);
+      if (f.on('denied')) expect(f.on('call')).toBe(true);
+    }
+    expect(frameAt(s, 5_100).on('hook')).toBe(true);
+    expect(frameAt(s, 5_700)).toMatchObject({ chapter: 'blocked', caption: 'blocked' });
+    expect(frameAt(s, stillTime(s)).on('stopped')).toBe(true);
+  });
+
   it('loops, cycles through scenarios, and never throws on odd input', () => {
     const s = scenario('pastejack');
     expect(frameAt(s, s.length + 10).t).toBe(10);
