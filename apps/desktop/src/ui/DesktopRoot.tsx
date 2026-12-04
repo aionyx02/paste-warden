@@ -5,6 +5,7 @@ import {
   LOCALE_STORAGE_KEY,
   type LocaleMode,
   LocaleProvider,
+  mirrorThemeMode,
   type PreferenceStore,
   THEME_STORAGE_KEY,
   type ThemeMode,
@@ -99,6 +100,9 @@ export function DesktopRoot({ initial, children }: DesktopRootProps) {
     }),
     [initial],
   );
+
+  // For theme-boot.js: the next window paints in this theme before Rust answers.
+  useEffect(() => mirrorThemeMode(settings.theme), [settings.theme]);
 
   const ctx = useMemo<Ctx>(
     () => ({ settings, patch: (p) => setSettings((s) => ({ ...s, ...p })) }),

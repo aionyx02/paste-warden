@@ -25,6 +25,15 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
+/**
+ * Mirrors a theme setting kept elsewhere (Rust, storage.local) into localStorage, where the
+ * pre-paint `theme-boot.js` of the desktop and extension pages reads it (no flash of the OS theme
+ * when the manual choice differs).
+ */
+export function mirrorThemeMode(mode: ThemeMode): void {
+  localPreferenceStore.set(THEME_STORAGE_KEY, mode);
+}
+
 function isThemeMode(value: unknown): value is ThemeMode {
   return value === 'system' || value === 'light' || value === 'dark';
 }
