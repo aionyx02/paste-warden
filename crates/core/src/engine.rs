@@ -112,8 +112,24 @@ impl Engine {
 
     /// Analyzes `text` (only its first [`limits::MAX_ANALYZED_CHARS`] chars).
     pub fn analyze(&self, text: &str, ctx: &Context) -> Report {
+        self.analyze_with(text, ctx, command::analyze_in)
+    }
+
+    /// [`Engine::analyze`] that also analyzes the command text as a whole, so
+    /// a command split across lines cannot hide (agent hooks; slower on long
+    /// text, and only complete up to [`command::MAX_SCANNED_CHARS`] chars).
+    pub fn analyze_whole(&self, text: &str, ctx: &Context) -> Report {
+        self.analyze_with(text, ctx, command::analyze_in_whole)
+    }
+
+    fn analyze_with(
+        &self,
+        text: &str,
+        ctx: &Context,
+        analyze_command: fn(&str, &Context) -> CommandFinding,
+    ) -> Report {
         let analyzed = limits::prefix(text);
-        let command = command::analyze_in(analyzed, ctx);
+        let command = analyze_command(analyzed, ctx);
         let secrets = if self.settings.detect_secrets {
             secret::find(analyzed, &self.packs)
         } else {

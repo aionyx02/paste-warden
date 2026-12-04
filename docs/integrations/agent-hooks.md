@@ -47,6 +47,7 @@ Claude Code 對 crash、逾時和 0/2 以外的 exit code 一律放行（fail-op
 - 輸入不是 JSON、缺少必要欄位、超過 16 MiB、panic、逾時 → Claude Code：**exit 2**，理由寫在 stderr（exit 2 = 擋下）；opencode：輸出 `{"block":true,…}` 並 exit 2，plugin 對非 0 的 exit code、無法解析的輸出、spawn 失敗也一律 throw。
 - panic 訊息不會印出（可能含資料），只顯示固定的 `paste-warden: internal error`。
 - **分析不完的內容不放行**（2026-12-03 安全檢查）：指令或字串超過引擎能分析的長度（256 Ki 字或 4000 行），或整個工具呼叫超過 256 個字串、4 Mi 字，一律 **deny**。之前超過上限的部分直接略過，前面墊 5000 行無害指令、最後接惡意指令就能通過。
+- **拆開的指令要一起看**（2026-12-05 安全檢查）：hook 用 `Engine::analyze_whole` 分析指令和要檢查指令的內容。除了桌面版的分段分析（第一個 4,096 字元的視窗，之後逐行），還會把整段文字當成一段再分析一次，並把續行接起來：sh 的 `\` 加換行直接刪掉（`cu\⏎rl` 就是 `curl`），PowerShell 的反引號加換行換成空白。之前內容超過 4,096 字元後，`$c=…DownloadString(…)` 和 `iex $c` 分在兩行、`iwr … |` 換行接 `iex`、同一行中間塞 5000 字元，或用 `curl … | \⏎sh`、`cu\⏎rl … | s\⏎h`（不需要填充）都能通過。整段分析比較慢，所以要檢查指令的工具呼叫，所有字串合計最多 512 Ki 字，超過一律 **deny**，避免撞上 hook 自己的 2 秒逾時。桌面版因為要顧及貼上的反應速度，仍然只做分段分析。
 - **參數解析錯誤也擋**：`hook claude-code` 的命令列解析失敗（例如更新或降版後設定檔裡的參數對不上），或在任何地方 panic，都回 exit 2，不回 exit 3。
 - 整合測試（`crates/cli/tests/hook.rs`）涵蓋格式錯誤、panic、逾時、超過分析上限、參數解析錯誤，以及相似名稱的 MCP 伺服器。panic 和逾時用環境變數 `PASTE_WARDEN_HOOK_FAULT=panic|hang` 注入；這個變數只能讓結果變成 deny，所以正式版保留它不會削弱防護。
 

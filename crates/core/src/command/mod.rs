@@ -33,7 +33,7 @@ pub use explain::{
     Explanation, MAX_EXPLAIN_LENGTH, MAX_HOSTS, MSG_ACTION_SEPARATOR, MSG_DISPLAY_DECODED,
     MSG_DISPLAY_SUMMARY, decode_encoded, explain, truncate_display,
 };
-pub use finding::{CommandFinding, analyze_in, risk_score};
+pub use finding::{CommandFinding, analyze_in, analyze_in_whole, risk_score};
 pub use normalize::{MAX_EXPANSIONS, MAX_QUOTE_PASSES, MAX_VALUE_LENGTH, MAX_VARIABLES, normalize};
 pub use verdict::{
     MAX_FINDING_HOSTS, MAX_LINES, MAX_SCANNED_CHARS, MAX_WHITESPACE_RUN, WINDOW_LENGTH,

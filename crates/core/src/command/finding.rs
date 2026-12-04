@@ -10,7 +10,7 @@
 use crate::{Context, Level, SourceKind, Verdict};
 
 use super::deobfuscate::DeobfuscationStep;
-use super::verdict::{WEAK, analysis, is_execution_id, is_strong_id};
+use super::verdict::{Analysis, WEAK, analysis, analysis_whole, is_execution_id, is_strong_id};
 
 /// Score band of each level (inclusive).
 pub const SCORE_BAND_NONE: (u8, u8) = (0, 19);
@@ -56,7 +56,16 @@ pub struct CommandFinding {
 
 /// Analyzes `text` copied in context `ctx`.
 pub fn analyze_in(text: &str, ctx: &Context) -> CommandFinding {
-    let a = analysis(text, true);
+    finding(analysis(text, true), ctx)
+}
+
+/// [`analyze_in`] that also analyzes the text as a whole, so a command split
+/// across lines is seen together (agent hooks; see `verdict::analysis_whole`).
+pub fn analyze_in_whole(text: &str, ctx: &Context) -> CommandFinding {
+    finding(analysis_whole(text, true), ctx)
+}
+
+fn finding(a: Analysis, ctx: &Context) -> CommandFinding {
     let risk_score = risk_score(&a.verdict, a.obfuscation_kinds.len(), ctx);
     CommandFinding {
         verdict: a.verdict,

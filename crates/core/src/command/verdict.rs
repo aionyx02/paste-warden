@@ -15,7 +15,7 @@
 use crate::{Level, Message, Verdict};
 
 use super::deobfuscate::{self, RawStep, StepKind};
-use super::re::Signal;
+use super::re::{Signal, lazy_re};
 use super::{download_exec, normalize, signals};
 
 /// Texts up to this many chars are analyzed as one piece (signals may sit on
@@ -234,6 +234,49 @@ pub(crate) fn analysis(text: &str, collect: bool) -> Analysis {
         all.merge(analyze_segment(segment, collect));
     }
     all
+}
+
+/// [`analysis`] for callers not bound by UI latency (agent hooks): the
+/// segments, plus the whole text as one segment, so a command split across
+/// lines or windows (`$c=…DownloadString(…)` on one line, `iex $c` on the
+/// next) is still seen together, plus a copy with shell line continuations
+/// joined. The whole text is analyzed only up to [`MAX_SCANNED_CHARS`] chars
+/// (after collapsing whitespace); callers must reject longer input.
+pub(crate) fn analysis_whole(text: &str, collect: bool) -> Analysis {
+    let mut all = analysis(text, collect);
+    if text.trim().is_empty() {
+        return all;
+    }
+    let collapsed = collapse_long_whitespace(text);
+    if collapsed.chars().nth(MAX_SCANNED_CHARS).is_some() {
+        return all;
+    }
+    if !fits_window(&collapsed) {
+        all.merge(analyze_segment(&collapsed, collect));
+    }
+    let joined = join_continuations(&collapsed);
+    if joined != collapsed {
+        all.merge(analyze_segment(&joined, collect));
+    }
+    all
+}
+
+lazy_re! { fn backslash_continuation = r"\\[ \t]*\r?\n"; }
+lazy_re! { fn backtick_continuation = r"`[ \t]*\r?\n"; }
+
+/// Joins lines ending in a shell continuation. sh deletes `\` + newline, so
+/// `cu\⏎rl` is `curl`; a PowerShell backtick + newline separates tokens.
+pub(crate) fn join_continuations(text: &str) -> String {
+    let mut s = text.to_owned();
+    for (re, rep) in [
+        (backslash_continuation(), ""),
+        (backtick_continuation(), " "),
+    ] {
+        if let Some(r) = re.get() {
+            s = r.replace_all(&s, rep).into_owned();
+        }
+    }
+    s
 }
 
 fn fits_window(text: &str) -> bool {
