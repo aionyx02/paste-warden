@@ -128,7 +128,7 @@ jobs:
         run: |
           pnpm --filter @paste-warden/core build
           pnpm --filter @paste-warden/desktop build
-      # Same command as desktop.yml: the release config bundles paste-warden-nmh next to the app.
+      # Same command as desktop.yml: the release config bundles paste-warden-nmh and paste-warden next to the app.
       - name: installers (cargo tauri build)
         working-directory: apps/desktop
         run: cargo tauri build --ci --bundles ${{ matrix.bundles }} --config src-tauri/tauri.release.conf.json

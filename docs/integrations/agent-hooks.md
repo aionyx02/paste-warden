@@ -6,6 +6,10 @@ Hook 預設不安裝，要自己裝（AI 相關功能預設關閉）。
 
 ## 安裝
 
+**Windows 安裝程式（`.exe`）**：安裝完成後有一頁「AI agent protection (optional)」，勾選 Claude Code 或 opencode 就會用安裝目錄裡附帶的 `paste-warden.exe` 執行下面的 `hook install <agent>`（user scope）。兩個選項預設都不勾（AI 功能預設關閉）；重新安裝時會沿用上次勾選的狀態。解除安裝會先移除安裝程式加上的 hook，再刪掉執行檔，避免 agent 每次呼叫工具都回報找不到 hook 程式。安裝失敗不會讓整個安裝失敗，會跳出訊息告訴你怎麼重試。`/P`（passive）和 `/S`（silent）模式不顯示這一頁；MSI 也沒有這一頁，請用下面的命令列安裝。
+
+命令列：
+
 ```sh
 paste-warden hook install claude-code              # 預設 --scope user：~/.claude/settings.json
 paste-warden hook install claude-code --scope project [--project-dir DIR]   # DIR/.claude/settings.json
@@ -21,6 +25,7 @@ paste-warden hook install opencode --scope project # ./.opencode/plugins/paste-w
 - 安裝前會跑一次自我測試（內建的無害樣本必須被擋下、`echo hello` 必須放行），失敗就不安裝。
 - `--no-prompt-guard`：不安裝 Claude Code 的 `UserPromptSubmit` 檢查（見下文）。
 - opencode：偵測到 `opencode --version` 小於 2 時拒絕安裝；找不到 opencode 時只提醒。
+- 桌面版的安裝檔（Windows、macOS、Linux）都會在 App 旁邊附上 `paste-warden` 命令列（`tauri.release.conf.json` 的 `externalBin`）：Windows 在安裝目錄、macOS 在 `PasteWarden.app/Contents/MacOS/`、deb 在 `/usr/bin/`。
 
 移除：`paste-warden hook uninstall <claude-code|opencode> [--scope user|project]`。只移除 PasteWarden 自己的 entry（以 command 含 `paste-warden` 且結尾是 `hook claude-code` 辨識）或帶有標記的 plugin 檔；別人的檔案不會被覆蓋或刪除。
 

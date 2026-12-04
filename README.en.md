@@ -77,7 +77,7 @@ Everything it cannot cover is listed in [protection scope and platform limits](h
 ## For developers: CLI, agent hooks, MCP
 
 ```sh
-cargo install --path crates/cli            # install paste-warden
+cargo install --path crates/cli            # install paste-warden (bundled with the Windows installer, which can also install the agent hook)
 paste-warden scan suspicious.txt           # exit code: 0 clean, 1 warn, 2 dangerous, 3 error
 paste-warden hook install claude-code      # block malicious commands run by the agent (opencode too)
 paste-warden mcp                           # read-only stdio MCP server

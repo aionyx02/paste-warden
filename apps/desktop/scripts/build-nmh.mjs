@@ -1,8 +1,13 @@
-// Builds `paste-warden-nmh` (crates/platform/src/bin) and copies it to
-// src-tauri/binaries/paste-warden-nmh-<target triple>[.exe], the name Tauri's
+// Builds the sidecar binaries and copies each to
+// src-tauri/binaries/<name>-<target triple>[.exe], the name Tauri's
 // `bundle.externalBin` expects (tauri.release.conf.json). The bundler then
-// ships it next to the app executable: Contents/MacOS (dmg), the install
+// ships them next to the app executable: Contents/MacOS (dmg), the install
 // directory (msi / nsis), /usr/bin (deb) and usr/bin inside the AppImage.
+//
+// - `paste-warden-nmh` (crates/platform/src/bin): native messaging host.
+// - `paste-warden` (crates/cli): the command line, so the Windows installer
+//   can install the agent hooks the user ticks (src-tauri/windows/hooks.nsh)
+//   and the installed hook command has a stable path.
 //
 // Runs as part of `beforeBuildCommand` when building with
 // `cargo tauri build --config src-tauri/tauri.release.conf.json`. Tauri sets
@@ -20,6 +25,11 @@ const targetDir = process.env.CARGO_TARGET_DIR ?? join(root, 'target');
 const debug = process.env.TAURI_ENV_DEBUG === 'true';
 const profile = debug ? 'debug' : 'release';
 
+const SIDECARS = [
+  { pkg: 'paste-warden-platform', bin: 'paste-warden-nmh' },
+  { pkg: 'paste-warden-cli', bin: 'paste-warden' },
+];
+
 const hostTriple = execFileSync('rustc', ['-vV'], { encoding: 'utf8' })
   .split('\n')
   .find((l) => l.startsWith('host: '))
@@ -28,25 +38,27 @@ const hostTriple = execFileSync('rustc', ['-vV'], { encoding: 'utf8' })
 const triple = process.env.TAURI_ENV_TARGET_TRIPLE || hostTriple;
 if (!triple) throw new Error('build-nmh: cannot determine the target triple');
 
-/** Builds for `t` and returns the path of the binary. */
-function build(t) {
-  const args = ['build', '--locked', '-p', 'paste-warden-platform', '--bin', 'paste-warden-nmh'];
+/** Builds `bin` of `pkg` for `t` and returns the path of the binary. */
+function build({ pkg, bin }, t) {
+  const args = ['build', '--locked', '-p', pkg, '--bin', bin];
   if (!debug) args.push('--release');
   // Only pass --target when cross-building: it moves the output directory.
   if (t !== hostTriple) args.push('--target', t);
   execFileSync('cargo', args, { cwd: root, stdio: 'inherit' });
   const exe = t.includes('windows') ? '.exe' : '';
   const dir = t === hostTriple ? join(targetDir, profile) : join(targetDir, t, profile);
-  return join(dir, `paste-warden-nmh${exe}`);
+  return join(dir, `${bin}${exe}`);
 }
 
 mkdirSync(out, { recursive: true });
 const ext = triple.includes('windows') ? '.exe' : '';
-const dest = join(out, `paste-warden-nmh-${triple}${ext}`);
-if (triple === 'universal-apple-darwin') {
-  const parts = ['aarch64-apple-darwin', 'x86_64-apple-darwin'].map(build);
-  execFileSync('lipo', ['-create', '-output', dest, ...parts], { stdio: 'inherit' });
-} else {
-  copyFileSync(build(triple), dest);
+for (const sidecar of SIDECARS) {
+  const dest = join(out, `${sidecar.bin}-${triple}${ext}`);
+  if (triple === 'universal-apple-darwin') {
+    const parts = ['aarch64-apple-darwin', 'x86_64-apple-darwin'].map((t) => build(sidecar, t));
+    execFileSync('lipo', ['-create', '-output', dest, ...parts], { stdio: 'inherit' });
+  } else {
+    copyFileSync(build(sidecar, triple), dest);
+  }
+  console.log(`build-nmh: ${dest}`);
 }
-console.log(`build-nmh: ${dest}`);

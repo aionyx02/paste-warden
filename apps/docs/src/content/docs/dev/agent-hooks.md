@@ -15,6 +15,7 @@ AI coding agent 可能被網頁內容（prompt injection）騙去執行指令或
 - **對外請求帶有機密**（WebFetch 的網址、`curl -d`、MCP 參數）→ `deny`。
 - **opencode**：產生 V2 plugin（`ctx.tool.hook("execute.before")`）。舊的 V1 寫法會靜默失效，不要使用。
 - **Fail-closed**：Claude Code 的 hook 在程式崩潰、逾時或回傳非預期的 exit code 時會放行，所以 `paste-warden hook` 自己接住所有錯誤（包括 panic 與 2 秒逾時）並回傳 deny。
+- **Windows 安裝程式**：安裝完成後可勾選 Claude Code、opencode，直接裝好 hook（預設不勾）；解除安裝時一併移除。
 - `paste-warden hook install claude-code`（預設 `--scope user`，可加 `--dry-run` 先看差異）；`hook uninstall` 移除。
 
 規格：[Phase 2 §2.4](https://github.com/aionyx02/paste-warden/blob/dev/docs/plan/phase-2.md)
