@@ -5,12 +5,14 @@
 //! - [`commands`], [`ui`], [`app`]: Tauri commands, events, tray, windows
 //! - [`persist`], [`bridge`], [`host_impl`]: `paste_warden_platform::{store,
 //!   nmh, <os>::host}` as the worker sees them
+//! - [`notify_watch`]: whether Windows shows our notifications (§4.8.5)
 
 pub mod app;
 pub mod bridge;
 pub mod commands;
 pub mod host_impl;
 pub mod model;
+pub mod notify_watch;
 pub mod persist;
 pub mod ui;
 pub mod worker;

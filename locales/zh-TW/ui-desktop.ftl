@@ -8,6 +8,13 @@ ui-desktop-quit = 結束 PasteWarden
 ui-desktop-error-generic = 發生錯誤，請再試一次。
 ui-desktop-open-accessibility = 打開「輔助使用」設定
 
+## Windows 關閉了 PasteWarden 的通知（phase-4.md §4.8.5）
+ui-desktop-notify-off-title = Windows 關閉了 PasteWarden 的通知
+ui-desktop-notify-disabled-app = 危險指令仍然會從剪貼簿清掉，但你不會看到提醒。按下面的按鈕打開 Windows 的「通知」設定，在應用程式清單找到 PasteWarden 並打開。在那之前，有東西被攔下時這個視窗會自己跳出來。
+ui-desktop-notify-disabled-user = 這台電腦關閉了所有應用程式的通知。危險指令仍然會從剪貼簿清掉，但你不會看到提醒。按下面的按鈕打開 Windows 的「通知」設定，把最上面的「通知」打開。在那之前，有東西被攔下時這個視窗會自己跳出來。
+ui-desktop-notify-disabled-policy = 通知被學校或公司的系統管理員關閉了，PasteWarden 沒辦法打開。危險指令仍然會從剪貼簿清掉，有東西被攔下時這個視窗會自己跳出來。
+ui-desktop-open-notifications = 打開「通知」設定
+
 ## 保護狀態（§4.8.1）
 ui-desktop-status-loading = 正在讀取保護狀態…
 ui-desktop-status-title-normal = 所有保護都正常運作。

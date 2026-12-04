@@ -45,6 +45,16 @@ export interface ProtectionStatus {
   tray: 'normal' | 'degraded' | 'failed';
 }
 
+/** `NotificationState::id()` in crates/platform/src/notify.rs (§4.8.5). */
+export const NOTIFICATION_STATES = [
+  'enabled',
+  'disabled-app',
+  'disabled-user',
+  'disabled-policy',
+  'unknown',
+] as const;
+export type NotificationState = (typeof NOTIFICATION_STATES)[number];
+
 export type LocaleSetting = 'system' | 'zh-TW' | 'en';
 export type ThemeSetting = 'system' | 'light' | 'dark';
 export type Platform = 'windows' | 'macos' | 'linux';
@@ -119,6 +129,8 @@ export const ipc = {
   allowlistRemove: (name: string) => invoke<void>('allowlist_remove', { name }),
   completeOnboarding: () => invoke<void>('complete_onboarding'),
   openAccessibilitySettings: () => invoke<void>('open_accessibility_settings'),
+  getNotificationState: () => invoke<string>('get_notification_state'),
+  openNotificationSettings: () => invoke<void>('open_notification_settings'),
   registerSecret: (secret: string, confirm: string, label: string) =>
     invoke<{ id: string }>('register_secret', { secret, confirm, label }),
   listSecrets: () => invoke<RegisteredSecret[]>('list_secrets'),
@@ -133,6 +145,8 @@ export const events = {
     listen<ProtectionStatus>('protection-status', (e) => cb(e.payload)),
   settingsChanged: (cb: (s: DesktopSettings) => void): Promise<UnlistenFn> =>
     listen<DesktopSettings>('settings-changed', (e) => cb(e.payload)),
+  notificationState: (cb: (s: string) => void): Promise<UnlistenFn> =>
+    listen<string>('notification-state', (e) => cb(e.payload)),
   pasteConfirm: (cb: (r: PasteConfirmRequest) => void): Promise<UnlistenFn> =>
     listen<PasteConfirmRequest>('paste-confirm', (e) => cb(e.payload)),
 };

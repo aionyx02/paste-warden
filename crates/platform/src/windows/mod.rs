@@ -11,6 +11,7 @@
 //! - [`send`]: tagged paste replay and the `VK_F24` probe
 //! - [`session`]: lock screen / secure desktop (probe pause conditions)
 //! - [`input`]: idle time for the wallet-swap timing
+//! - [`notify`]: whether Windows shows our toasts (§4.8.5)
 //! - [`host`]: [`start_host`], the [`crate::host::Host`] for `pw-work`
 #![allow(unsafe_code)]
 
@@ -19,6 +20,7 @@ pub mod foreground;
 pub mod host;
 pub mod input;
 pub mod monitor;
+pub mod notify;
 pub mod paste_hook;
 pub mod process;
 pub mod send;

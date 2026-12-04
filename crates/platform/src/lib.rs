@@ -5,6 +5,7 @@
 //!   (de-duplication, self-write cache, source URL parsing)
 //! - [`gate`] — `PasteGate`, the atomics the paste hook / tap reads
 //! - [`status`] — `ProtectionStatus` (§4.8.1)
+//! - [`notify`] — whether the OS shows our notifications (§4.8.5)
 //! - [`host`] — the interface the desktop worker (`pw-work`) drives on every
 //!   platform
 //! - `windows`: the Win32 side (Windows only)
@@ -19,6 +20,7 @@ pub mod clipboard;
 pub mod gate;
 pub mod host;
 pub mod nmh;
+pub mod notify;
 pub mod probe;
 pub mod status;
 pub mod store;

@@ -12,6 +12,7 @@ use crate::model::{
     CmdResult, CommandError, ConfirmPayload, LocalePref, RegisteredId, SecretInfo, SettingsPayload,
     StatusPayload, ThemePref,
 };
+use crate::notify_watch::NotifyWatch;
 use crate::ui::{WINDOW_ONBOARDING, WorkerTx};
 use crate::worker::{PasteChoice, Reply, UiCommand};
 
@@ -24,6 +25,8 @@ pub const MAX_ARG_CHARS: usize = 4_096;
 /// macOS "Privacy & Security → Accessibility" (§4.9.1).
 pub const ACCESSIBILITY_SETTINGS_URL: &str =
     "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
+/// Settings → System → Notifications (§4.8.5).
+pub const NOTIFICATION_SETTINGS_URL: &str = "ms-settings:notifications";
 
 fn stopped() -> CommandError {
     CommandError::new("ui-desktop-error-worker-stopped")
@@ -206,6 +209,35 @@ pub fn open_accessibility_settings() -> CmdResult<()> {
     }
 }
 
+/// §4.8.5: `"enabled"`, `"disabled-app"`, `"disabled-user"`,
+/// `"disabled-policy"` or `"unknown"`.
+#[tauri::command]
+pub fn get_notification_state(watch: State<'_, NotifyWatch>) -> &'static str {
+    watch.get().id()
+}
+
+/// Opens Settings → System → Notifications (Windows).
+#[tauri::command]
+pub fn open_notification_settings() -> CmdResult<()> {
+    #[cfg(windows)]
+    {
+        // `ms-settings:` is handled by the Settings app; no network. Start
+        // explorer by its full path, never through PATH.
+        let explorer = std::env::var_os("WINDIR")
+            .map(|d| std::path::PathBuf::from(d).join("explorer.exe"))
+            .unwrap_or_else(|| std::path::PathBuf::from(r"C:\Windows\explorer.exe"));
+        std::process::Command::new(explorer)
+            .arg(NOTIFICATION_SETTINGS_URL)
+            .spawn()
+            .map(|_| ())
+            .map_err(|_| CommandError::new("ui-desktop-error-open-settings-failed"))
+    }
+    #[cfg(not(windows))]
+    {
+        Err(CommandError::new("ui-desktop-error-unsupported"))
+    }
+}
+
 #[cfg(debug_assertions)]
 #[tauri::command]
 pub fn debug_drop_hook(tx: State<'_, WorkerTx>) {
@@ -239,6 +271,8 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         restore,
         quit,
         open_accessibility_settings,
+        get_notification_state,
+        open_notification_settings,
         debug_drop_hook,
         debug_restore_hook,
     ]
@@ -264,5 +298,7 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         restore,
         quit,
         open_accessibility_settings,
+        get_notification_state,
+        open_notification_settings,
     ]
 }

@@ -4,11 +4,11 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { parseFtl } from '../src/lib/core-messages';
-import { REASONS } from '../src/lib/ipc';
+import { NOTIFICATION_STATES, REASONS } from '../src/lib/ipc';
 import { scopeRows } from '../src/ui/ScopeTable';
-import { StatusCard } from '../src/ui/StatusCard';
+import { NotificationNotice, StatusCard } from '../src/ui/StatusCard';
 import { renderDesktop, status } from './helpers';
-import { calls } from './tauri';
+import { calls, emit, handlers } from './tauri';
 
 const ftl = (locale: string) =>
   parseFtl(readFileSync(resolve(__dirname, `../../../locales/${locale}/ui-desktop.ftl`), 'utf8'));
@@ -96,5 +96,55 @@ describe('protection scope', () => {
       status({ intercept: { state: 'unavailable', reason: 'wayland-no-intercept' } }),
     );
     expect(rows.find((r) => r.method === 'keyboard')?.confirm).toBe('unavailable');
+  });
+});
+
+describe('notification notice (§4.8.5)', () => {
+  const DISABLED = ['disabled-app', 'disabled-user', 'disabled-policy'] as const;
+
+  it('stays hidden while notifications are shown or the state is unknown', () => {
+    for (const state of ['enabled', 'unknown', null] as const) {
+      const { container, unmount } = renderDesktop(<NotificationNotice state={state} />);
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+      unmount();
+    }
+  });
+
+  it('has a message for every disabled state in both locales', () => {
+    for (const state of NOTIFICATION_STATES.filter((s) => s.startsWith('disabled-'))) {
+      expect(en[`ui-desktop-notify-${state}`], state).toBeTruthy();
+      expect(zh[`ui-desktop-notify-${state}`], state).toBeTruthy();
+    }
+  });
+
+  it.each(DISABLED)(
+    'explains %s, with a settings button unless policy forbids it',
+    async (state) => {
+      const { unmount } = renderDesktop(<NotificationNotice state={state} />);
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent(en['ui-desktop-notify-off-title'] as string);
+      expect(alert).toHaveTextContent(en[`ui-desktop-notify-${state}`] as string);
+      const button = within(alert).queryByRole('button', { name: 'Open notification settings' });
+      if (state === 'disabled-policy') {
+        expect(button).toBeNull();
+      } else {
+        await userEvent.click(button as HTMLElement);
+        expect(calls('open_notification_settings')).toHaveLength(1);
+      }
+      unmount();
+    },
+  );
+
+  it('the status card asks Rust and follows the event', async () => {
+    handlers.set('get_notification_state', () => 'disabled-app');
+    renderDesktop(<StatusCard status={status()} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      en['ui-desktop-notify-off-title'] as string,
+    );
+    await emit('notification-state', 'enabled');
+    expect(screen.queryByRole('alert')).toBeNull();
+    // An id this version does not know is ignored, never shown raw.
+    await emit('notification-state', 'brand-new');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
