@@ -9,7 +9,7 @@
     "lint": "biome check . && tsc --noEmit",
     "test": "node --test \"test/*.test.mjs\"",
     "test:browser": "playwright test",
-    "deploy": "wrangler pages deploy public --project-name paste-warden-demo-target --branch main"
+    "deploy": "wrangler pages deploy public --project-name paste-warden-demo-target --branch main --force"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
