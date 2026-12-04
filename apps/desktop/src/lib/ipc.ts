@@ -59,6 +59,13 @@ export type NotificationState = (typeof NOTIFICATION_STATES)[number];
 export const TRAY_SECTIONS = ['general', 'register-secret', 'secrets', 'allowlist'] as const;
 export type TraySection = (typeof TRAY_SECTIONS)[number];
 
+/** A notification Windows did not show (§4.8.5): already rendered and masked by Rust. */
+export interface MissedNotice {
+  title: string;
+  body: string;
+  atMs: number;
+}
+
 export type LocaleSetting = 'system' | 'zh-TW' | 'en';
 export type ThemeSetting = 'system' | 'light' | 'dark';
 export type Platform = 'windows' | 'macos' | 'linux';
@@ -136,6 +143,8 @@ export const ipc = {
   getNotificationState: () => invoke<string>('get_notification_state'),
   openNotificationSettings: () => invoke<void>('open_notification_settings'),
   takeNavigation: () => invoke<string | null>('take_navigation'),
+  getMissedNotice: () => invoke<MissedNotice | null>('get_missed_notice'),
+  dismissMissedNotice: () => invoke<void>('dismiss_missed_notice'),
   registerSecret: (secret: string, confirm: string, label: string) =>
     invoke<{ id: string }>('register_secret', { secret, confirm, label }),
   listSecrets: () => invoke<RegisteredSecret[]>('list_secrets'),
@@ -152,6 +161,8 @@ export const events = {
     listen<DesktopSettings>('settings-changed', (e) => cb(e.payload)),
   navigate: (cb: (p: { section?: unknown }) => void): Promise<UnlistenFn> =>
     listen<{ section?: unknown }>('navigate', (e) => cb(e.payload)),
+  missedNotice: (cb: (n: MissedNotice) => void): Promise<UnlistenFn> =>
+    listen<MissedNotice>('missed-notice', (e) => cb(e.payload)),
   notificationState: (cb: (s: string) => void): Promise<UnlistenFn> =>
     listen<string>('notification-state', (e) => cb(e.payload)),
   pasteConfirm: (cb: (r: PasteConfirmRequest) => void): Promise<UnlistenFn> =>

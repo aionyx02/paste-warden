@@ -14,6 +14,8 @@ ui-desktop-notify-disabled-app = 危險指令仍然會從剪貼簿清掉，但�
 ui-desktop-notify-disabled-user = 這台電腦關閉了所有應用程式的通知。危險指令仍然會從剪貼簿清掉，但你不會看到提醒。按下面的按鈕打開 Windows 的「通知」設定，把最上面的「通知」打開。在那之前，有東西被攔下時這個視窗會自己跳出來。
 ui-desktop-notify-disabled-policy = 通知被學校或公司的系統管理員關閉了，PasteWarden 沒辦法打開。危險指令仍然會從剪貼簿清掉，有東西被攔下時這個視窗會自己跳出來。
 ui-desktop-open-notifications = 打開「通知」設定
+ui-desktop-missed-heading = { $time } 發生的事（Windows 的通知被關掉了，所以改在這裡告訴你）
+ui-desktop-missed-dismiss = 我知道了
 
 ## 保護狀態（§4.8.1）
 ui-desktop-status-loading = 正在讀取保護狀態…

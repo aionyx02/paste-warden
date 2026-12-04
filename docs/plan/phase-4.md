@@ -317,7 +317,7 @@ hook 只看得到 §4.3 `PASTE_COMBOS` 列的按鍵。右鍵選單、App 的「�
 - `crates/platform/src/notify.rs` 的 `NotificationState`（`enabled`、`disabled-app`、`disabled-user`、`disabled-policy`、`unknown`），Windows 用 `ToastNotificationManager::CreateToastNotifierWithId(identifier).Setting()` 查詢（`windows/notify.rs`）。AppUserModelID 用 Tauri 的 identifier `org.pastewarden.app`，就是 msi／nsis 安裝程式設在捷徑上的那個；有測試確認兩者一致。查詢失敗（例如 dev build 沒有捷徑）記為 `unknown`，不算關閉，避免誤報。
 - 桌面版的 `pw-notify` 執行緒每 `NOTIFICATION_POLL_MS` = 10 秒查一次。狀態改變時發出 `notification-state` 事件；**從開啟變成關閉時**（包含啟動時就是關閉的）打開設定視窗。
 - 設定頁的狀態卡片最上面顯示警告，說明危險指令仍會被清掉、但不會看到提醒。`disabled-app`、`disabled-user` 有「打開『通知』設定」按鈕（`ms-settings:notifications`，用 `%WINDIR%\explorer.exe` 的完整路徑開，不經過 PATH）；`disabled-policy` 是管理員設定的，不放按鈕。
-- 通知關閉時，每次要發通知都改成打開設定視窗，至少讓使用者看到有事發生。頻率受 §2.1 的通知 throttle 限制。
+- 通知關閉時，每次要發通知都改成打開設定視窗，並在最上面用紅框顯示那則通知本來的標題和內文（和 toast 同一段文字，機密已遮罩），加上發生時間和「我知道了」按鈕。只保留最新一則，存在記憶體、不寫檔，按「我知道了」就清掉（`MissedNotices`，`missed-notice` 事件；視窗可能在事件之後才建立，所以前端載入時也會用 `get_missed_notice` 問一次）。v0.1.3 只開視窗、沒有說明發生什麼事，組員實測看不懂，2026-12-04 補上。頻率受 §2.1 的通知 throttle 限制。
 - 做不到的：Windows 的「請勿打擾」和它的自動規則（例如接投影機「複製顯示器」時）只是把橫幅收進通知中心，`Setting` 仍是 `Enabled`，沒有公開 API 可以查。這種情況由 Demo 腳本的事前準備處理。macOS、Linux 目前一律回報 `unknown`。
 - 測試：`NotificationState` 的對應與 `is_disabled`、`notify_watch::transition`（只有「變成關閉」才開視窗；`unknown` 不觸發）、identifier 一致性；前端的警告元件、按鈕、事件更新、未知 id 不顯示。Windows 實機項目見 `docs/testing/windows-manual.md` B7。
 

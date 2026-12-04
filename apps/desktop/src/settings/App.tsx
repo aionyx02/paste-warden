@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ipc } from '../lib/ipc';
 import { Button, Section } from '../ui/controls';
 import { useSettings } from '../ui/DesktopRoot';
+import { MissedNoticeBanner } from '../ui/MissedNotice';
 import { PlatformLimits, ScopeTable } from '../ui/ScopeTable';
 import { StatusCard } from '../ui/StatusCard';
 import { useProtectionStatus } from '../ui/useProtectionStatus';
@@ -74,6 +75,7 @@ export function App() {
         <div className="mt-6 flex gap-6">
           <SideNav labels={labels} />
           <main className="grid min-w-0 flex-1 gap-5">
+            <MissedNoticeBanner />
             <Section id="status" title={labels.status}>
               <StatusCard status={status} />
             </Section>
