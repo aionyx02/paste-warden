@@ -12,12 +12,47 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use paste_warden_platform::notify::{NOTIFICATION_POLL_MS, NotificationState, notification_state};
+use serde::Serialize;
 use tauri::{AppHandle, Emitter, Runtime};
 
 use crate::diag;
 
 /// Event with the new state id (`"enabled"`, `"disabled-app"`, …).
 pub const EVENT_NOTIFICATIONS: &str = "notification-state";
+
+/// Event with a [`MissedNotice`]: a notification Windows did not show.
+pub const EVENT_MISSED: &str = "missed-notice";
+
+/// A notification that could not be shown, for the settings window to show
+/// instead: the same rendered title and body as the toast (secrets already
+/// masked, P4). Memory only; dropped when the user dismisses it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MissedNotice {
+    pub title: String,
+    pub body: String,
+    /// Wall-clock time, ms since the Unix epoch.
+    pub at_ms: u64,
+}
+
+/// The latest [`MissedNotice`], if any.
+#[derive(Clone, Default)]
+pub struct MissedNotices(Arc<Mutex<Option<MissedNotice>>>);
+
+impl MissedNotices {
+    pub fn get(&self) -> Option<MissedNotice> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Keeps only the newest one.
+    pub fn set(&self, notice: MissedNotice) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(notice);
+    }
+
+    pub fn clear(&self) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+}
 
 /// The latest state, shared by the watcher, the commands and `TauriUi`.
 #[derive(Clone, Default)]
@@ -105,6 +140,25 @@ mod tests {
         // A failed query after "off" is not "on".
         assert!(!transition(Unknown, Enabled).became_disabled);
         assert!(transition(Unknown, DisabledByPolicy).became_disabled);
+    }
+
+    #[test]
+    fn missed_notices_keep_the_newest_until_dismissed() {
+        let m = MissedNotices::default();
+        assert_eq!(m.get(), None);
+        let n = |t: &str| MissedNotice {
+            title: t.into(),
+            body: "b".into(),
+            at_ms: 1,
+        };
+        m.set(n("first"));
+        m.set(n("second"));
+        assert_eq!(m.get().map(|x| x.title), Some("second".into()));
+        m.clear();
+        assert_eq!(m.get(), None);
+        let v = serde_json::to_value(n("t")).unwrap();
+        assert_eq!(v["atMs"], 1);
+        assert_eq!(v["title"], "t");
     }
 
     #[test]

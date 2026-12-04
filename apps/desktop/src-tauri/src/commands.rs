@@ -12,7 +12,7 @@ use crate::model::{
     CmdResult, CommandError, ConfirmPayload, LocalePref, RegisteredId, SecretInfo, SettingsPayload,
     StatusPayload, ThemePref,
 };
-use crate::notify_watch::NotifyWatch;
+use crate::notify_watch::{MissedNotice, MissedNotices, NotifyWatch};
 use crate::ui::{WINDOW_ONBOARDING, WorkerTx};
 use crate::worker::{PasteChoice, Reply, UiCommand};
 
@@ -216,6 +216,18 @@ pub fn get_notification_state(watch: State<'_, NotifyWatch>) -> &'static str {
     watch.get().id()
 }
 
+/// The latest notification Windows did not show (§4.8.5), if any.
+#[tauri::command]
+pub fn get_missed_notice(store: State<'_, MissedNotices>) -> Option<MissedNotice> {
+    store.get()
+}
+
+/// The user read it.
+#[tauri::command]
+pub fn dismiss_missed_notice(store: State<'_, MissedNotices>) {
+    store.clear();
+}
+
 /// Opens Settings → System → Notifications (Windows).
 #[tauri::command]
 pub fn open_notification_settings() -> CmdResult<()> {
@@ -273,6 +285,8 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         open_accessibility_settings,
         get_notification_state,
         open_notification_settings,
+        get_missed_notice,
+        dismiss_missed_notice,
         debug_drop_hook,
         debug_restore_hook,
     ]
@@ -300,5 +314,7 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         open_accessibility_settings,
         get_notification_state,
         open_notification_settings,
+        get_missed_notice,
+        dismiss_missed_notice,
     ]
 }

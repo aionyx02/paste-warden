@@ -14,6 +14,8 @@ ui-desktop-notify-disabled-app = Dangerous commands are still cleared from the c
 ui-desktop-notify-disabled-user = Notifications are off for every app on this computer. Dangerous commands are still cleared from the clipboard, but you won't see an alert. Use the button below to open the Windows notification settings and turn on Notifications at the top. Until then, this window opens by itself when something is blocked.
 ui-desktop-notify-disabled-policy = A school or company administrator has turned notifications off, and PasteWarden can't turn them on. Dangerous commands are still cleared from the clipboard, and this window opens by itself when something is blocked.
 ui-desktop-open-notifications = Open notification settings
+ui-desktop-missed-heading = What happened at { $time } (Windows notifications are off, so it's shown here)
+ui-desktop-missed-dismiss = Got it
 
 ## Protection status (§4.8.1)
 ui-desktop-status-loading = Reading protection status…

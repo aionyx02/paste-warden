@@ -55,6 +55,13 @@ export const NOTIFICATION_STATES = [
 ] as const;
 export type NotificationState = (typeof NOTIFICATION_STATES)[number];
 
+/** A notification Windows did not show (§4.8.5): already rendered and masked by Rust. */
+export interface MissedNotice {
+  title: string;
+  body: string;
+  atMs: number;
+}
+
 export type LocaleSetting = 'system' | 'zh-TW' | 'en';
 export type ThemeSetting = 'system' | 'light' | 'dark';
 export type Platform = 'windows' | 'macos' | 'linux';
@@ -131,6 +138,8 @@ export const ipc = {
   openAccessibilitySettings: () => invoke<void>('open_accessibility_settings'),
   getNotificationState: () => invoke<string>('get_notification_state'),
   openNotificationSettings: () => invoke<void>('open_notification_settings'),
+  getMissedNotice: () => invoke<MissedNotice | null>('get_missed_notice'),
+  dismissMissedNotice: () => invoke<void>('dismiss_missed_notice'),
   registerSecret: (secret: string, confirm: string, label: string) =>
     invoke<{ id: string }>('register_secret', { secret, confirm, label }),
   listSecrets: () => invoke<RegisteredSecret[]>('list_secrets'),
@@ -145,6 +154,8 @@ export const events = {
     listen<ProtectionStatus>('protection-status', (e) => cb(e.payload)),
   settingsChanged: (cb: (s: DesktopSettings) => void): Promise<UnlistenFn> =>
     listen<DesktopSettings>('settings-changed', (e) => cb(e.payload)),
+  missedNotice: (cb: (n: MissedNotice) => void): Promise<UnlistenFn> =>
+    listen<MissedNotice>('missed-notice', (e) => cb(e.payload)),
   notificationState: (cb: (s: string) => void): Promise<UnlistenFn> =>
     listen<string>('notification-state', (e) => cb(e.payload)),
   pasteConfirm: (cb: (r: PasteConfirmRequest) => void): Promise<UnlistenFn> =>

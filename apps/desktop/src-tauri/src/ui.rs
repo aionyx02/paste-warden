@@ -18,7 +18,7 @@ use tauri_plugin_notification::NotificationExt;
 use crate::model::{
     ConfirmPayload, Line, NavigatePayload, Notice, Section, SettingsPayload, StatusPayload, UiSink,
 };
-use crate::notify_watch::NotifyWatch;
+use crate::notify_watch::{EVENT_MISSED, MissedNotice, MissedNotices, NotifyWatch};
 use crate::worker::{UiCommand, WorkerMsg};
 
 pub const TRAY_ID: &str = "main";
@@ -298,6 +298,14 @@ pub fn show_window<R: Runtime>(app: &AppHandle<R>, label: &str) -> Option<Webvie
 
 /// Opens the settings window on the main thread (window creation off the
 /// main thread can deadlock on Windows).
+/// Wall-clock milliseconds since the Unix epoch (0 if the clock is before it).
+fn wall_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+        .unwrap_or(0)
+}
+
 pub fn open_settings<R: Runtime>(app: &AppHandle<R>, section: Option<Section>) {
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
@@ -386,17 +394,26 @@ impl<R: Runtime> UiSink for TauriUi<R> {
             .app
             .notification()
             .builder()
-            .title(title)
-            .body(body)
+            .title(title.clone())
+            .body(body.clone())
             .show();
         // §4.8.5: Windows drops the toast without an error when our
-        // notifications are off. Show our own window, which says so, so the
-        // user still sees that something happened.
+        // notifications are off. Show its text in our own window instead,
+        // so the user sees what happened.
         if self
             .app
             .try_state::<NotifyWatch>()
             .is_some_and(|w| w.get().is_disabled())
         {
+            let missed = MissedNotice {
+                title,
+                body,
+                at_ms: wall_ms(),
+            };
+            if let Some(store) = self.app.try_state::<MissedNotices>() {
+                store.set(missed.clone());
+            }
+            let _ = self.app.emit(EVENT_MISSED, &missed);
             open_settings(&self.app, None);
         }
     }
