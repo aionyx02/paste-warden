@@ -15,13 +15,13 @@
     "test:browser": "node scripts/browser-check.mjs"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
+    "@biomejs/biome": "^2.6.9",
     "@paste-warden/ui": "workspace:*",
-    "@types/node": "^24",
+    "@types/node": "^26",
     "happy-dom": "^21.0.4",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8",
-    "vitest": "^5.1.1",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2",
     "playwright": "^1.65.1"
   }
 }
