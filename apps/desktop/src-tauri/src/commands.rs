@@ -194,6 +194,11 @@ pub fn quit<R: Runtime>(app: AppHandle<R>) {
 }
 
 #[tauri::command]
+pub fn restart<R: Runtime>(app: AppHandle<R>) {
+    crate::app::restart(&app);
+}
+
+#[tauri::command]
 pub fn open_accessibility_settings() -> CmdResult<()> {
     #[cfg(target_os = "macos")]
     {
@@ -290,6 +295,7 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         paste_choice,
         restore,
         quit,
+        restart,
         open_accessibility_settings,
         get_notification_state,
         open_notification_settings,
@@ -320,6 +326,7 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         paste_choice,
         restore,
         quit,
+        restart,
         open_accessibility_settings,
         get_notification_state,
         open_notification_settings,

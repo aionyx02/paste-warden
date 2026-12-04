@@ -103,6 +103,8 @@
 | F5 | Win+L 鎖定畫面一分鐘後解鎖 | 不會出現「hook 失效」 | §4.8.4-5 |
 | F6 | dev 版：在設定視窗按 Ctrl+Shift+I 打開 DevTools，在 Console 執行 `window.__TAURI_INTERNALS__.invoke('debug_drop_hook')` | 約 60 秒內 UI 顯示貼上保護失效、系統匣圖示改變；執行 `…invoke('debug_restore_hook')` 後，下一次探測（約 30 秒）恢復 | §4.8.4-6 |
 | F7 | 正式版：在 DevTools（如果打得開）執行 F6 的指令 | 指令不存在，會回錯誤 | §4.8.4-6 |
+| F8 | 接續 F6，不要執行 `debug_restore_hook`，等狀態變成貼上保護失效 | 只跳一則「貼上保護暫時失效」通知，之後每 30 秒的探測不會重複跳；狀態卡出現「重新啟動 PasteWarden」按鈕；系統匣選單在「結束」上方有「重新啟動 PasteWarden」 | §4.4 實作紀錄 |
+| F9 | 接續 F8，按狀態卡或系統匣的「重新啟動 PasteWarden」 | 舊的系統匣圖示消失、新的出現（不會跳「已經在執行」的設定視窗）；新的實例狀態是「防護中」，Ctrl+V 攔截恢復 | §4.4 實作紀錄 |
 
 ## G. 已知限制和 §5.3 對照
 

@@ -199,6 +199,12 @@ Ctrl+V 等（pw-hook callback，只讀 atomic）
                  └─ 下一次探測收到 → 清掉提示
 ```
 
+實作紀錄（2026-12-04）：組員實測 Windows 上 hook 偶爾會一直裝不回來，自動重裝沒用，但結束再重開 PasteWarden 就好了；原本沒有地方告訴使用者可以這樣做。
+
+- 進入 `HookLost`（`Degraded` 或啟動時的 `Unavailable`）時跳**一則**通知（`ui-desktop-toast-hook-lost-*`），同一段失效期間不重複；探測恢復後再失效才會再跳。通知關掉時照 §4.8.5 由 `MissedNotices` 補顯示。
+- 系統匣選單在「結束」旁邊固定有「重新啟動 PasteWarden」。設定頁的狀態卡在任何一項是 `hook-lost` 或 `host-failed` 時顯示「重新啟動 PasteWarden」按鈕。
+- 重新啟動走和「結束」相同的順序：先讓 `pw-work` 停下（移除 hook），再呼叫 Tauri 的 `AppHandle::restart()`。single-instance 的鎖在 `cleanup_before_exit` 裡、啟動新行程之前就釋放，新行程不會被當成第二個實例。
+
 為什麼要暫停：送往系統管理員視窗的 `SendInput` 會被 UIPI 擋下，而且**回傳值和 `GetLastError` 都看不出失敗**（Win32 文件寫明）；鎖定畫面和 UAC 的 secure desktop 也一樣。在這些情況下探測一定會失敗，如果不暫停，使用者每次開系統管理員終端機都會看到誤報的「hook 失效」。所以探測失敗只代表 hook 本身出問題；系統管理員視窗的情況由 §4.8 另外告知。
 
 ### 執行入口守衛與還原
@@ -281,6 +287,7 @@ pub enum Capability { Active, Degraded(Reason), Unavailable(Reason) }
 
 - `pw-work` 是唯一能改 `ProtectionStatus` 的執行緒，每次改變都 emit `protection-status` 事件給 UI，UI 也能用 `get_protection_status` 指令主動查詢（加進 §4.3 的 UI 指令表，capability 只開給主視窗和系統匣）。
 - 系統匣圖示有三種狀態：正常、部分降級（任何一項是 `Degraded`）、失效（`intercept` 或 `watch` 是 `Unavailable`，而且設定上是開著的）。tooltip 列出每一項降級的原因。
+- 2026-12-04 補：使用者以為受到保護、但 hook 失效時，除了狀態卡和系統匣圖示，也會跳一次通知，並提供「重新啟動 PasteWarden」（系統匣選單、狀態卡按鈕），見 §4.4 hook 健康檢查的實作紀錄。
 
 ### 4.8.2 系統管理員視窗
 

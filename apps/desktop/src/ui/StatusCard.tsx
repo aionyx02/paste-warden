@@ -26,6 +26,32 @@ export function reasonMessageId(reason: string | null): string | null {
   return isReason(reason) ? `ui-desktop-status-${reason}` : 'ui-desktop-status-unknown';
 }
 
+/** Reasons a restart can fix (phase-4.md §4.4): the hook is gone, or the host never started. */
+const RESTART_REASONS: readonly string[] = ['hook-lost', 'host-failed'] satisfies Reason[];
+
+/** Whether any area is down for a reason that restarting PasteWarden can fix. */
+export function needsRestart(status: ProtectionStatus): boolean {
+  return AREAS.some((area) => {
+    const cap = status[area];
+    return cap.state !== 'active' && cap.reason !== null && RESTART_REASONS.includes(cap.reason);
+  });
+}
+
+export function RestartButton() {
+  const t = useT();
+  return (
+    <Button
+      variant="primary"
+      className="mt-2"
+      onClick={() => {
+        ipc.restart().catch(() => {});
+      }}
+    >
+      {t('ui-desktop-restart')}
+    </Button>
+  );
+}
+
 const BADGE: Record<Capability['state'], string> = {
   active: 'border-allow-line bg-allow-bg text-allow',
   degraded: 'border-warn-line bg-warn-bg text-warn',
@@ -152,6 +178,7 @@ export function StatusCard({ status }: { status: ProtectionStatus | null }) {
           <CapabilityRow key={area} area={area} cap={status[area]} />
         ))}
       </ul>
+      {needsRestart(status) ? <RestartButton /> : null}
     </div>
   );
 }

@@ -65,6 +65,42 @@ describe('status card', () => {
     expect(screen.getByText('Some protection is not working. Details below.')).toBeInTheDocument();
   });
 
+  it.each([
+    ['degraded', 'hook-lost'],
+    ['unavailable', 'hook-lost'],
+    ['unavailable', 'host-failed'],
+  ] as const)('offers one restart button when intercept is %s (%s)', async (state, reason) => {
+    const all = { state, reason };
+    renderDesktop(
+      <StatusCard
+        status={
+          reason === 'host-failed'
+            ? status({ watch: all, write: all, foreground: all, intercept: all, tray: 'failed' })
+            : status({ intercept: all, tray: state === 'degraded' ? 'degraded' : 'failed' })
+        }
+      />,
+    );
+    const buttons = screen.getAllByRole('button', { name: 'Restart PasteWarden' });
+    expect(buttons).toHaveLength(1);
+    await userEvent.click(buttons[0] as HTMLElement);
+    expect(calls('restart')).toHaveLength(1);
+  });
+
+  it.each([
+    ['all active', status()],
+    [
+      'elevated foreground',
+      status({ intercept: { state: 'degraded', reason: 'elevated-foreground' }, tray: 'degraded' }),
+    ],
+    [
+      'turned off in settings',
+      status({ intercept: { state: 'unavailable', reason: 'disabled-in-settings' } }),
+    ],
+  ])('has no restart button when %s', (_name, s) => {
+    renderDesktop(<StatusCard status={s} />);
+    expect(screen.queryByRole('button', { name: 'Restart PasteWarden' })).toBeNull();
+  });
+
   it('offers the Accessibility button and GUI steps after an update', async () => {
     renderDesktop(
       <StatusCard

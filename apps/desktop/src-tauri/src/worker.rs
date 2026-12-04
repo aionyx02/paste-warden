@@ -308,6 +308,8 @@ impl Worker {
         };
         w.status = w.compute_status();
         w.ui.status_changed(&w.status);
+        // The host may already report the hook missing at start.
+        w.notify_hook_lost(now_ms);
         let payload = w.settings_payload();
         w.ui.settings_changed(&payload);
         w.ui.restore_available(false);
@@ -387,7 +389,7 @@ impl Worker {
             }
             WorkerMsg::Ui(cmd) => self.on_ui(cmd, now),
         };
-        self.refresh_status();
+        self.refresh_status(now);
         keep
     }
 
@@ -434,7 +436,7 @@ impl Worker {
             );
         }
         self.run_probe(now);
-        self.refresh_status();
+        self.refresh_status(now);
     }
 
     // -----------------------------------------------------------------------
@@ -971,11 +973,30 @@ impl Worker {
         s
     }
 
-    fn refresh_status(&mut self) {
+    fn refresh_status(&mut self, now: u64) {
         let s = self.compute_status();
         if s != self.status {
+            let was_lost = hook_lost(&self.status);
             self.status = s;
             self.ui.status_changed(&s);
+            if !was_lost {
+                self.notify_hook_lost(now);
+            }
+        }
+    }
+
+    /// §4.4: one notification when paste protection stops because the hook
+    /// is gone; nothing more until it recovers and is lost again.
+    fn notify_hook_lost(&mut self, now: u64) {
+        if hook_lost(&self.status) {
+            self.notify(
+                notice(
+                    NotificationLevel::Warning,
+                    "ui-desktop-toast-hook-lost-title",
+                    &["ui-desktop-toast-hook-lost-body"],
+                ),
+                now,
+            );
         }
     }
 
@@ -1375,6 +1396,11 @@ impl Worker {
 
 // ---------------------------------------------------------------------------
 // Notice builders
+
+/// Paste interception is off because the hook is gone (§4.4).
+fn hook_lost(s: &ProtectionStatus) -> bool {
+    s.intercept.reason() == Some(Reason::HookLost)
+}
 
 fn notice(level: NotificationLevel, title: &'static str, body: &[&'static str]) -> Notice {
     Notice {
