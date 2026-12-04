@@ -1,5 +1,7 @@
 import json
+import re
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 import pytest
 
@@ -15,9 +17,13 @@ from redteam.report import (
     join,
     write_report,
 )
-from redteam.report.render import CHARTS, render_markdown
+from redteam.report.render import CHARTS, LANGS, render_markdown
 
 MARKER = 'PW-MARKER-PAYLOAD-0001'
+REPORTS = Path(__file__).resolve().parents[2] / 'reports'
+# apps/docs/scripts/sync-docs.mjs themedCharts(): only this form becomes a
+# light and a dark <img>.
+DOCS_CHART = re.compile(r'!\[([^\]]*)\]\(([a-z0-9-]+)\.svg\)')
 
 
 def item(i, split, action, gen='g0', rnd=1, techs=('ps.concat',), **kw):
@@ -238,9 +244,9 @@ def test_write_report(tmp_path):
     r = report()
     paths = write_report(r, tmp_path)
     names = {p.name for p in paths}
-    assert {'report.json', 'report.md'} <= names
+    assert {'report.json', 'report.md', 'report.zh-TW.md'} <= names
     for chart in CHARTS:
-        for suffix in ('', '-dark'):
+        for suffix in ('', '-dark', '-zh-tw', '-zh-tw-dark'):
             svg = tmp_path / f'{chart}{suffix}.svg'
             assert svg.name in names
             ET.parse(svg)  # noqa: S314 (our own output)
@@ -253,6 +259,83 @@ def test_write_report(tmp_path):
     dark = (tmp_path / 'detection-fp-dark.svg').read_text()
     assert '#191919' in light and '#efefef' in dark
     assert light != dark
+
+
+def _data_rows(md: str) -> list[str]:
+    """Table rows without the header and separator rows."""
+    lines = md.splitlines()
+    head = {i - 1 for i, line in enumerate(lines) if line.startswith('|---')}
+    return [
+        line
+        for i, line in enumerate(lines)
+        if line.startswith('|')
+        and not line.startswith('|---')
+        and i not in head
+    ]
+
+
+def test_languages_share_keys():
+    assert set(LANGS) == {'en', 'zh-TW'}
+    assert LANGS['en'].keys() == LANGS['zh-TW'].keys()
+
+
+def test_zh_tw_has_same_tables_and_numbers():
+    r = report()
+    en = render_markdown(r)
+    zh = render_markdown(r, 'zh-TW')
+    zh_rows = [
+        row.replace('| 是 |', '| yes |').replace('| **否** |', '| **no** |')
+        for row in _data_rows(zh)
+    ]
+    assert zh_rows == _data_rows(en)
+    assert len(_data_rows(en)) > 15
+    assert en.count('|---') == zh.count('|---')
+    assert '| 1 | #50 | 12 | 4 | 420 µs | 是 |' in zh
+    assert '| 2 | – | 0 | 0 | 1500 µs | **否** |' in zh
+    assert '`aaaaaaaaaaaa`' in zh and 'V1（`aaaaaaaaaaaa`）' in zh
+    assert '- fixture' in zh
+
+
+def test_zh_tw_headings():
+    zh = render_markdown(report(), 'zh-TW')
+    for heading in (
+        '# PasteWarden 紅藍隊報表',
+        '## 1. 偵測率（語法有效的惡意變體）',
+        '## 2. 誤報率（良性樣本）',
+        '## 3. 攻擊成功率（每輪新產生的訓練集變體）',
+        '## 4. 修補成本（藍隊 PR）',
+        '## 延遲（保留集）',
+        '## 語法有效率',
+        '## 變體產生',
+        '## 各手法的偵測率（V2）',
+        '## 備註',
+    ):
+        assert f'\n{heading}\n' in f'\n{zh}'
+    assert '| 版本 | 分組 | 有效 | 隔離 | 警告 | 放行 | 偵測率 | ≥ 警告 |' in zh
+    assert '| 輪次 | 版本 | 產生器 |' in zh
+    for english in ('Detection rate', 'False-positive', 'Version', 'Round'):
+        assert english not in zh
+
+
+def test_charts_use_docs_form(tmp_path):
+    names = {p.name for p in write_report(report(), tmp_path)}
+    for lang, suffix in (('en', ''), ('zh-TW', '-zh-tw')):
+        md = render_markdown(report(), lang)
+        charts = [m[1] for m in DOCS_CHART.findall(md)]
+        assert charts == [f'{c}{suffix}' for c in CHARTS]
+        for c in charts:
+            assert {f'{c}.svg', f'{c}-dark.svg'} <= names
+    zh_svg = (tmp_path / 'rounds-zh-tw.svg').read_text()
+    assert zh_svg != (tmp_path / 'rounds.svg').read_text()
+
+
+@pytest.mark.parametrize('lang', ['en', 'zh-TW'])
+def test_committed_reports_match_renderer(lang):
+    """reports/ is rendered from reports/report.json; English output must
+    stay byte-for-byte what it was before zh-TW existed."""
+    r = Report.model_validate_json((REPORTS / 'report.json').read_text())
+    md = (REPORTS / LANGS[lang]['md']).read_text(encoding='utf-8')
+    assert render_markdown(r, lang) == md
 
 
 def test_markdown_labels_rounds_and_skips_empty_splits():
