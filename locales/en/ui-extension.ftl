@@ -12,6 +12,16 @@ ui-ext-toast-pastejack-body = What is on your clipboard is not what you selected
 ui-ext-toast-dismiss = Dismiss
 ui-ext-toast-brand = PasteWarden
 
+## Userscript manager menu (Violentmonkey, Tampermonkey: pages can't cover or click it)
+ui-ext-menu-release-at = Release what was blocked at { $time }
+ui-ext-menu-release = Release what was just blocked
+ui-ext-release-done-title = Released
+ui-ext-release-done-body = What was just blocked is now on your clipboard. Check it again before you paste it into a terminal or the Run dialog.
+ui-ext-release-failed-title = Couldn't release it
+ui-ext-release-failed-body = The browser didn't let PasteWarden write to the clipboard. Use "I'm sure it's safe, allow once" in the dialog instead: press Tab to reach the button, then Space.
+ui-ext-release-none-title = Nothing to release
+ui-ext-release-none-body = Only something blocked in the last minute, and shown in the dialog, can be released.
+
 ## Popup
 ui-ext-popup-status-on = Protecting this page
 ui-ext-popup-status-off = Protection is off

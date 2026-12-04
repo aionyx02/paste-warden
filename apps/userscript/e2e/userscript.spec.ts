@@ -13,8 +13,18 @@ const SHIM = `
     const store = new Map();
     window.GM_getValue = (k, d) => (store.has(k) ? store.get(k) : d);
     window.GM_setValue = (k, v) => store.set(k, v);
-    window.GM_setClipboard = () => {};
-    window.GM_registerMenuCommand = () => {};
+    // The manager's menu and clipboard, recorded for the "release" step.
+    const menu = new Map();
+    let nextId = 1;
+    window.__pwMenu = menu;
+    window.__pwGmClip = [];
+    window.GM_setClipboard = (text) => window.__pwGmClip.push(text);
+    window.GM_registerMenuCommand = (caption, fn) => {
+      const id = nextId++;
+      menu.set(id, { caption, fn });
+      return id;
+    };
+    window.GM_unregisterMenuCommand = (id) => menu.delete(id);
   })();
 `;
 
@@ -131,5 +141,35 @@ for (const csp of VARIANTS) {
     await frame.click('#write-clickfix');
     await expect(frame.locator('#log')).toContainText('writeText resolved');
     await expectBlocked(page);
+
+    // 6. "release what was just blocked" from the manager's menu (outside the page)
+    await clearLog(page);
+    await page.click('#write-clickfix');
+    await expect(page.locator('#log')).toContainText('writeText resolved');
+    await expect(overlay(page)).toHaveCount(1);
+    const released = await page.evaluate(() => {
+      const w = window as unknown as {
+        __pwMenu: Map<number, { caption: string; fn: () => void }>;
+        __pwGmClip: string[];
+      };
+      const cmds = [...w.__pwMenu.values()].filter((c) => /release|放行/i.test(c.caption));
+      if (cmds.length !== 1) return { count: cmds.length, caption: '' };
+      cmds[0]?.fn();
+      return { count: 1, caption: cmds[0]?.caption ?? '' };
+    });
+    expect(released.count).toBe(1);
+    expect(released.caption).toMatch(/\d\d:\d\d:\d\d/);
+    await expect(overlay(page)).toHaveCount(0);
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __pwGmClip: string[] }).__pwGmClip))
+      .toEqual([expect.stringContaining('example.invalid')]);
+    // Released once: the command is gone.
+    const left = await page.evaluate(
+      () =>
+        [...(window as unknown as { __pwMenu: Map<number, { caption: string }> }).__pwMenu.values()]
+          .map((c) => c.caption)
+          .filter((c) => /release|放行/i.test(c)).length,
+    );
+    expect(left).toBe(0);
   });
 }

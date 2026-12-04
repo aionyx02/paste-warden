@@ -12,6 +12,16 @@ ui-ext-toast-pastejack-body = 剪貼簿裡的內容和你選取的文字不一�
 ui-ext-toast-dismiss = 關閉
 ui-ext-toast-brand = 剪貼簿守門員
 
+## userscript 管理器選單（Violentmonkey、Tampermonkey 的選單，網頁蓋不住也按不到）
+ui-ext-menu-release-at = 放行 { $time } 攔下的內容
+ui-ext-menu-release = 放行剛剛攔下的內容
+ui-ext-release-done-title = 已放行
+ui-ext-release-done-body = 剛剛攔下的內容已經放進剪貼簿。貼進終端機或「執行」視窗之前，請再確認一次。
+ui-ext-release-failed-title = 沒有放行成功
+ui-ext-release-failed-body = 瀏覽器不讓剪貼簿守門員寫入剪貼簿。請改用對話框裡的「我確定安全，放行一次」：按 Tab 移到按鈕，再按空白鍵。
+ui-ext-release-none-title = 沒有可以放行的內容
+ui-ext-release-none-body = 只能放行 1 分鐘內攔下、而且對話框裡顯示過的內容。
+
 ## 彈出視窗
 ui-ext-popup-status-on = 正在保護這個頁面
 ui-ext-popup-status-off = 保護已關閉

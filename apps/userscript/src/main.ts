@@ -14,8 +14,14 @@ import pageHookSource from 'virtual:pw-page-hook';
 import wasmGzipBase64 from 'virtual:pw-wasm';
 import { analyze, backend, init, mask } from '@paste-warden/core';
 import type { Report } from '@paste-warden/core/types';
-import { showClipboardBlocked, showPasteConfirm } from '@paste-warden/overlay';
-import { GM_getValue, GM_registerMenuCommand, GM_setClipboard, GM_setValue } from '$';
+import { closeOverlay, showClipboardBlocked, showPasteConfirm } from '@paste-warden/overlay';
+import {
+  GM_getValue,
+  GM_registerMenuCommand,
+  GM_setClipboard,
+  GM_setValue,
+  GM_unregisterMenuCommand,
+} from '$';
 import { connectContent } from '../../extension/src/lib/channel';
 import { type EngineApi, Guard } from '../../extension/src/lib/guard';
 import { installHook } from '../../extension/src/lib/hook';
@@ -31,6 +37,7 @@ import {
 } from '../../extension/src/lib/settings';
 import { translator } from '../../extension/src/lib/strings';
 import { showNotice } from '../../extension/src/lib/toast';
+import { ReleaseMenu, type ReleaseOutcome } from './release';
 
 type Win = Window & typeof globalThis;
 const win = window as Win;
@@ -103,6 +110,52 @@ function record(r: BlockRecord) {
   }
 }
 
+// --- "Release what was just blocked" in the manager's menu (src/release.ts) ---
+// Every frame registers its own: a block in a cross-origin frame is only known there.
+const RELEASE_NOTICE: Record<ReleaseOutcome, [string, string]> = {
+  released: ['ui-ext-release-done-title', 'ui-ext-release-done-body'],
+  failed: ['ui-ext-release-failed-title', 'ui-ext-release-failed-body'],
+  nothing: ['ui-ext-release-none-title', 'ui-ext-release-none-body'],
+};
+const hhmmss = (ms: number) => {
+  const d = new Date(ms);
+  return [d.getHours(), d.getMinutes(), d.getSeconds()]
+    .map((n) => String(n).padStart(2, '0'))
+    .join(':');
+};
+const releaseMenu =
+  typeof GM_registerMenuCommand === 'function'
+    ? new ReleaseMenu({
+        register: (caption, onClick) => GM_registerMenuCommand(caption, onClick),
+        unregister:
+          typeof GM_unregisterMenuCommand === 'function'
+            ? (id) => GM_unregisterMenuCommand(id as Parameters<typeof GM_unregisterMenuCommand>[0])
+            : undefined,
+        caption: (at) =>
+          at === null
+            ? guard.t()('ui-ext-menu-release')
+            : guard.t()('ui-ext-menu-release-at', { time: hhmmss(at) }),
+        closeDialog: closeOverlay,
+        // The manager's clipboard first: the menu click is no user gesture in the page, and the
+        // page may not have focus while the menu is open.
+        write: async (text) => gmClipboard(text) || (await writeClipboard(text)),
+        report: (outcome) => {
+          const t = guard.t();
+          const [title, body] = RELEASE_NOTICE[outcome];
+          showNotice(dialogDocument(), {
+            brand: t('ui-ext-toast-brand'),
+            title: t(title),
+            body: t(body),
+            reasons: [],
+            dismiss: t('ui-ext-toast-dismiss'),
+          });
+        },
+        now: () => Date.now(),
+        setTimer: (fn, ms) => setTimeout(fn, ms),
+        clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+      })
+    : null;
+
 const guard = new Guard({
   win,
   settings: () => settings,
@@ -113,8 +166,12 @@ const guard = new Guard({
       locale: e.locale,
       document: dialogDocument(),
     }).then((choice) => {
-      if (choice === 'allow-once') void writeClipboard(e.original);
+      if (choice === 'allow-once') {
+        releaseMenu?.forget();
+        void writeClipboard(e.original);
+      }
     });
+    releaseMenu?.offer(e.original);
   },
   presentWarning: (e) => {
     const t = translator(e.locale);
