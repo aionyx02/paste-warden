@@ -367,7 +367,7 @@ function SecretsScene({ f }: { f: Frame }) {
         className={`absolute top-[72px] left-10 h-[426px] w-[880px] rounded-b-xl bg-gray-a6 ${FADE} ${shown(f.on('dialog'), '')}`}
       />
       <div
-        className={`absolute top-[128px] left-[250px] w-[460px] overflow-hidden rounded-l3 border border-warn-line bg-bg-default shadow-lg ${FADE} ${shown(f.on('dialog'))}`}
+        className={`absolute top-[128px] left-[250px] w-[460px] overflow-hidden rounded-l3 border border-border-default bg-bg-default shadow-lg ${FADE} ${shown(f.on('dialog'))}`}
       >
         <Brand tone="warn" title={t('ui-overlay-paste-title')} />
         <div className="px-5 py-4">
@@ -386,10 +386,10 @@ function SecretsScene({ f }: { f: Frame }) {
             >
               {t('ui-overlay-paste-masked')}
             </span>
-            <span className="rounded-l2 border border-border-default px-3.5 py-1.5 text-[13px] text-fg">
+            <span className="rounded-l2 border border-quarantine-line bg-quarantine-bg px-3.5 py-1.5 text-[13px] font-semibold text-quarantine">
               {t('ui-overlay-paste-original')}
             </span>
-            <span className="rounded-l2 px-3.5 py-1.5 text-[13px] text-fg-muted">
+            <span className="rounded-l2 border border-border-default bg-bg-subtle px-3.5 py-1.5 text-[13px] font-semibold text-fg">
               {t('ui-overlay-paste-cancel')}
             </span>
           </div>
@@ -489,7 +489,7 @@ function HiddenScene({ f }: { f: Frame }) {
 
       {/* The warning toast (ui-ext-toast-warn-*), with the hidden-character reason. */}
       <div
-        className={`absolute top-[88px] right-[56px] w-[340px] overflow-hidden rounded-l3 border border-warn-line bg-bg-default shadow-lg ${FADE} ${shown(f.on('warning'), 'translate-x-6')}`}
+        className={`absolute top-[88px] right-[56px] w-[340px] overflow-hidden rounded-l3 border border-l-4 border-border-default border-l-warn bg-bg-default shadow-lg ${FADE} ${shown(f.on('warning'), 'translate-x-6')}`}
       >
         <Brand tone="warn" title={t('ui-ext-toast-warn-title')} />
         <div className="px-4 py-3.5">
@@ -601,7 +601,7 @@ function Blocked({
   const { t } = useLocale();
   return (
     <div
-      className={`absolute w-[380px] overflow-hidden rounded-l3 border border-quarantine-line bg-bg-default shadow-lg ${FADE} ${shown(show, 'translate-x-6')} ${className}`}
+      className={`absolute w-[380px] overflow-hidden rounded-l3 border border-border-default bg-bg-default shadow-lg ${FADE} ${shown(show, 'translate-x-6')} ${className}`}
     >
       <Brand tone="quarantine" title={t('ui-overlay-blocked-title')} />
       <div className="px-4 py-3.5">
@@ -628,7 +628,7 @@ function Blocked({
           <span className="rounded-l2 bg-solid px-3 py-1.5 text-[12.5px] font-semibold text-solid-fg">
             {t('ui-overlay-keep-blocked')}
           </span>
-          <span className="rounded-l2 px-2 py-1.5 text-[12.5px] text-fg-muted">
+          <span className="rounded-l2 border border-quarantine-line bg-quarantine-bg px-3 py-1.5 text-[12.5px] font-semibold text-quarantine">
             {t('ui-overlay-allow-once')}
           </span>
         </div>
@@ -639,13 +639,16 @@ function Blocked({
 
 function Brand({ tone, title }: { tone: 'warn' | 'quarantine'; title: string }) {
   const { t } = useLocale();
+  // Like the real overlay / notice: a neutral header, the verdict colour only on the icon.
   const c =
     tone === 'warn'
-      ? 'border-warn-line bg-warn-bg text-warn'
-      : 'border-quarantine-line bg-quarantine-bg text-quarantine';
+      ? 'bg-warn-bg text-warn ring-warn-line'
+      : 'bg-quarantine-bg text-quarantine ring-quarantine-line';
   return (
-    <div className={`flex items-center gap-3 border-b px-4 py-3 ${c}`}>
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-bg-default">
+    <div className="flex items-center gap-3 border-b border-border-default px-4 py-3 text-fg">
+      <span
+        className={`flex size-8 shrink-0 items-center justify-center rounded-full ring-1 ring-inset ${c}`}
+      >
         {tone === 'warn' ? <AlertGlyph /> : <StopGlyph />}
       </span>
       <div className="min-w-0">

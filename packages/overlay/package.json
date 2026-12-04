@@ -6,7 +6,8 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./palette": "./src/palette.ts"
   },
   "scripts": {
     "build": "tsc --noEmit && vite build && node scripts/size.mjs",
