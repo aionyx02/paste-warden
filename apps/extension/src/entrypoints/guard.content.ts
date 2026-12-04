@@ -7,6 +7,7 @@ import { connectContent } from '../lib/channel';
 import { loadEngine } from '../lib/engine';
 import { type BlockedEvent, type EngineApi, Guard, type WarnEvent } from '../lib/guard';
 import type { TabStatus, ToBackground, ToContent } from '../lib/messages';
+import { INITIAL_RECORD, NATIVE_KEY, type NativeRecord, normalizeRecord } from '../lib/native';
 import {
   DEFAULT_SETTINGS,
   type ExtSettings,
@@ -28,6 +29,8 @@ export default defineContentScript({
     const isTop = win === win.top;
     let settings: ExtSettings = DEFAULT_SETTINGS;
     let engine: EngineApi | null = null;
+    /** The desktop link as the background last stored it (§4.4). */
+    let link: NativeRecord = INITIAL_RECORD;
 
     const send = (msg: ToBackground) => browser.runtime.sendMessage(msg);
 
@@ -90,6 +93,13 @@ export default defineContentScript({
         send({ type: 'record', record, verdict }).catch(() => {});
       },
       resolveWait: (id, reply) => channel.resolve(id, reply),
+      desktop: () =>
+        settings.linkDesktop && link.state === 'running' ? { pasteGuard: link.pasteGuard } : null,
+      notifyDesktop: (verdict) =>
+        send({ type: 'desktop-notify', verdict, host: win.location.hostname }).then(
+          (ok) => ok === true,
+          () => false,
+        ),
     });
 
     // Order matters: the channel and listeners must exist before any page script runs.
@@ -100,16 +110,17 @@ export default defineContentScript({
     );
     guard.attach();
 
-    browser.storage.local.get(SETTINGS_KEY).then(
+    browser.storage.local.get([SETTINGS_KEY, NATIVE_KEY]).then(
       (got) => {
         settings = normalizeSettings(got[SETTINGS_KEY]);
+        link = normalizeRecord(got[NATIVE_KEY]);
       },
       () => {},
     );
     browser.storage.onChanged.addListener((changes, area) => {
-      if (area === 'local' && changes[SETTINGS_KEY]) {
-        settings = normalizeSettings(changes[SETTINGS_KEY].newValue);
-      }
+      if (area !== 'local') return;
+      if (changes[SETTINGS_KEY]) settings = normalizeSettings(changes[SETTINGS_KEY].newValue);
+      if (changes[NATIVE_KEY]) link = normalizeRecord(changes[NATIVE_KEY].newValue);
     });
 
     // public/ assets added by the build hook aren't in WXT's typed path list.

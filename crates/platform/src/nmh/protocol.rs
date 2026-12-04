@@ -130,8 +130,9 @@ impl VerdictAction {
     }
 }
 
-/// `verdict`: something the extension already showed in the page. The
-/// desktop only logs it, never notifies (phase-4.md §4.5).
+/// `verdict`: something the extension saw in the page. Without `notify` the
+/// extension already showed it and the desktop only logs it; with `notify`
+/// the extension left the warning to the desktop (phase-4.md §4.4, §4.5).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Verdict {
     /// Rule id (`gitleaks.aws-access-token`, a command reason id, …).
@@ -140,6 +141,8 @@ pub struct Verdict {
     /// Hostname only, never a URL. May be empty (`file:` pages).
     pub origin_host: String,
     pub action: VerdictAction,
+    /// The extension did not warn in the page: the desktop should.
+    pub notify: bool,
 }
 
 /// HMAC-SHA256 of a candidate, computed by the extension. Never printed.
@@ -387,11 +390,17 @@ fn parse_verdict(obj: &Map<String, Value>) -> Option<Request> {
     let severity = field("severity").and_then(Severity::parse)?;
     let origin_host = field("origin_host").filter(|h| valid_host(h))?;
     let action = field("action").and_then(VerdictAction::parse)?;
+    // Optional (older extensions omit it); anything but a bool is rejected.
+    let notify = match obj.get("notify") {
+        None => false,
+        Some(v) => v.as_bool()?,
+    };
     Some(Request::Verdict(Verdict {
         kind: kind.to_owned(),
         severity,
         origin_host: origin_host.to_owned(),
         action,
+        notify,
     }))
 }
 
@@ -413,6 +422,9 @@ pub fn encode_request(env: &Envelope) -> Vec<u8> {
             obj.insert("severity".into(), json!(v.severity.as_str()));
             obj.insert("origin_host".into(), json!(v.origin_host));
             obj.insert("action".into(), json!(v.action.as_str()));
+            if v.notify {
+                obj.insert("notify".into(), json!(true));
+            }
         }
         Request::MatchRegistered(h) => {
             obj.insert("hmac".into(), json!(encode_hmac(&h.0)));
@@ -583,6 +595,28 @@ mod tests {
         // Empty host is allowed (file: pages).
         assert!(parse(&ok.replace("example.invalid", "")).is_ok());
         assert!(parse(&ok.replace("example.invalid", "[::1]")).is_ok());
+    }
+
+    #[test]
+    fn verdict_notify_is_an_optional_bool() {
+        let base = r#"{"v":1,"op":"verdict","kind":"cmd.download-exec","severity":"high","origin_host":"example.invalid","action":"blocked""#;
+        let with = |tail: &str| format!("{base}{tail}}}");
+        let notify = |s: &str| match parse(s).unwrap().req {
+            Request::Verdict(v) => v.notify,
+            other => panic!("{other:?}"),
+        };
+        assert!(!notify(&with("")));
+        assert!(!notify(&with(r#","notify":false"#)));
+        assert!(notify(&with(r#","notify":true"#)));
+        let e = parse(&with(r#","notify":true"#)).unwrap();
+        assert_eq!(parse_request(&encode_request(&e)).unwrap(), e);
+        for bad in [r#","notify":1"#, r#","notify":"true""#, r#","notify":null"#] {
+            assert_eq!(
+                parse(&with(bad)).unwrap_err().code,
+                ErrorCode::BadRequest,
+                "{bad}"
+            );
+        }
     }
 
     #[test]

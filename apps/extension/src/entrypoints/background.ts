@@ -2,8 +2,8 @@
 // log, relaying dialogs from sub-frames to the top frame, and the extension-side clipboard write
 // (Chrome: offscreen document + execCommand('copy'); Firefox: navigator.clipboard here). S2.
 //
-// Also the optional Native Messaging link to the desktop app (lib/native.ts): off until the user
-// grants `nativeMessaging` from the options page; the extension never depends on it.
+// Also the Native Messaging link to the desktop app (lib/native.ts): looked for automatically
+// unless the user turned "link the desktop app" off; the extension never depends on it.
 //
 // No engine runs here; nothing here keeps state in memory (the service worker can be killed).
 import { browser } from 'wxt/browser';
@@ -51,10 +51,16 @@ async function appendRecord(record: BlockRecord): Promise<void> {
 
 type SendNative = (app: string, msg: unknown) => Promise<unknown>;
 
+async function linkEnabled(): Promise<boolean> {
+  const got = await browser.storage.local.get(SETTINGS_KEY);
+  if (!normalizeSettings(got[SETTINGS_KEY]).linkDesktop) return false;
+  return browser.permissions.contains({ permissions: ['nativeMessaging'] });
+}
+
 const native = new NativeLink({
-  hasPermission: () => browser.permissions.contains({ permissions: ['nativeMessaging'] }),
+  enabled: linkEnabled,
   send: (msg) => {
-    // Only defined once the optional permission is granted; looked up on every call.
+    // Undefined if the browser withheld the permission; looked up on every call.
     const runtime = browser.runtime as unknown as { sendNativeMessage?: SendNative };
     if (typeof runtime.sendNativeMessage !== 'function') {
       return Promise.reject(new Error('nativeMessaging unavailable'));
@@ -107,13 +113,13 @@ export default defineBackground(() => {
     await browser.storage.local.set({ [SETTINGS_KEY]: normalizeSettings(got[SETTINGS_KEY]) });
   });
 
-  // Probe when the worker starts (only if due), and right after the user grants or revokes it.
+  // Probe when the worker starts (only if due), and right after the user turns linking on or off.
   void native.probe();
-  browser.permissions.onAdded.addListener((p) => {
-    if (p.permissions?.includes('nativeMessaging')) void native.probe(true);
-  });
-  browser.permissions.onRemoved.addListener((p) => {
-    if (p.permissions?.includes('nativeMessaging')) void native.probe(true);
+  browser.storage.onChanged.addListener((changes, area) => {
+    const c = area === 'local' ? changes[SETTINGS_KEY] : undefined;
+    if (!c) return;
+    const was = normalizeSettings(c.oldValue).linkDesktop;
+    if (normalizeSettings(c.newValue).linkDesktop !== was) void native.probe(true);
   });
 
   const records = new RateLimiter(MAX_RECORDS_PER_MINUTE, 60_000);
@@ -134,6 +140,10 @@ export default defineBackground(() => {
         return native.probe();
       case 'native-probe':
         return native.probe(true);
+      case 'desktop-notify':
+        // Same budget as records: a page looping writes must not spawn native hosts.
+        if (!records.allow(sender.tab?.id ?? -1, Date.now())) return Promise.resolve(false);
+        return native.sendVerdict(msg.verdict, msg.host, true);
       case 'present-blocked':
       case 'present-warning': {
         const tabId = sender.tab?.id;

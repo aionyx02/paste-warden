@@ -60,9 +60,10 @@ export default defineConfig({
       // overwriting a write that slipped through before the engine was ready (S2).
       'clipboardWrite',
       ...(browser === 'firefox' ? [] : ['offscreen']),
+      // Looks for the desktop app on its own (§4.4, 2026-12-04): an optional permission needs a
+      // click in the options page, and users who never clicked got two warnings for one event.
+      'nativeMessaging',
     ],
-    // Requested from the options page only when the user connects the desktop app (§4.4).
-    optional_permissions: ['nativeMessaging'],
     content_security_policy: {
       // S2: background / offscreen need 'wasm-unsafe-eval' to instantiate WebAssembly.
       extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",

@@ -22,7 +22,7 @@ PasteWarden handles the most sensitive things on your clipboard, so these rules 
 | `storage` | Your settings and the block summaries |
 | `clipboardWrite` | Replaces a malicious command a page wrote to the clipboard with a notice |
 | `offscreen` (Chrome only) | Used only when the clipboard has to be overwritten |
-| `nativeMessaging` (optional, not requested by default) | Asked for only when you click "Connect to the desktop app" in the settings; tells the desktop app about blocks (rule, site host name and action), never what you copied |
+| `nativeMessaging` | Finds the PasteWarden desktop app on this computer and links up; once linked, the desktop app shows the warnings, so you get one warning per event. It only tells the desktop app the rule, the site's host name and what was done, never what you copied. Does nothing without the desktop app; you can turn off "Link the desktop app automatically" in the settings |
 
 PasteWarden does **not** ask for `tabs`, `history` or similar permissions and never reads your browsing history.
 

@@ -9,6 +9,7 @@ import {
   type NativeRecord,
   nextRecord,
   normalizeRecord,
+  readPasteGuard,
   retryDelay,
   ruleIdOr,
   verdictMessage,
@@ -17,20 +18,20 @@ import {
 const MIN = 60_000;
 
 describe('retryDelay', () => {
-  it('starts at 10 minutes and doubles up to 60', () => {
-    expect(EXT_PROBE_RETRY_MS).toBe(10 * MIN);
-    expect(EXT_PROBE_RETRY_MAX_MS).toBe(60 * MIN);
+  it('starts at 1 minute and doubles up to 10', () => {
+    expect(EXT_PROBE_RETRY_MS).toBe(MIN);
+    expect(EXT_PROBE_RETRY_MAX_MS).toBe(10 * MIN);
     expect([1, 2, 3, 4, 5, 50, 1e9].map(retryDelay)).toEqual([
+      MIN,
+      2 * MIN,
+      4 * MIN,
+      8 * MIN,
       10 * MIN,
-      20 * MIN,
-      40 * MIN,
-      60 * MIN,
-      60 * MIN,
-      60 * MIN,
-      60 * MIN,
+      10 * MIN,
+      10 * MIN,
     ]);
-    expect(retryDelay(0)).toBe(10 * MIN);
-    expect(retryDelay(Number.NaN)).toBe(10 * MIN);
+    expect(retryDelay(0)).toBe(MIN);
+    expect(retryDelay(Number.NaN)).toBe(MIN);
   });
 });
 
@@ -50,11 +51,23 @@ describe('nextRecord / normalizeRecord', () => {
   it('backs off on failure and resets on success', () => {
     let r: NativeRecord = INITIAL_RECORD;
     r = nextRecord(r, 'absent', 0);
-    expect(r).toEqual({ state: 'absent', failures: 1, nextProbeAt: 10 * MIN });
+    expect(r).toEqual({ state: 'absent', failures: 1, nextProbeAt: MIN, pasteGuard: false });
     r = nextRecord(r, 'not_running', 1000);
-    expect(r).toEqual({ state: 'not_running', failures: 2, nextProbeAt: 1000 + 20 * MIN });
-    r = nextRecord(r, 'running', 5);
-    expect(r).toEqual({ state: 'running', failures: 0, nextProbeAt: 5 + 60 * MIN });
+    expect(r).toEqual({
+      state: 'not_running',
+      failures: 2,
+      nextProbeAt: 1000 + 2 * MIN,
+      pasteGuard: false,
+    });
+    r = nextRecord(r, 'running', 5, true);
+    expect(r).toEqual({
+      state: 'running',
+      failures: 0,
+      nextProbeAt: 5 + 10 * MIN,
+      pasteGuard: true,
+    });
+    // Not running: never a paste guard.
+    expect(nextRecord(r, 'absent', 6, true).pasteGuard).toBe(false);
     expect(nextRecord(r, 'off', 9)).toEqual(INITIAL_RECORD);
   });
 
@@ -67,7 +80,11 @@ describe('nextRecord / normalizeRecord', () => {
       state: 'running',
       failures: 2,
       nextProbeAt: 5,
+      pasteGuard: false,
     });
+    expect(normalizeRecord({ state: 'running', pasteGuard: true }).pasteGuard).toBe(true);
+    expect(normalizeRecord({ state: 'absent', pasteGuard: true }).pasteGuard).toBe(false);
+    expect(normalizeRecord({ state: 'running', pasteGuard: 'yes' }).pasteGuard).toBe(false);
   });
 });
 
@@ -84,6 +101,8 @@ describe('verdictMessage', () => {
       action: 'confirm',
     });
     expect(verdictMessage(v, '', 1)?.origin_host).toBe('');
+    expect(verdictMessage(v, 'example.invalid', 1)).not.toHaveProperty('notify');
+    expect(verdictMessage(v, 'example.invalid', 1, true)?.notify).toBe(true);
   });
   it('drops anything that is not a hostname or a rule id', () => {
     expect(verdictMessage(v, 'https://example.invalid/a?b', 1)).toBeNull();
@@ -100,7 +119,7 @@ interface Harness {
   sent: Record<string, unknown>[];
   stored: { value: unknown };
   clock: { now: number };
-  perm: { granted: boolean };
+  perm: { enabled: boolean };
   host: { reply: (msg: Record<string, unknown>) => Promise<unknown> };
 }
 
@@ -109,14 +128,14 @@ function harness(): Harness {
     sent: [] as Record<string, unknown>[],
     stored: { value: undefined as unknown },
     clock: { now: 1_000_000 },
-    perm: { granted: true },
+    perm: { enabled: true },
     host: {
       reply: (_msg: Record<string, unknown>): Promise<unknown> =>
         Promise.reject(new Error('Specified native messaging host not found.')),
     },
   };
   const deps: NativeDeps = {
-    hasPermission: async () => h.perm.granted,
+    enabled: async () => h.perm.enabled,
     send: (msg) => {
       h.sent.push(msg);
       return h.host.reply(msg);
@@ -132,9 +151,9 @@ function harness(): Harness {
 }
 
 describe('NativeLink', () => {
-  it('does nothing without the permission', async () => {
+  it('does nothing when linking is off', async () => {
     const h = harness();
-    h.perm.granted = false;
+    h.perm.enabled = false;
     expect((await h.link.probe()).state).toBe('off');
     expect(await h.link.sendVerdict({ kind: 'x', severity: 'high', action: 'blocked' }, 'a')).toBe(
       false,
@@ -145,33 +164,39 @@ describe('NativeLink', () => {
   it('downgrades quietly when the host is absent and retries with backoff', async () => {
     const h = harness();
     const r1 = await h.link.probe();
-    expect(r1).toEqual({ state: 'absent', failures: 1, nextProbeAt: 1_000_000 + 10 * MIN });
+    expect(r1).toEqual({
+      state: 'absent',
+      failures: 1,
+      nextProbeAt: 1_000_000 + MIN,
+      pasteGuard: false,
+    });
     expect(h.sent).toEqual([
       { v: 1, id: 1, op: 'hello', ext: { ver: '0.1.0', caps: ['verdict'] } },
     ]);
 
     // Not due yet: no new probe.
-    h.clock.now += 9 * MIN;
+    h.clock.now += MIN / 2;
     expect(await h.link.probe()).toEqual(r1);
     expect(h.sent).toHaveLength(1);
 
     // Due: probe again, interval doubles.
-    h.clock.now += MIN;
+    h.clock.now += MIN / 2;
     const r2 = await h.link.probe();
     expect(r2.failures).toBe(2);
-    expect(r2.nextProbeAt - h.clock.now).toBe(20 * MIN);
-    h.clock.now = r2.nextProbeAt;
-    const r3 = await h.link.probe();
-    h.clock.now = r3.nextProbeAt;
-    const r4 = await h.link.probe();
-    expect(r4.nextProbeAt - h.clock.now).toBe(60 * MIN);
-    expect(h.sent).toHaveLength(4);
+    expect(r2.nextProbeAt - h.clock.now).toBe(2 * MIN);
+    let last = r2;
+    for (let i = 0; i < 4; i++) {
+      h.clock.now = last.nextProbeAt;
+      last = await h.link.probe();
+    }
+    expect(last.nextProbeAt - h.clock.now).toBe(10 * MIN);
+    expect(h.sent).toHaveLength(6);
 
     // Verdicts are not sent while absent.
     expect(await h.link.sendVerdict({ kind: 'x', severity: 'high', action: 'blocked' }, 'a')).toBe(
       false,
     );
-    expect(h.sent).toHaveLength(4);
+    expect(h.sent).toHaveLength(6);
   });
 
   it('a forced probe ignores the schedule and restarts the backoff', async () => {
@@ -187,11 +212,26 @@ describe('NativeLink', () => {
     h.host.reply = async (msg) =>
       msg.op === 'hello'
         ? { v: 1, id: msg.id, ok: true, desktop: 'running', host: { ver: '0.1.0' } }
-        : { v: 1, id: msg.id, ok: true, desktop: 'running' };
-    expect((await h.link.probe()).state).toBe('running');
+        : msg.op === 'policy.get'
+          ? {
+              v: 1,
+              id: msg.id,
+              ok: true,
+              policy: { paste_guard_registered: false, paste_guard_detected: true },
+            }
+          : { v: 1, id: msg.id, ok: true, desktop: 'running' };
+    const linked = await h.link.probe();
+    expect(linked.state).toBe('running');
+    // Asked once on connect: the desktop confirms keyboard pastes of detected secrets.
+    expect(h.sent[1]).toMatchObject({ op: 'policy.get' });
+    expect(linked.pasteGuard).toBe(true);
     const verdict = { kind: 'command', severity: 'high', action: 'blocked' } as const;
-    expect(await h.link.sendVerdict(verdict, 'example.invalid')).toBe(true);
-    expect(h.sent[1]).toMatchObject({ op: 'verdict', origin_host: 'example.invalid' });
+    expect(await h.link.sendVerdict(verdict, 'example.invalid', true)).toBe(true);
+    expect(h.sent[2]).toMatchObject({
+      op: 'verdict',
+      origin_host: 'example.invalid',
+      notify: true,
+    });
 
     // Desktop quit: the host answers not_running.
     h.host.reply = async (msg) => ({
@@ -219,7 +259,7 @@ describe('NativeLink', () => {
   it('survives a broken storage', async () => {
     const h = harness();
     const link = new NativeLink({
-      hasPermission: () => Promise.reject(new Error('x')),
+      enabled: () => Promise.reject(new Error('x')),
       send: () => Promise.reject(new Error('x')),
       load: () => Promise.reject(new Error('x')),
       save: () => Promise.reject(new Error('x')),
@@ -228,5 +268,29 @@ describe('NativeLink', () => {
     });
     expect((await link.probe()).state).toBe('off');
     expect(h.sent).toHaveLength(0);
+  });
+});
+
+describe('readPasteGuard', () => {
+  it('needs an ok reply with paste_guard_detected true', () => {
+    const ok = (d: unknown) => ({ v: 1, ok: true, policy: { paste_guard_detected: d } });
+    expect(readPasteGuard(ok(true))).toBe(true);
+    expect(readPasteGuard(ok(false))).toBe(false);
+    expect(readPasteGuard(ok('true'))).toBe(false);
+    expect(readPasteGuard({ ok: false, policy: { paste_guard_detected: true } })).toBe(false);
+    for (const junk of [null, undefined, 1, 'x', {}, { ok: true }]) {
+      expect(readPasteGuard(junk)).toBe(false);
+    }
+  });
+
+  it('a failed policy.get still links, without the paste guard', async () => {
+    const h = harness();
+    h.host.reply = async (msg) =>
+      msg.op === 'hello'
+        ? { v: 1, id: msg.id, ok: true, desktop: 'running' }
+        : Promise.reject(new Error('gone'));
+    const r = await h.link.probe();
+    expect(r.state).toBe('running');
+    expect(r.pasteGuard).toBe(false);
   });
 });

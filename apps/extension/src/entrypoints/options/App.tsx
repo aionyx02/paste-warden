@@ -181,83 +181,52 @@ const STATE_ID: Record<DesktopState, string> = {
   running: 'ui-ext-desktop-state-running',
 };
 
-/** Optional link to the desktop app: the permission is requested only from this button. */
+/** Link to the desktop app: on by default, found automatically (phase-4.md §4.4). */
 function DesktopLink() {
   const { t } = useLocale();
+  const { settings } = useSettings();
   const [state, setState] = useState<DesktopState | null>(null);
-  const [denied, setDenied] = useState(false);
   const [busy, setBusy] = useState(false);
+  const on = settings.linkDesktop;
+  // Re-probe whenever the switch changes (the background also does, on the storage change).
   useEffect(() => {
-    void askBackground({ type: 'native-status' }).then((r) => setState(r.state));
-  }, []);
-  const run = async (fn: () => Promise<void>) => {
+    let live = true;
+    void askBackground({ type: on ? 'native-probe' : 'native-status' }).then((r) => {
+      if (live) setState(r.state);
+    });
+    return () => {
+      live = false;
+    };
+  }, [on]);
+  const check = async () => {
     setBusy(true);
     try {
-      await fn();
+      setState((await askBackground({ type: 'native-probe' })).state);
     } finally {
       setBusy(false);
     }
   };
-  const connect = () =>
-    run(async () => {
-      // Must run straight from the click (user gesture).
-      const granted = await browser.permissions
-        .request({ permissions: ['nativeMessaging'] })
-        .catch(() => false);
-      setDenied(!granted);
-      if (granted) setState((await askBackground({ type: 'native-probe' })).state);
-    });
-  const disconnect = () =>
-    run(async () => {
-      await browser.permissions.remove({ permissions: ['nativeMessaging'] }).catch(() => false);
-      setState((await askBackground({ type: 'native-probe' })).state);
-    });
-  const check = () =>
-    run(async () => setState((await askBackground({ type: 'native-probe' })).state));
   const button =
     'rounded-lg px-4 py-1.5 text-sm font-semibold disabled:cursor-default disabled:opacity-60';
   return (
-    <>
+    <div className="grid gap-3">
+      <Toggle k="linkDesktop" id="link-desktop" />
       <p role="status" aria-live="polite" className="text-sm">
         {state ? t(STATE_ID[state]) : '…'}
       </p>
-      {denied ? (
-        <p role="alert" className="mt-1.5 text-xs text-fg-muted">
-          {t('ui-ext-desktop-denied')}
-        </p>
-      ) : null}
-      <div className="mt-3 flex flex-wrap gap-2">
-        {state === 'off' || state === null ? (
+      {on ? (
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            disabled={busy || state === null}
-            onClick={connect}
-            className={`${button} bg-accent text-accent-fg`}
+            disabled={busy}
+            onClick={check}
+            className={`${button} border border-line bg-surface-2`}
           >
-            {t('ui-ext-desktop-connect')}
+            {t('ui-ext-desktop-check')}
           </button>
-        ) : (
-          <>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={check}
-              className={`${button} border border-line bg-surface-2`}
-            >
-              {t('ui-ext-desktop-check')}
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={disconnect}
-              className={`${button} border border-line bg-surface-2`}
-            >
-              {t('ui-ext-desktop-disconnect')}
-            </button>
-          </>
-        )}
-      </div>
-    </>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
