@@ -36,6 +36,7 @@ use paste_warden_platform::gate::Decision;
 use paste_warden_platform::host::{
     ForegroundInfo, HookCheck, Host, HostEvent, HostOptions, HostSnapshot, SwallowReason, WindowId,
 };
+use paste_warden_platform::nmh::{Verdict, VerdictAction};
 use paste_warden_platform::probe::{ElevatedToastGate, PauseConditions, ProbeScheduler, ProbeStep};
 use paste_warden_platform::status::{Capability, ProtectionStatus, Reason};
 use zeroize::Zeroizing;
@@ -125,6 +126,8 @@ pub enum UiCommand {
     Restore(Reply<CmdResult<()>>),
     /// Removes the hook, then stops the worker (legacy: unhook before exit).
     Shutdown(Reply<()>),
+    /// The browser extension left this warning to the desktop (§4.4).
+    BrowserVerdict(Verdict),
     #[cfg(debug_assertions)]
     DebugDropHook,
     #[cfg(debug_assertions)]
@@ -1251,6 +1254,11 @@ impl Worker {
                 let res = self.restore(now);
                 let _ = r.send(res);
             }
+            UiCommand::BrowserVerdict(v) => {
+                if let Some(n) = browser_notice(&v) {
+                    self.notify(n, now);
+                }
+            }
             UiCommand::Shutdown(r) => {
                 let _ = self.host.set_intercept(false);
                 self.intercept_installed = false;
@@ -1416,6 +1424,41 @@ fn not_pasted(body: &'static str) -> Notice {
         "ui-desktop-toast-not-pasted-title",
         &[body],
     )
+}
+
+/// What the extension blocked or saw in a page, shown the desktop's way
+/// (§4.4). The host is the only page detail; never clipboard text.
+fn browser_notice(v: &Verdict) -> Option<Notice> {
+    let (level, title, head) = match (v.action, v.kind.as_str()) {
+        (VerdictAction::Blocked, _) => (
+            NotificationLevel::Error,
+            "ui-desktop-toast-browser-blocked-title",
+            "ui-desktop-toast-browser-blocked-head",
+        ),
+        (VerdictAction::Warned, "pastejack") => (
+            NotificationLevel::Warning,
+            "ui-desktop-toast-browser-pastejack-title",
+            "ui-desktop-toast-browser-pastejack-head",
+        ),
+        (VerdictAction::Warned, _) => (
+            NotificationLevel::Warning,
+            "ui-desktop-toast-browser-warned-title",
+            "ui-desktop-toast-browser-warned-head",
+        ),
+        // The paste confirmation is interactive: the extension never hands it over.
+        (VerdictAction::Confirm, _) => return None,
+    };
+    let mut body = vec![Line::Msg(Message::new(head))];
+    if !v.origin_host.is_empty() {
+        body.push(Line::Msg(
+            Message::new("ui-desktop-toast-browser-site").arg("host", v.origin_host.as_str()),
+        ));
+    }
+    Some(Notice {
+        level,
+        title: Line::Msg(Message::new(title)),
+        body,
+    })
 }
 
 fn problem_notice(p: &PersistError) -> Notice {

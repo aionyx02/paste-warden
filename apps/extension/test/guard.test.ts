@@ -5,13 +5,16 @@ import { analyze, init, mask } from '@paste-warden/core';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type BlockedEvent,
+  type DesktopLink,
   type EngineApi,
   editableTarget,
   Guard,
   type GuardEnv,
   htmlToText,
+  KEYBOARD_PASTE_MS,
   type WarnEvent,
 } from '../src/lib/guard';
+import type { VerdictInfo } from '../src/lib/native';
 import type { Reply } from '../src/lib/protocol';
 import { type BlockRecord, DEFAULT_SETTINGS, type ExtSettings } from '../src/lib/settings';
 
@@ -39,6 +42,15 @@ interface Harness {
   settings: ExtSettings;
   engineOn: boolean;
   clock: number;
+  /** What `record` was given as the verdict (undefined = none). */
+  verdicts: Array<VerdictInfo | undefined>;
+  /** The linked desktop app, or null. */
+  link: DesktopLink | null;
+  /** Warnings handed to the desktop app. */
+  notified: VerdictInfo[];
+  /** What the desktop answers. */
+  desktopTakes: boolean;
+  confirms: number;
 }
 
 function harness(patch: Partial<ExtSettings> = {}): Harness {
@@ -52,6 +64,11 @@ function harness(patch: Partial<ExtSettings> = {}): Harness {
     engineOn: true,
     clock: 1_000_000,
     guard: undefined as unknown as Guard,
+    verdicts: [],
+    link: null,
+    notified: [],
+    desktopTakes: true,
+    confirms: 0,
   };
   const env: GuardEnv = {
     win: window as unknown as Window & typeof globalThis,
@@ -59,15 +76,26 @@ function harness(patch: Partial<ExtSettings> = {}): Harness {
     engine: () => (h.engineOn ? engine : null),
     presentBlocked: (e) => h.blocked.push(e),
     presentWarning: (e) => h.warned.push(e),
-    confirmPaste: async () => 'cancel',
+    confirmPaste: async () => {
+      h.confirms++;
+      return 'cancel';
+    },
     overwriteClipboard: async (text) => {
       h.overwrites.push(text);
       return true;
     },
-    record: (r) => h.records.push(r),
+    record: (r, v) => {
+      h.records.push(r);
+      h.verdicts.push(v);
+    },
     resolveWait: (id, reply) => h.waits.push([id, reply]),
     now: () => h.clock,
     later: (fn) => fn(),
+    desktop: () => h.link,
+    notifyDesktop: async (v) => {
+      h.notified.push(v);
+      return h.desktopTakes;
+    },
   };
   h.guard = new Guard(env);
   return h;
@@ -333,6 +361,130 @@ describe('pastejacking', () => {
     h.guard.copied('rm -i file');
     h.guard.onWrite({ via: 'setData', text: 'rm -i​ file' });
     expect(h.warned.filter((w) => w.kind === 'pastejack')).toHaveLength(0);
+  });
+});
+
+describe('linked to the desktop app (phase-4.md §4.4)', () => {
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+
+  it('not linked: warnings show in the page and the verdict is only logged', () => {
+    const h = harness({ locale: 'en' });
+    expect(h.guard.onWrite({ via: 'writeText', text: clickfix() }).v).toBe('block');
+    expect(h.blocked).toHaveLength(1);
+    expect(h.notified).toHaveLength(0);
+    expect(h.verdicts[0]?.action).toBe('blocked');
+  });
+
+  it('a blocked write is still blocked, but the desktop shows it instead of the page', async () => {
+    const h = harness({ locale: 'en' });
+    h.link = { pasteGuard: false };
+    expect(h.guard.onWrite({ via: 'writeText', text: clickfix() }).v).toBe('block');
+    await flush();
+    expect(h.blocked).toHaveLength(0);
+    expect(h.notified).toEqual([expect.objectContaining({ action: 'blocked', severity: 'high' })]);
+    // Not also sent as a log-only verdict.
+    expect(h.verdicts).toEqual([undefined]);
+    expect(h.records).toHaveLength(1);
+  });
+
+  it('falls back to the page when the desktop cannot take it', async () => {
+    const h = harness({ locale: 'en' });
+    h.link = { pasteGuard: false };
+    h.desktopTakes = false;
+    h.guard.onWrite({ via: 'writeText', text: clickfix() });
+    await flush();
+    expect(h.notified).toHaveLength(1);
+    expect(h.blocked).toHaveLength(1);
+  });
+
+  it("the user's own copy of a command: same hand-over", async () => {
+    const h = harness({ locale: 'en' });
+    h.link = { pasteGuard: false };
+    const sel = window.getSelection();
+    const div = document.createElement('div');
+    div.textContent = clickfix();
+    document.body.append(div);
+    sel?.selectAllChildren(div);
+    const data = new DataTransfer();
+    const ev = {
+      isTrusted: true,
+      defaultPrevented: false,
+      clipboardData: data,
+      preventDefault() {},
+    };
+    h.guard.onUserCopy(ev as unknown as ClipboardEvent);
+    div.remove();
+    await flush();
+    expect(h.blocked).toHaveLength(0);
+    expect(h.notified.map((v) => v.action)).toEqual(['blocked']);
+  });
+
+  it('a suspicious write: the desktop sees the text itself, so no warning from here', async () => {
+    const h = harness({ guardWrites: false });
+    h.link = { pasteGuard: false };
+    expect(h.guard.onWrite({ via: 'writeText', text: clickfix() }).v).toBe('allow');
+    await flush();
+    expect(h.warned).toHaveLength(0);
+    expect(h.notified).toHaveLength(0);
+    // Logged on the desktop side only.
+    expect(h.verdicts[0]?.action).toBe('warned');
+  });
+
+  it('pastejacking is handed to the desktop (it cannot see the selection)', async () => {
+    const h = harness({ locale: 'en' });
+    h.link = { pasteGuard: false };
+    h.guard.copied('rm -i file');
+    expect(h.guard.onWrite({ via: 'setData', text: 'rm -i\u200b file' }).v).toBe('allow');
+    await flush();
+    expect(h.warned).toHaveLength(0);
+    expect(h.notified).toEqual([expect.objectContaining({ kind: 'pastejack', action: 'warned' })]);
+  });
+
+  describe('pasting a secret', () => {
+    const nid = () => ['A12', '3456', '789'].join('');
+    const paste = (h: Harness) => {
+      const ta = document.createElement('textarea');
+      document.body.append(ta);
+      const ev = {
+        isTrusted: true,
+        defaultPrevented: false,
+        clipboardData: { getData: () => `my id ${nid()}` },
+        composedPath: () => [ta],
+        preventDefault() {},
+        stopImmediatePropagation() {},
+      };
+      h.guard.onPaste(ev as unknown as ClipboardEvent);
+      ta.remove();
+    };
+
+    it('asks when not linked, or when the desktop does not confirm pastes', () => {
+      const h = harness({ packs: ['universal', 'tw'] });
+      h.guard.pasteKeySeen();
+      paste(h);
+      expect(h.confirms).toBe(1);
+      h.link = { pasteGuard: false };
+      paste(h);
+      expect(h.confirms).toBe(2);
+    });
+
+    it('a keyboard paste the desktop already confirmed is not asked again', () => {
+      const h = harness({ packs: ['universal', 'tw'] });
+      h.link = { pasteGuard: true };
+      h.guard.pasteKeySeen();
+      paste(h);
+      expect(h.confirms).toBe(0);
+    });
+
+    it('a context-menu paste (no Ctrl+V just before) is still asked', () => {
+      const h = harness({ packs: ['universal', 'tw'] });
+      h.link = { pasteGuard: true };
+      paste(h);
+      expect(h.confirms).toBe(1);
+      h.guard.pasteKeySeen();
+      h.clock += KEYBOARD_PASTE_MS + 1;
+      paste(h);
+      expect(h.confirms).toBe(2);
+    });
   });
 });
 

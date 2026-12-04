@@ -51,10 +51,25 @@ export interface GuardEnv {
   record(r: BlockRecord, verdict?: VerdictInfo): void;
   /** Answers a `wait` reply. */
   resolveWait(id: number, reply: Reply): void;
+  /**
+   * The desktop app is linked and shows warnings itself (phase-4.md §4.4), or null. Extension
+   * only (the userscript has no link): without it, every warning shows in the page.
+   */
+  desktop?(): DesktopLink | null;
+  /** Hands a warning to the linked desktop app; resolves false if it could not take it. */
+  notifyDesktop?(v: VerdictInfo): Promise<boolean>;
   now?(): number;
   /** Schedules UI work after the current task (default `setTimeout(fn, 0)`; tests run it inline). */
   later?(fn: () => void): void;
 }
+
+export interface DesktopLink {
+  /** The desktop confirms keyboard pastes of detected secrets (`policy.get`). */
+  pasteGuard: boolean;
+}
+
+/** A paste this soon after Ctrl/Cmd+V came from the keyboard (the desktop already asked). */
+export const KEYBOARD_PASTE_MS = 1000;
 
 /** Pastejacking window after a copy (legacy content.js: 2 s, no clicks or keys in between). */
 export const PASTEJACK_WINDOW_MS = 2000;
@@ -72,6 +87,7 @@ export class Guard {
   private readonly now: () => number;
   private lastCopy: { selection: string; time: number } | null = null;
   private lastInput = 0;
+  private lastPasteKey = -Infinity;
   private recent: { key: string; time: number; reply: Reply } | null = null;
   private pending: Pending[] = [];
   private nextId = 1;
@@ -92,8 +108,10 @@ export class Guard {
     };
     const onInput = (e: Event) => {
       if (!e.isTrusted) return;
-      if (e instanceof win.KeyboardEvent && ['Control', 'Meta', 'Shift', 'Alt'].includes(e.key))
-        return;
+      if (e instanceof win.KeyboardEvent) {
+        if (['Control', 'Meta', 'Shift', 'Alt'].includes(e.key)) return;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') this.pasteKeySeen();
+      }
       this.inputSeen();
     };
     win.addEventListener('copy', onCopy, true);
@@ -130,6 +148,11 @@ export class Guard {
   /** The user copied `selection` (a trusted copy / cut event). */
   copied(selection: string): void {
     this.lastCopy = { selection, time: this.now() };
+  }
+
+  /** The user pressed Ctrl/Cmd+V. */
+  pasteKeySeen(): void {
+    this.lastPasteKey = this.now();
   }
 
   /** The user clicked or pressed a key (ends the pastejacking window of the last copy). */
@@ -222,18 +245,21 @@ export class Guard {
     if (report.action === 'quarantine' && s.guardWrites) {
       reply = { v: 'block', notice: t('ui-ext-clipboard-notice') };
       this.stats.blocked++;
-      this.env.record(this.recordOf('command', ''), {
+      const verdict: VerdictInfo = {
         kind: ruleIdOr(report.command.reasons[0]?.id, 'command'),
         severity: 'high',
         action: 'blocked',
-      });
+      };
+      const linked = this.linked();
+      // Linked: the desktop gets it as a warning to show, not as a log line too.
+      this.env.record(this.recordOf('command', ''), linked ? undefined : verdict);
       const event: BlockedEvent = {
         report,
         url: this.env.win.location.href,
         locale,
         original: text,
       };
-      this.later(() => this.env.presentBlocked(event));
+      this.later(() => this.present(linked, verdict, () => this.env.presentBlocked(event)));
     } else {
       const reasons: string[] = [];
       let kind: WarnEvent['kind'] = 'warning';
@@ -255,20 +281,51 @@ export class Guard {
       }
       if (warn && reasons.length > 0) {
         this.stats.warned++;
-        this.env.record(this.recordOf(kind, ''), {
+        const verdict: VerdictInfo = {
           kind:
             kind === 'pastejack'
               ? 'pastejack'
               : ruleIdOr(report.command.reasons[0]?.id ?? report.hidden.reasons[0]?.id, 'warning'),
           severity: 'medium',
           action: 'warned',
-        });
+        };
+        const linked = this.linked();
         const event: WarnEvent = { locale, kind, reasons: [...new Set(reasons)] };
-        this.later(() => this.env.presentWarning(event));
+        if (linked && kind !== 'pastejack') {
+          // The text is on the clipboard: the desktop analyzes it and warns on its own.
+          this.env.record(this.recordOf(kind, ''), verdict);
+        } else {
+          // Pastejacking only shows here (the desktop can't see what was selected).
+          this.env.record(this.recordOf(kind, ''), linked ? undefined : verdict);
+          this.later(() => this.present(linked, verdict, () => this.env.presentWarning(event)));
+        }
       }
     }
     this.recent = { key, time: now, reply };
     return reply;
+  }
+
+  private linked(): DesktopLink | null {
+    try {
+      return this.env.notifyDesktop ? (this.env.desktop?.() ?? null) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Lets the linked desktop show it; falls back to the page if it can't (never no warning). */
+  private present(linked: DesktopLink | null, v: VerdictInfo, inPage: () => void): void {
+    const notify = this.env.notifyDesktop;
+    if (!linked || !notify) {
+      inPage();
+      return;
+    }
+    notify(v).then(
+      (ok) => {
+        if (!ok) inPage();
+      },
+      () => inPage(),
+    );
   }
 
   /**
@@ -324,6 +381,9 @@ export class Guard {
       locale,
     });
     if (report.secrets.length === 0) return;
+    // The linked desktop already confirmed this keyboard paste (§4.4): don't ask twice. A paste
+    // from the context menu never reaches the desktop's hook, so that one is still asked here.
+    if (this.linked()?.pasteGuard && this.now() - this.lastPasteKey <= KEYBOARD_PASTE_MS) return;
 
     // Stop the paste before any page handler can read the clipboard data.
     event.preventDefault();

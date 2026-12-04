@@ -84,15 +84,14 @@ ui-ext-allowlist-remove = 移除 { $host }
 ui-ext-allowlist-empty = 目前沒有網站。
 ui-ext-allowlist-invalid = 請輸入主機名稱，例如 intranet.example.com。
 
-## 設定頁：連接桌面版（Native Messaging，選用）
+## 設定頁：連結桌面版（Native Messaging）
 ui-ext-options-desktop = 桌面版
-ui-ext-options-desktop-desc = 如果你也安裝了剪貼簿守門員桌面版，擴充功能可以把攔截紀錄告訴它：只有規則、網站主機名稱和處理方式，不會有你複製的內容。不連接桌面版，擴充功能也能完整運作。
-ui-ext-desktop-connect = 連接桌面版
-ui-ext-desktop-disconnect = 中斷連接
+ui-ext-options-desktop-desc = 如果你也安裝了剪貼簿守門員桌面版，擴充功能會自動找到它並連上。連上之後，警告統一由桌面版顯示，同一件事只跳一次；擴充功能只告訴桌面版規則、網站主機名稱和處理方式，不會有你複製的內容。沒有桌面版時，擴充功能也能完整運作。
+ui-ext-opt-link-desktop = 自動連結桌面版
+ui-ext-opt-link-desktop-desc = 有安裝桌面版時自動連上，警告改由桌面版顯示。關掉的話，改在網頁上顯示警告，並保留「放行一次」等選項。
 ui-ext-desktop-check = 重新檢查
-ui-ext-desktop-denied = 瀏覽器沒有給予權限，設定沒有變更。
-ui-ext-desktop-state-off = 尚未連接。
+ui-ext-desktop-state-off = 自動連結已關閉，警告由擴充功能在網頁上顯示。
 ui-ext-desktop-state-absent = 找不到桌面版。擴充功能會繼續獨立保護你，稍後再自動檢查。
 ui-ext-desktop-state-not-running = 已安裝桌面版，但目前沒有執行。
 ui-ext-desktop-state-incompatible = 桌面版和擴充功能的版本不相容，請兩者都更新；在那之前擴充功能會獨立運作。
-ui-ext-desktop-state-running = 已連接桌面版。
+ui-ext-desktop-state-running = 已連接桌面版，警告由桌面版顯示。

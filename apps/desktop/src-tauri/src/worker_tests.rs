@@ -889,3 +889,50 @@ fn source_falls_back_to_the_foreground_before_the_change() {
     };
     assert_eq!(app(&r, &owned).as_deref(), Some("keepass"));
 }
+
+#[test]
+fn browser_verdicts_notify_the_desktop_way() {
+    use paste_warden_platform::nmh::Severity;
+    let mut r = rig();
+    let v = |action, kind: &str, host: &str| Verdict {
+        kind: kind.into(),
+        severity: Severity::High,
+        origin_host: host.into(),
+        action,
+        notify: true,
+    };
+    r.w.handle(
+        WorkerMsg::Ui(UiCommand::BrowserVerdict(v(
+            VerdictAction::Blocked,
+            "cmd.download-exec",
+            "example.invalid",
+        ))),
+        r.now,
+    );
+    assert_eq!(
+        r.ui.titles(),
+        vec!["ui-desktop-toast-browser-blocked-title"]
+    );
+    let body = r.ui.r().notices[0].body.clone();
+    let ids: Vec<String> = body
+        .iter()
+        .map(|l| match l {
+            Line::Msg(m) | Line::Nested(m, _) => m.id.to_string(),
+            Line::Masked(s) => s.clone(),
+        })
+        .collect();
+    assert_eq!(
+        ids,
+        vec![
+            "ui-desktop-toast-browser-blocked-head",
+            "ui-desktop-toast-browser-site"
+        ]
+    );
+
+    // No host (file: page): no site line. Pastejack has its own wording.
+    let n = browser_notice(&v(VerdictAction::Warned, "pastejack", "")).unwrap();
+    assert_eq!(n.body.len(), 1);
+    assert!(matches!(&n.title, Line::Msg(m) if m.id == "ui-desktop-toast-browser-pastejack-title"));
+    // Confirm is never handed over.
+    assert!(browser_notice(&v(VerdictAction::Confirm, "secret", "example.invalid")).is_none());
+}

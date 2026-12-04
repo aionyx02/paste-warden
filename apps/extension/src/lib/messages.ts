@@ -11,6 +11,8 @@ export type ToBackground =
   | { type: 'native-status' }
   /** Probe the desktop app now. Replies with a `NativeRecord`. */
   | { type: 'native-probe' }
+  /** Let the linked desktop app show this warning. Replies true if it took it. */
+  | { type: 'desktop-notify'; verdict: VerdictInfo; host: string }
   | { type: 'present-blocked'; report: Report; url: string; locale: Locale; original: string }
   | { type: 'present-warning'; locale: Locale; kind: 'warning' | 'pastejack'; reasons: string[] }
   | { type: 'clipboard-write'; text: string };

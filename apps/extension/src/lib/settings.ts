@@ -29,6 +29,8 @@ export interface ExtSettings {
   theme: ThemeMode;
   /** Hostnames where PasteWarden stays out (a.example also covers sub.a.example). */
   allowlist: string[];
+  /** Look for the desktop app and, once linked, let it show the warnings (phase-4.md §4.4). */
+  linkDesktop: boolean;
 }
 
 export const DEFAULT_SETTINGS: ExtSettings = {
@@ -44,6 +46,7 @@ export const DEFAULT_SETTINGS: ExtSettings = {
   locale: 'system',
   theme: 'system',
   allowlist: [],
+  linkDesktop: true,
 };
 
 export const SETTINGS_KEY = 'settings';
@@ -80,6 +83,7 @@ export function normalizeSettings(raw: unknown): ExtSettings {
     locale: r.locale === 'zh-TW' || r.locale === 'en' ? r.locale : 'system',
     theme: r.theme === 'light' || r.theme === 'dark' ? r.theme : 'system',
     allowlist: [...new Set(allowlist)],
+    linkDesktop: bool(r.linkDesktop, d.linkDesktop),
   };
 }
 

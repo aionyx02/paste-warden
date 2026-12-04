@@ -10,8 +10,11 @@ use paste_warden_core::policy::paste::PasteGuardSettings;
 use paste_warden_core::policy::registered::RegisteredSecretStore;
 use paste_warden_platform::nmh::protocol::HMAC_LEN;
 use paste_warden_platform::nmh::{
-    DesktopHandler, HOST_CAPS, Policy, RegisteredHmac, Request, Response,
+    DesktopHandler, HOST_CAPS, Policy, RegisteredHmac, Request, Response, Verdict,
 };
+
+/// Where a `verdict` with `notify` goes (the worker shows the notification).
+pub type VerdictSink = Arc<dyn Fn(Verdict) + Send + Sync>;
 
 /// HMACs of the registered secrets, by id. Never printed (`Debug` shows the
 /// count only).
@@ -69,6 +72,7 @@ fn ct_eq(a: &[u8; HMAC_LEN], b: &[u8; HMAC_LEN]) -> bool {
 pub struct SharedNmh {
     state: Arc<Mutex<Option<NmhState>>>,
     version: &'static str,
+    notify: Option<VerdictSink>,
 }
 
 impl SharedNmh {
@@ -77,7 +81,14 @@ impl SharedNmh {
         SharedNmh {
             state: Arc::new(Mutex::new(None)),
             version,
+            notify: None,
         }
+    }
+
+    /// Hands `verdict`s the extension left to the desktop to `sink`.
+    pub fn with_notify(mut self, sink: VerdictSink) -> Self {
+        self.notify = Some(sink);
+        self
     }
 
     fn lock(&self) -> MutexGuard<'_, Option<NmhState>> {
@@ -118,15 +129,22 @@ impl DesktopHandler for SharedNmh {
                 });
                 Response::Policy { policy }
             }
-            // Shown by the extension in the page; logged only, no
-            // notification (§4.5). Rule id and severity only, never the host.
+            // Without `notify` the extension already warned in the page:
+            // logged only. With `notify` it left the warning to us (§4.4).
+            // The log has rule id and severity only, never the host.
             Request::Verdict(v) => {
                 crate::diag!(
-                    "nmh verdict kind={} severity={} action={}",
+                    "nmh verdict kind={} severity={} action={} notify={}",
                     v.kind,
                     v.severity.as_str(),
-                    v.action.as_str()
+                    v.action.as_str(),
+                    v.notify
                 );
+                if v.notify
+                    && let Some(sink) = &self.notify
+                {
+                    sink(v);
+                }
                 Response::Logged
             }
             Request::MatchRegistered(h) => match self.matches(&h) {
@@ -212,6 +230,32 @@ mod tests {
                 matched: false,
                 label_id: None
             }
+        );
+    }
+
+    #[test]
+    fn only_notify_verdicts_reach_the_sink() {
+        use paste_warden_platform::nmh::{Severity, VerdictAction};
+        let got = Arc::new(Mutex::new(Vec::new()));
+        let sink = got.clone();
+        let h = SharedNmh::new("1").with_notify(Arc::new(move |v| {
+            sink.lock().unwrap().push(v);
+        }));
+        let v = |notify| Verdict {
+            kind: "cmd.download-exec".into(),
+            severity: Severity::High,
+            origin_host: "example.invalid".into(),
+            action: VerdictAction::Blocked,
+            notify,
+        };
+        assert_eq!(h.handle(Request::Verdict(v(false))), Response::Logged);
+        assert!(got.lock().unwrap().is_empty());
+        assert_eq!(h.handle(Request::Verdict(v(true))), Response::Logged);
+        assert_eq!(*got.lock().unwrap(), vec![v(true)]);
+        // No sink (bridge without a worker): still answered.
+        assert_eq!(
+            SharedNmh::new("1").handle(Request::Verdict(v(true))),
+            Response::Logged
         );
     }
 

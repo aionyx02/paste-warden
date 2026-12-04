@@ -308,6 +308,7 @@ fn setup<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn std::error::Error
 
     let (tx, rx) = mpsc::channel::<WorkerMsg>();
     let sink_tx = tx.clone();
+    let verdict_tx = tx.clone();
     // Unbounded channel: host callbacks never block.
     let sink: EventSink = Box::new(move |ev| {
         let _ = sink_tx.send(WorkerMsg::Host(ev));
@@ -328,7 +329,11 @@ fn setup<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn std::error::Error
     app.manage(crate::notify_watch::MissedNotices::default());
     crate::notify_watch::start(app, notify_watch, BUNDLE_ID);
 
-    let nmh_shared = SharedNmh::new(env!("CARGO_PKG_VERSION"));
+    // §4.4: warnings the extension leaves to us go through the worker, so
+    // throttling and missed-notice capture apply as for our own.
+    let nmh_shared = SharedNmh::new(env!("CARGO_PKG_VERSION")).with_notify(Arc::new(move |v| {
+        let _ = verdict_tx.send(WorkerMsg::Ui(UiCommand::BrowserVerdict(v)));
+    }));
     start_nmh(app, &nmh_shared);
     install_nmh();
 

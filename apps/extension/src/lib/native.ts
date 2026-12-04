@@ -1,29 +1,32 @@
 // Native Messaging link to the PasteWarden desktop app (docs/plan/phase-4.md §4.3–§4.5,
 // docs/spikes/s9-native-messaging.md).
 //
-// Optional by design: the extension works fully without the desktop app. `nativeMessaging` is an
-// optional permission the user grants from the options page; until then nothing here runs. With
-// the permission, the background probes once with `hello` (sendNativeMessage), and on failure
-// stays quiet and retries later with backoff (EXT_PROBE_RETRY_MS → EXT_PROBE_RETRY_MAX_MS).
+// The extension works fully without the desktop app. Since 2026-12-04 it looks for it on its own
+// (§4.4): `nativeMessaging` is a required permission, and unless the user turned "link the
+// desktop app" off, the background probes with `hello` (sendNativeMessage), and on failure stays
+// quiet and retries later with backoff (EXT_PROBE_RETRY_MS → EXT_PROBE_RETRY_MAX_MS). Once
+// connected it also asks `policy.get` whether the desktop confirms pastes of detected secrets.
+// While connected, the desktop shows the warnings (one look, one warning): see `Guard`.
 //
 // Messages never carry clipboard or input text, unmasked secrets, URLs (host only) or keys: the
-// only thing sent besides `hello` is a `verdict` (rule id, severity, host, action).
+// only things sent besides `hello` / `policy.get` are `verdict`s (rule id, severity, host,
+// action, and whether the desktop should show it).
 //
 // No timers: a service worker can be killed at any time, so the probe schedule lives in
 // storage.local and is checked lazily (background start, before a verdict, options page).
 
 export const NMH_NAME = 'org.pastewarden.nmh';
 export const NMH_PROTOCOL_VERSION = 1;
-/** First retry after a failed probe (10 min); doubles per failure up to the max. */
-export const EXT_PROBE_RETRY_MS = 600_000;
-/** Longest retry interval (60 min); also how often a working link is re-checked. */
-export const EXT_PROBE_RETRY_MAX_MS = 3_600_000;
+/** First retry after a failed probe (1 min, so a desktop app started later links up soon). */
+export const EXT_PROBE_RETRY_MS = 60_000;
+/** Longest retry interval (10 min); also how often a working link is re-checked. */
+export const EXT_PROBE_RETRY_MAX_MS = 600_000;
 export const NATIVE_KEY = 'native';
 /** What the extension tells the host it can do. */
 export const EXT_CAPS = ['verdict'] as const;
 
 /**
- * - `off`: the user hasn't granted `nativeMessaging` (default)
+ * - `off`: the user turned the link off (or the browser withheld `nativeMessaging`)
  * - `absent`: no host installed (or not allowed / crashed)
  * - `not_running`: host installed, desktop app not running
  * - `incompatible`: protocol version mismatch: the extension works alone
@@ -37,9 +40,16 @@ export interface NativeRecord {
   failures: number;
   /** ms since epoch; 0 = probe now. */
   nextProbeAt: number;
+  /** `running` only: the desktop confirms keyboard pastes of detected secrets (`policy.get`). */
+  pasteGuard: boolean;
 }
 
-export const INITIAL_RECORD: NativeRecord = { state: 'off', failures: 0, nextProbeAt: 0 };
+export const INITIAL_RECORD: NativeRecord = {
+  state: 'off',
+  failures: 0,
+  nextProbeAt: 0,
+  pasteGuard: false,
+};
 
 const STATES: readonly DesktopState[] = ['off', 'absent', 'not_running', 'incompatible', 'running'];
 
@@ -50,6 +60,7 @@ export function normalizeRecord(raw: unknown): NativeRecord {
     state: STATES.includes(r.state as DesktopState) ? (r.state as DesktopState) : 'off',
     failures: Math.floor(num(r.failures)),
     nextProbeAt: num(r.nextProbeAt),
+    pasteGuard: r.state === 'running' && r.pasteGuard === true,
   };
 }
 
@@ -71,18 +82,33 @@ export function classifyHello(reply: unknown): Exclude<DesktopState, 'off'> {
   return 'absent';
 }
 
+/** Whether a `policy.get` reply says the desktop confirms pastes of detected secrets. */
+export function readPasteGuard(reply: unknown): boolean {
+  if (!reply || typeof reply !== 'object') return false;
+  const r = reply as Record<string, unknown>;
+  const p = r.policy as Record<string, unknown> | undefined;
+  return r.ok === true && !!p && typeof p === 'object' && p.paste_guard_detected === true;
+}
+
 /** Record after a probe (or a failed send) that found `state`. */
-export function nextRecord(prev: NativeRecord, state: DesktopState, now: number): NativeRecord {
+export function nextRecord(
+  prev: NativeRecord,
+  state: DesktopState,
+  now: number,
+  pasteGuard = false,
+): NativeRecord {
   if (state === 'off') return { ...INITIAL_RECORD };
-  if (state === 'running') return { state, failures: 0, nextProbeAt: now + EXT_PROBE_RETRY_MAX_MS };
+  if (state === 'running') {
+    return { state, failures: 0, nextProbeAt: now + EXT_PROBE_RETRY_MAX_MS, pasteGuard };
+  }
   const failures = prev.failures + 1;
-  return { state, failures, nextProbeAt: now + retryDelay(failures) };
+  return { state, failures, nextProbeAt: now + retryDelay(failures), pasteGuard: false };
 }
 
 export type Severity = 'low' | 'medium' | 'high';
 export type VerdictAction = 'blocked' | 'warned' | 'confirm';
 
-/** What the extension already showed in the page; the desktop only logs it. */
+/** What the extension blocked or saw (no text). */
 export interface VerdictInfo {
   /** Rule id: a secret's `rule_id`, a reason id, or the record kind. */
   kind: string;
@@ -103,6 +129,7 @@ export function verdictMessage(
   v: VerdictInfo,
   host: string,
   id: number,
+  notify = false,
 ): Record<string, unknown> | null {
   const h = host.toLowerCase().replace(/\.$/, '');
   if (!RULE_ID.test(v.kind) || !HOST.test(h)) return null;
@@ -116,12 +143,14 @@ export function verdictMessage(
     severity: v.severity,
     origin_host: h,
     action: v.action,
+    // Only when set: older desktop builds treat a missing field as "log only".
+    ...(notify ? { notify: true } : {}),
   };
 }
 
 export interface NativeDeps {
-  /** Whether `nativeMessaging` is granted. */
-  hasPermission(): Promise<boolean>;
+  /** Whether linking is on (the user's setting, and `nativeMessaging` is granted). */
+  enabled(): Promise<boolean>;
   /** `runtime.sendNativeMessage(NMH_NAME, msg)`; rejects when there is no host. */
   send(msg: Record<string, unknown>): Promise<unknown>;
   load(): Promise<unknown>;
@@ -173,15 +202,28 @@ export class NativeLink {
       // No host / not allowed / host crashed: quiet downgrade (S9).
       state = 'absent';
     }
+    let pasteGuard = false;
+    if (state === 'running') {
+      try {
+        pasteGuard = readPasteGuard(
+          await this.deps.send({ v: NMH_PROTOCOL_VERSION, id: this.id(), op: 'policy.get' }),
+        );
+      } catch {
+        // Unknown policy: assume the desktop does not confirm pastes (the extension asks).
+      }
+    }
     // A forced probe that still fails restarts the backoff from the first step.
-    return this.store(force && state !== 'running' ? INITIAL_RECORD : prev, state);
+    return this.store(force && state !== 'running' ? INITIAL_RECORD : prev, state, pasteGuard);
   }
 
-  /** Sends a verdict when the desktop app is connected. Never throws; false if not sent. */
-  async sendVerdict(v: VerdictInfo, host: string): Promise<boolean> {
+  /**
+   * Sends a verdict when the desktop app is connected; `notify`: the desktop shows it (the page
+   * did not). Never throws; false if not sent.
+   */
+  async sendVerdict(v: VerdictInfo, host: string, notify = false): Promise<boolean> {
     const rec = await this.probe();
     if (rec.state !== 'running') return false;
-    const msg = verdictMessage(v, host, this.id());
+    const msg = verdictMessage(v, host, this.id(), notify);
     if (!msg) return false;
     try {
       const reply = (await this.deps.send(msg)) as Record<string, unknown> | null;
@@ -196,14 +238,18 @@ export class NativeLink {
 
   private async permitted(): Promise<boolean> {
     try {
-      return await this.deps.hasPermission();
+      return await this.deps.enabled();
     } catch {
       return false;
     }
   }
 
-  private async store(prev: NativeRecord, state: DesktopState): Promise<NativeRecord> {
-    const next = nextRecord(prev, state, this.deps.now());
+  private async store(
+    prev: NativeRecord,
+    state: DesktopState,
+    pasteGuard = prev.pasteGuard,
+  ): Promise<NativeRecord> {
+    const next = nextRecord(prev, state, this.deps.now(), pasteGuard);
     try {
       await this.deps.save(next);
     } catch {
