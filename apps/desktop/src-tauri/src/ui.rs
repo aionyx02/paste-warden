@@ -9,6 +9,8 @@ use std::sync::mpsc::{Sender, sync_channel};
 
 use paste_warden_i18n::Localizer;
 use paste_warden_platform::status::{ProtectionStatus, TrayState};
+use std::sync::Mutex;
+
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -296,8 +298,6 @@ pub fn show_window<R: Runtime>(app: &AppHandle<R>, label: &str) -> Option<Webvie
     Some(w)
 }
 
-/// Opens the settings window on the main thread (window creation off the
-/// main thread can deadlock on Windows).
 /// Wall-clock milliseconds since the Unix epoch (0 if the clock is before it).
 fn wall_ms() -> u64 {
     std::time::SystemTime::now()
@@ -306,7 +306,28 @@ fn wall_ms() -> u64 {
         .unwrap_or(0)
 }
 
+/// The section the tray asked for, until the settings page takes it. The
+/// window is created on first use, so the `navigate` event can arrive before
+/// the page listens; the page asks with `take_navigation` when it loads.
+#[derive(Default)]
+pub struct PendingNavigation(pub Mutex<Option<Section>>);
+
+impl PendingNavigation {
+    pub fn set(&self, section: Section) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(section);
+    }
+
+    pub fn take(&self) -> Option<Section> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).take()
+    }
+}
+
+/// Opens the settings window on the main thread (window creation off the
+/// main thread can deadlock on Windows).
 pub fn open_settings<R: Runtime>(app: &AppHandle<R>, section: Option<Section>) {
+    if let (Some(section), Some(pending)) = (section, app.try_state::<PendingNavigation>()) {
+        pending.set(section);
+    }
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
         if show_window(&handle, WINDOW_SETTINGS).is_some()
@@ -441,6 +462,21 @@ impl<R: Runtime> UiSink for TauriUi<R> {
             self.restore = available;
             self.refresh_tray();
         }
+    }
+}
+
+#[cfg(test)]
+mod navigation_tests {
+    use super::*;
+
+    #[test]
+    fn pending_navigation_is_taken_once() {
+        let p = PendingNavigation::default();
+        assert_eq!(p.take(), None);
+        p.set(Section::Secrets);
+        p.set(Section::RegisterSecret);
+        assert_eq!(p.take(), Some(Section::RegisterSecret));
+        assert_eq!(p.take(), None);
     }
 }
 

@@ -8,12 +8,13 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, Runtime, State};
 use zeroize::Zeroizing;
 
+use crate::model::Section;
 use crate::model::{
     CmdResult, CommandError, ConfirmPayload, LocalePref, RegisteredId, SecretInfo, SettingsPayload,
     StatusPayload, ThemePref,
 };
 use crate::notify_watch::{MissedNotice, MissedNotices, NotifyWatch};
-use crate::ui::{WINDOW_ONBOARDING, WorkerTx};
+use crate::ui::{PendingNavigation, WINDOW_ONBOARDING, WorkerTx};
 use crate::worker::{PasteChoice, Reply, UiCommand};
 
 /// How long a command waits for `pw-work`.
@@ -216,6 +217,13 @@ pub fn get_notification_state(watch: State<'_, NotifyWatch>) -> &'static str {
     watch.get().id()
 }
 
+/// The section the tray asked for (once): the settings page scrolls there
+/// when it loads, in case it missed the `navigate` event.
+#[tauri::command]
+pub fn take_navigation(pending: State<'_, PendingNavigation>) -> Option<Section> {
+    pending.take()
+}
+
 /// The latest notification Windows did not show (§4.8.5), if any.
 #[tauri::command]
 pub fn get_missed_notice(store: State<'_, MissedNotices>) -> Option<MissedNotice> {
@@ -285,6 +293,7 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         open_accessibility_settings,
         get_notification_state,
         open_notification_settings,
+        take_navigation,
         get_missed_notice,
         dismiss_missed_notice,
         debug_drop_hook,
@@ -314,6 +323,7 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         open_accessibility_settings,
         get_notification_state,
         open_notification_settings,
+        take_navigation,
         get_missed_notice,
         dismiss_missed_notice,
     ]

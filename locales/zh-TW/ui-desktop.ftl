@@ -60,6 +60,7 @@ ui-desktop-reauth-step-4 = 回到 PasteWarden，狀態幾秒內會更新。一�
 ## 設定頁
 ui-desktop-settings-title = 剪貼簿守門員設定
 ui-desktop-settings-subtitle = 所有檢查都在這台電腦上完成，剪貼簿內容不會送到任何地方。
+ui-desktop-nav-label = 設定目錄
 ui-desktop-section-status = 保護狀態
 ui-desktop-section-paste-guard = 貼上機密前先確認
 ui-desktop-section-paste-guard-desc = 剪貼簿裡有機密時，貼上前先讓你選擇取消、貼遮罩版或貼原文。

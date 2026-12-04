@@ -8,6 +8,7 @@ import { MissedNoticeBanner } from '../ui/MissedNotice';
 import { PlatformLimits, ScopeTable } from '../ui/ScopeTable';
 import { StatusCard } from '../ui/StatusCard';
 import { useProtectionStatus } from '../ui/useProtectionStatus';
+import { type PageSection, SideNav, useTrayNavigation } from './Nav';
 import { Allowlist, PasteGuardSwitches } from './PasteGuard';
 import { SecretsManager } from './Secrets';
 
@@ -44,14 +45,26 @@ export function App() {
   const t = useT();
   const { settings } = useSettings();
   const status = useProtectionStatus();
+  useTrayNavigation();
 
   useEffect(() => {
     document.title = t('ui-desktop-settings-title');
   }, [t]);
 
+  const labels: Record<PageSection, string> = {
+    status: t('ui-desktop-section-status'),
+    'paste-guard': t('ui-desktop-section-paste-guard'),
+    allowlist: t('ui-desktop-section-allowlist'),
+    secrets: t('ui-desktop-section-secrets'),
+    scope: t('ui-desktop-section-scope'),
+    limits: t('ui-desktop-section-limits', { platform: settings.platform }),
+    appearance: t('ui-desktop-section-appearance'),
+    about: t('ui-desktop-section-about'),
+  };
+
   return (
     <div className="min-h-screen bg-canvas text-fg">
-      <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
         <header className="flex items-center gap-3">
           <ShieldMark className="size-10" />
           <div>
@@ -59,52 +72,59 @@ export function App() {
             <p className="text-sm text-fg-muted">{t('ui-desktop-settings-subtitle')}</p>
           </div>
         </header>
-        <main className="mt-6 grid gap-5">
-          <MissedNoticeBanner />
-          <Section title={t('ui-desktop-section-status')}>
-            <StatusCard status={status} />
-          </Section>
-          <Section
-            title={t('ui-desktop-section-paste-guard')}
-            description={t('ui-desktop-section-paste-guard-desc')}
-          >
-            <PasteGuardSwitches />
-          </Section>
-          <Section
-            title={t('ui-desktop-section-allowlist')}
-            description={t('ui-desktop-section-allowlist-desc')}
-          >
-            <Allowlist />
-          </Section>
-          <Section
-            title={t('ui-desktop-section-secrets')}
-            description={t('ui-desktop-section-secrets-desc')}
-          >
-            <SecretsManager />
-          </Section>
-          <Section
-            id="scope"
-            title={t('ui-desktop-section-scope')}
-            description={t('ui-desktop-section-scope-desc')}
-          >
-            <ScopeTable platform={settings.platform} status={status} />
-          </Section>
-          <Section title={t('ui-desktop-section-limits', { platform: settings.platform })}>
-            <PlatformLimits platform={settings.platform} />
-          </Section>
-          <Section
-            title={t('ui-desktop-section-appearance')}
-            description={t('ui-desktop-section-appearance-desc')}
-          >
-            <div className="flex flex-wrap gap-6">
-              <LocaleSwitcher />
-              <ThemeSwitcher />
-            </div>
-          </Section>
-          <Section title={t('ui-desktop-section-about')}>
-            <About />
-          </Section>
-        </main>
+        <div className="mt-6 flex gap-6">
+          <SideNav labels={labels} />
+          <main className="grid min-w-0 flex-1 gap-5">
+            <MissedNoticeBanner />
+            <Section id="status" title={labels.status}>
+              <StatusCard status={status} />
+            </Section>
+            <Section
+              id="paste-guard"
+              title={labels['paste-guard']}
+              description={t('ui-desktop-section-paste-guard-desc')}
+            >
+              <PasteGuardSwitches />
+            </Section>
+            <Section
+              id="allowlist"
+              title={labels.allowlist}
+              description={t('ui-desktop-section-allowlist-desc')}
+            >
+              <Allowlist />
+            </Section>
+            <Section
+              id="secrets"
+              title={labels.secrets}
+              description={t('ui-desktop-section-secrets-desc')}
+            >
+              <SecretsManager />
+            </Section>
+            <Section
+              id="scope"
+              title={labels.scope}
+              description={t('ui-desktop-section-scope-desc')}
+            >
+              <ScopeTable platform={settings.platform} status={status} />
+            </Section>
+            <Section id="limits" title={labels.limits}>
+              <PlatformLimits platform={settings.platform} />
+            </Section>
+            <Section
+              id="appearance"
+              title={labels.appearance}
+              description={t('ui-desktop-section-appearance-desc')}
+            >
+              <div className="flex flex-wrap gap-6">
+                <LocaleSwitcher />
+                <ThemeSwitcher />
+              </div>
+            </Section>
+            <Section id="about" title={labels.about}>
+              <About />
+            </Section>
+          </main>
+        </div>
       </div>
     </div>
   );
