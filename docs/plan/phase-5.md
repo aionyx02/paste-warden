@@ -178,7 +178,7 @@ heldout 凍結：40 個種子、897 個變體（G0 783、G1 114；G1 只試 1 �
 
 ### 報表（`redteam report`）
 
-輸出到 `redteam/reports/<日期>/`：`report.json`（pydantic 模型）、`report.md`、`detection-fp.svg`（V1→V3 的偵測率與誤報率）、`rounds.svg`（每輪的攻擊成功率）、`techniques.svg`。SVG 產生淺色和深色兩份，文件網站的「開發者」區段依系統深淺色顯示。
+輸出到 `redteam/reports/<日期>/`：`report.json`（pydantic 模型）、`report.md`、`detection-fp.svg`（V1→V3 的偵測率與誤報率）、`rounds.svg`（每輪的攻擊成功率）、`techniques.svg`。SVG 產生淺色和深色兩份，文件網站的「開發者」區段依系統深淺色顯示。報表另出繁中版 `report.zh-TW.md`，圖表也有繁中版（`<name>-zh-tw.svg`、`<name>-zh-tw-dark.svg`）；兩種語言共用同一份資料和渲染邏輯，只有字串表不同，英文版輸出不變。
 
 ## 5.5 藍隊（`blue/`）
 
