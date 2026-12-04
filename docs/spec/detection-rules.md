@@ -1,5 +1,7 @@
 # PasteWarden 判斷準則（原 ClipGuard）
 
+> 英文版：[`detection-rules.en.md`](detection-rules.en.md)。本檔是正本；改規格時同一個 PR 也要改英文版（文件網站建置時會檢查兩份的章節編號一致）。
+
 > **說明**：本文件是 PasteWarden 偵測行為的規格。程式位置指向 Rust 模組（`crates/core/src/`）；行為的機器可驗證版本在 `corpus/`（`cargo run -p xtask -- corpus run`）。標成「舊版」的 Windows App、瀏覽器插件元件在 git 歷史中（Phase 0 刪除前的 commit），會在 Phase 3、4 重做。
 
 這份文件是 ClipGuard **偵測行為的規格**：什麼情況要攔截、提醒或放行，以及背後的理由。

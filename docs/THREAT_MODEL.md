@@ -1,6 +1,8 @@
 # PasteWarden 威脅模型
 
 > 版本：Phase 0 初版（2026-11）。每個 Phase 結束時檢查一次；新增功能或已知缺口時同步更新。
+>
+> 英文版：[`THREAT_MODEL.en.md`](THREAT_MODEL.en.md)。本檔是正本；更新時同一個 PR 也要改英文版。
 
 ## 1. 保護什麼
 

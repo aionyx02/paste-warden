@@ -13,7 +13,7 @@ PasteWarden 把剪貼簿當成信任邊界，雙向防守：
 |---|---|
 | `docs/plan/roadmap.md` | 架構、已定案的決策、各 Phase 範圍 |
 | `docs/plan/phase-N.md` | **目前 Phase 的規格就是合約**。要偏離規格時，同一個 PR 裡更新規格並寫明原因 |
-| `docs/spec/detection-rules.md` | 偵測行為的規格，P1–P7 原則和 §9 review 檢查清單照舊適用。改偵測行為前先改這份 |
+| `docs/spec/detection-rules.md` | 偵測行為的規格，P1–P7 原則和 §9 review 檢查清單照舊適用。改偵測行為前先改這份；英文版 `detection-rules.en.md`（還有 `THREAT_MODEL.en.md`）要在同一個 PR 同步，文件網站建置時會檢查兩份的章節編號一致 |
 
 ## 工作流程
 
