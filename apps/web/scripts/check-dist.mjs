@@ -9,7 +9,10 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
-const INITIAL_JS_BUDGET_GZ = 120 * 1024;
+// 2026-12-04: 120 → 128 KiB. packages/ui inlines every locales/*/ui*.ftl, desktop strings included,
+// so new desktop / extension text grows this page too. TODO after the 12/08 demo: let each app
+// pick its .ftl files instead of raising this again.
+const INITIAL_JS_BUDGET_GZ = 128 * 1024;
 const problems = [];
 
 const html = readFileSync(join(dist, 'index.html'), 'utf8');
