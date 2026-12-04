@@ -239,6 +239,7 @@ Ctrl+V 等（pw-hook callback，只讀 atomic）
 | Android | 2026-11-25 決定照 §4.9.5 先不做，發表版的平台表標成「尚未提供」 | 時間留給 Windows、macOS、Linux |
 | host 啟動失敗（2026-11-26 補） | 平台 host 啟動失敗或中途停止時，改用 `NullHost`：四個項目全部是 `Unavailable(HostFailed)`（`host-failed`），不讀也不寫剪貼簿，App 照常開著讓使用者看到原因、改設定。`HostFailed` 不算平台限制（`is_platform_limit` 是 false），所以系統匣顯示「失效」而不是「部分受限」 | 不能因為 host 起不來就整個 App 結束，也不能假裝還在保護 |
 | 清除全部機密（2026-11-26 補） | 設定頁的「清除全部登記的機密」按鈕呼叫 `forget_secrets`：只刪 `secrets.json`（keyring 的金鑰保留），再重新載入；金鑰已經不見時，重新載入會建立新的金鑰。這是 `KeyMissing` 唯一的出路。按鈕按下後要再確認一次才執行 | §5.1 禁止自動重建金鑰 |
+| 設定頁的導覽（2026-12-04 補） | 左側欄列出所有區塊，點了捲動過去並移動焦點，捲動時標示目前的區塊（視窗窄於 640 px 時隱藏、改回單欄）。系統匣的「登記機密…」「管理已登記的機密…」「允許清單…」「設定…」打開設定頁後會捲到對應位置，並短暫加外框；「登記機密…」和「允許清單…」直接把游標放進輸入框。設定視窗第一次打開時才建立，`navigate` 事件可能比頁面先到，所以 Rust 另外記住要去的區塊，頁面載入時用 `take_navigation` 取一次 | 原本 `navigate` 事件沒有頁面在聽，組員實測要自己找區塊 |
 | 打包設定（2026-11-26 補） | `tauri.conf.json` 不含 NMH；正式打包用 `cargo tauri build --config src-tauri/tauri.release.conf.json`，它在 `beforeBuildCommand` 多跑 `scripts/build-nmh.mjs`，並把 `binaries/paste-warden-nmh` 設成 `externalBin`，放在 App 執行檔旁邊。desktop CI job 也用這份設定 | `cargo tauri dev` 和一般 `cargo test` 不必先建置 NMH；externalBin 的檔案不存在時 Tauri 會直接建置失敗 |
 
 ## 4.6 測試

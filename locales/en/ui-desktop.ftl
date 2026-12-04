@@ -58,6 +58,7 @@ ui-desktop-reauth-step-4 = Come back to PasteWarden; the status updates within a
 ## Settings
 ui-desktop-settings-title = PasteWarden settings
 ui-desktop-settings-subtitle = Every check runs on this computer. Clipboard content is never sent anywhere.
+ui-desktop-nav-label = Settings sections
 ui-desktop-section-status = Protection status
 ui-desktop-section-paste-guard = Confirm before pasting secrets
 ui-desktop-section-paste-guard-desc = When the clipboard holds a secret, choose to cancel, paste a masked version, or paste the original before it goes anywhere.

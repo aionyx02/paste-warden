@@ -55,6 +55,10 @@ export const NOTIFICATION_STATES = [
 ] as const;
 export type NotificationState = (typeof NOTIFICATION_STATES)[number];
 
+/** `Section` in apps/desktop/src-tauri/src/model.rs: where the tray points the settings window. */
+export const TRAY_SECTIONS = ['general', 'register-secret', 'secrets', 'allowlist'] as const;
+export type TraySection = (typeof TRAY_SECTIONS)[number];
+
 export type LocaleSetting = 'system' | 'zh-TW' | 'en';
 export type ThemeSetting = 'system' | 'light' | 'dark';
 export type Platform = 'windows' | 'macos' | 'linux';
@@ -131,6 +135,7 @@ export const ipc = {
   openAccessibilitySettings: () => invoke<void>('open_accessibility_settings'),
   getNotificationState: () => invoke<string>('get_notification_state'),
   openNotificationSettings: () => invoke<void>('open_notification_settings'),
+  takeNavigation: () => invoke<string | null>('take_navigation'),
   registerSecret: (secret: string, confirm: string, label: string) =>
     invoke<{ id: string }>('register_secret', { secret, confirm, label }),
   listSecrets: () => invoke<RegisteredSecret[]>('list_secrets'),
@@ -145,6 +150,8 @@ export const events = {
     listen<ProtectionStatus>('protection-status', (e) => cb(e.payload)),
   settingsChanged: (cb: (s: DesktopSettings) => void): Promise<UnlistenFn> =>
     listen<DesktopSettings>('settings-changed', (e) => cb(e.payload)),
+  navigate: (cb: (p: { section?: unknown }) => void): Promise<UnlistenFn> =>
+    listen<{ section?: unknown }>('navigate', (e) => cb(e.payload)),
   notificationState: (cb: (s: string) => void): Promise<UnlistenFn> =>
     listen<string>('notification-state', (e) => cb(e.payload)),
   pasteConfirm: (cb: (r: PasteConfirmRequest) => void): Promise<UnlistenFn> =>

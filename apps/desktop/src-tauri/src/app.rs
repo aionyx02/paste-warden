@@ -306,6 +306,7 @@ fn setup<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn std::error::Error
     };
     diag!("host started: {}", status_line(&host.status()));
     app.manage(WorkerTx(tx));
+    app.manage(crate::ui::PendingNavigation::default());
     // §4.8.5: before `pw-work` starts, so `TauriUi::notify` can read it.
     let notify_watch = NotifyWatch::default();
     app.manage(notify_watch.clone());

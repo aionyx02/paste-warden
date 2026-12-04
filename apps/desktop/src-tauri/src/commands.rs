@@ -8,12 +8,13 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, Runtime, State};
 use zeroize::Zeroizing;
 
+use crate::model::Section;
 use crate::model::{
     CmdResult, CommandError, ConfirmPayload, LocalePref, RegisteredId, SecretInfo, SettingsPayload,
     StatusPayload, ThemePref,
 };
 use crate::notify_watch::NotifyWatch;
-use crate::ui::{WINDOW_ONBOARDING, WorkerTx};
+use crate::ui::{PendingNavigation, WINDOW_ONBOARDING, WorkerTx};
 use crate::worker::{PasteChoice, Reply, UiCommand};
 
 /// How long a command waits for `pw-work`.
@@ -216,6 +217,13 @@ pub fn get_notification_state(watch: State<'_, NotifyWatch>) -> &'static str {
     watch.get().id()
 }
 
+/// The section the tray asked for (once): the settings page scrolls there
+/// when it loads, in case it missed the `navigate` event.
+#[tauri::command]
+pub fn take_navigation(pending: State<'_, PendingNavigation>) -> Option<Section> {
+    pending.take()
+}
+
 /// Opens Settings → System → Notifications (Windows).
 #[tauri::command]
 pub fn open_notification_settings() -> CmdResult<()> {
@@ -273,6 +281,7 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         open_accessibility_settings,
         get_notification_state,
         open_notification_settings,
+        take_navigation,
         debug_drop_hook,
         debug_restore_hook,
     ]
@@ -300,5 +309,6 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         open_accessibility_settings,
         get_notification_state,
         open_notification_settings,
+        take_navigation,
     ]
 }

@@ -63,7 +63,13 @@ export function RegisterSecretForm({ onRegistered }: { onRegistered: () => void 
   };
 
   return (
-    <form onSubmit={submit} className="grid gap-3" autoComplete="off" noValidate>
+    <form
+      id="register-secret"
+      onSubmit={submit}
+      className="grid scroll-mt-6 gap-3 rounded-lg"
+      autoComplete="off"
+      noValidate
+    >
       <div>
         <label htmlFor={`${id}-secret`} className="mb-1 block text-xs font-medium text-fg-muted">
           {t('ui-desktop-secrets-secret')}
@@ -239,7 +245,7 @@ export function SecretsManager() {
   return (
     <div className="grid gap-5">
       <RegisterSecretForm onRegistered={refresh} />
-      <div>
+      <div id="secrets-list" className="scroll-mt-6">
         <h3 className="text-sm font-semibold">{t('ui-desktop-secrets-list')}</h3>
         {loadError ? (
           <p role="alert" className="mt-2 text-sm text-quarantine">
