@@ -132,7 +132,7 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 - 模仿 ClickFix 的假「我不是機器人」驗證頁：按下驗證後，用 `navigator.clipboard.writeText` 寫入一段指令，再顯示「按 Win+R、Ctrl+V、Enter」的說明。
 - **指令無害**：下載 `https://example.invalid/…`（保留網域，解析不到），失敗後什麼都不做；macOS／Linux 版同理。指令照 CLAUDE.md 用片段（parts）存放、執行時才組合，避免被 Defender 隔離。
 - **只在 localhost 和指定的託管網址執行**：頁面檢查 `location.hostname`，只有 `localhost`／`127.0.0.1`／`[::1]` 和託管網址 `paste-warden-demo-target.pages.dev`（完全相符，寫成一個具名常數）才寫剪貼簿；其他網址（含 Pages 的預覽子網域、任何鏡像或複製）只顯示說明、不寫剪貼簿。
-- **託管**（2026-12-04 修訂）：部署到**獨立的** Cloudflare Pages 專案 `paste-warden-demo-target`（`https://paste-warden-demo-target.pages.dev/`，免費方案），**不放在產品的 GitHub Pages 網站底下**，也不放在競技場網域。部署指令 `pnpm --filter demo-fake-captcha deploy`（`wrangler pages deploy public --project-name paste-warden-demo-target --branch main`），由人工執行，CI 不自動部署。本機備案照舊：`pnpm --filter demo-fake-captcha serve`。
+- **託管**（2026-12-04 修訂）：部署到**獨立的** Cloudflare Pages 專案 `paste-warden-demo-target`（`https://paste-warden-demo-target.pages.dev/`，免費方案），**不放在產品的 GitHub Pages 網站底下**，也不放在競技場網域。部署指令 `pnpm --filter demo-fake-captcha run deploy`（要加 `run`，`pnpm deploy` 是 pnpm 的內建指令；`wrangler pages deploy public --project-name paste-warden-demo-target --branch main`），由人工執行，CI 不自動部署。本機備案照舊：`pnpm --filter demo-fake-captcha serve`。
 - **一看就是示範**：頁尾一直顯示「PasteWarden 示範靶頁、指令無害」；`<title>`、`<meta name="description">` 都寫明是 PasteWarden 示範靶頁；`<meta name="robots" content="noindex, nofollow">`，託管版另加 `X-Robots-Tag`。不模仿任何真實廠商。
 - **託管版的回應標頭**寫在 `public/_headers`：CSP（`script-src 'self'`、不允許 inline、`frame-ancestors 'none'`）、`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer`、`Permissions-Policy`（只開 `clipboard-write=(self)`）。
 - 每個平台各一個變體（Windows：Win+R；macOS：終端機；Linux：終端機）。
