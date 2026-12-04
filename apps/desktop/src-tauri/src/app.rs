@@ -265,13 +265,28 @@ fn register_foreground_observer() {
     }
 }
 
-/// Stops `pw-work` (which removes the hook first), then exits.
-pub fn quit<R: Runtime>(app: &AppHandle<R>) {
+/// Stops `pw-work`, which removes the hook first.
+fn stop_worker<R: Runtime>(app: &AppHandle<R>) {
     let (reply, rx) = sync_channel(1);
     if app.state::<WorkerTx>().send(UiCommand::Shutdown(reply)) {
         let _ = rx.recv_timeout(Duration::from_millis(SHUTDOWN_TIMEOUT_MS));
     }
+}
+
+/// Stops `pw-work` (which removes the hook first), then exits.
+pub fn quit<R: Runtime>(app: &AppHandle<R>) {
+    stop_worker(app);
     app.exit(0);
+}
+
+/// Same shutdown as [`quit`], then starts a fresh process (§4.4: the way out
+/// when the paste hook does not come back). Tauri releases the
+/// single-instance lock in `cleanup_before_exit`, before it spawns the new
+/// process, so the new one is not taken for a second instance.
+pub fn restart<R: Runtime>(app: &AppHandle<R>) {
+    diag!("restart requested");
+    stop_worker(app);
+    app.restart();
 }
 
 fn setup<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn std::error::Error>> {

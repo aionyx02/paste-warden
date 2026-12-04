@@ -78,6 +78,7 @@ fn each_window_gets_only_its_commands() {
             _ => {
                 assert!(!has("allow-paste-choice"));
                 assert!(has("allow-forget-secrets"));
+                assert!(has("allow-quit") && has("allow-restart"));
             }
         }
     }
@@ -110,6 +111,7 @@ fn native_ids_are_translated() {
         "ui-desktop-tray-strict-detected",
         "ui-desktop-tray-allowlist",
         "ui-desktop-tray-settings",
+        "ui-desktop-tray-restart",
         "ui-desktop-tray-quit",
         "ui-desktop-toast-quarantine-title",
         "ui-desktop-toast-quarantine-head",
@@ -130,6 +132,8 @@ fn native_ids_are_translated() {
         "ui-desktop-toast-elevated-unprotected",
         "ui-desktop-toast-secure-input-title",
         "ui-desktop-toast-secure-input-unprotected",
+        "ui-desktop-toast-hook-lost-title",
+        "ui-desktop-toast-hook-lost-body",
         "ui-desktop-toast-not-pasted-title",
         "ui-desktop-toast-paste-timeout",
         "ui-desktop-toast-cannot-read",

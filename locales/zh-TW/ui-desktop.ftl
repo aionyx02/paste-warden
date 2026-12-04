@@ -5,6 +5,7 @@
 ## 共用
 ui-desktop-cancel = 取消
 ui-desktop-quit = 結束 PasteWarden
+ui-desktop-restart = 重新啟動 PasteWarden
 ui-desktop-error-generic = 發生錯誤，請再試一次。
 ui-desktop-open-accessibility = 打開「輔助使用」設定
 
@@ -32,7 +33,7 @@ ui-desktop-state-unavailable = 無法使用
 ui-desktop-status-unknown = 這項保護目前受到限制。
 
 # 每個 Reason 一則（crates/platform/src/status.rs、§4.9.4）
-ui-desktop-status-hook-lost = 貼上保護暫時失效：PasteWarden 收不到鍵盤事件，正在嘗試恢復。這段期間貼上機密不會先問你。
+ui-desktop-status-hook-lost = 貼上保護暫時失效：PasteWarden 收不到鍵盤事件，正在嘗試恢復。這段期間貼上機密不會先問你。一直沒有恢復的話，可以按「重新啟動 PasteWarden」。
 ui-desktop-status-elevated-foreground = 目前的視窗以系統管理員身分執行，PasteWarden 攔不到這裡的貼上。惡意指令仍然會在複製時清掉。
 ui-desktop-status-disabled-in-settings = 你在設定裡關掉了這項保護。
 ui-desktop-status-secure-input = 有 App 開啟了安全輸入（例如密碼欄位或終端機的「安全鍵盤輸入」），這段期間攔不到貼上。

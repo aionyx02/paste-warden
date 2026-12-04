@@ -152,6 +152,7 @@ export const ipc = {
   forgetSecrets: () => invoke<void>('forget_secrets'),
   pasteChoice: (choice: PasteChoice) => invoke<void>('paste_choice', { choice }),
   quit: () => invoke<void>('quit'),
+  restart: () => invoke<void>('restart'),
 };
 
 export const events = {

@@ -525,6 +525,112 @@ fn status_overlays_probe_elevated_and_settings() {
     );
 }
 
+fn hook_lost_notices(r: &Rig) -> usize {
+    r.ui.titles()
+        .iter()
+        .filter(|t| *t == "ui-desktop-toast-hook-lost-title")
+        .count()
+}
+
+/// Fails two probes in a row from `t` (sent at `t`, missed a second later,
+/// then again 30 s on) → HookLost.
+fn lose_hook(r: &mut Rig, t: u64) {
+    r.at(t);
+    r.at(t + 1_000);
+    r.at(t + 31_000);
+    r.at(t + 32_000);
+}
+
+#[test]
+fn hook_lost_notifies_once_per_episode() {
+    let mut r = rig();
+    r.register(FAKE_SECRET).unwrap();
+    lose_hook(&mut r, 30_000);
+    assert_eq!(
+        r.ui.r().statuses.last().unwrap().intercept,
+        Capability::Degraded(Reason::HookLost)
+    );
+    assert_eq!(hook_lost_notices(&r), 1);
+    // Still lost through more failed probes, and while an elevated window
+    // is in front: no second notice.
+    lose_hook(&mut r, 92_000);
+    r.ev(HostEvent::Foreground(ForegroundInfo {
+        window: 3,
+        root: 3,
+        elevated: true,
+        ..Default::default()
+    }));
+    r.ev(HostEvent::Foreground(ForegroundInfo {
+        window: 4,
+        root: 4,
+        ..Default::default()
+    }));
+    r.at(200_000);
+    assert_eq!(hook_lost_notices(&r), 1);
+    // Recovers, then is lost again: a new episode, a new notice.
+    let mut t = 200_000;
+    let sent = r.host.st().checks;
+    while r.host.st().checks == sent {
+        t += 1_000;
+        r.at(t);
+    }
+    r.ev(HostEvent::ProbeAnswered);
+    assert!(r.ui.r().statuses.last().unwrap().intercept.is_active());
+    while r.ui.r().statuses.last().unwrap().intercept.is_active() {
+        assert!(t < 1_000_000, "the hook never counted as lost again");
+        t += 1_000;
+        r.at(t);
+    }
+    assert_eq!(
+        r.ui.r().statuses.last().unwrap().intercept,
+        Capability::Degraded(Reason::HookLost)
+    );
+    assert_eq!(hook_lost_notices(&r), 2);
+}
+
+#[test]
+fn hook_missing_at_start_notifies_once() {
+    let host = FakeHost::new();
+    host.st().status.intercept = Capability::Unavailable(Reason::HookLost);
+    let ui = FakeUi::default();
+    let mut p = MemoryPersistence::new([7u8; 32]);
+    p.settings.last_version = Some("test".into());
+    p.paste_guard.intercept_detected = true;
+    let boot = Boot::load(&mut p, "test");
+    let cfg = WorkerConfig {
+        rules: windows_rules(),
+        platform: Platform::Windows,
+        own_ids: vec!["paste-warden-desktop".into()],
+        system_locale: "en",
+    };
+    let mut w = Worker::new(boot, host, Box::new(ui.clone()), Box::new(p), None, cfg, 0);
+    assert_eq!(
+        ui.r().statuses.last().unwrap().intercept,
+        Capability::Unavailable(Reason::HookLost)
+    );
+    w.tick(1_000);
+    w.tick(60_000);
+    let n = ui
+        .titles()
+        .iter()
+        .filter(|t| *t == "ui-desktop-toast-hook-lost-title")
+        .count();
+    assert_eq!(n, 1);
+}
+
+#[test]
+fn hook_lost_is_quiet_when_interception_is_off() {
+    let mut r = rig();
+    // Nothing registered and strict mode for detected data off: no hook.
+    r.host.st().status.intercept = Capability::Unavailable(Reason::HookLost);
+    r.at(1_000);
+    assert_eq!(
+        r.ui.r().statuses.last().unwrap().intercept,
+        Capability::Unavailable(Reason::DisabledInSettings)
+    );
+    assert_eq!(hook_lost_notices(&r), 0);
+}
+
 #[test]
 fn probe_pauses_while_locked() {
     let mut r = rig();
