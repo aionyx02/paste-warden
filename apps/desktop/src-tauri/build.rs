@@ -19,6 +19,7 @@ const COMMANDS: &[&str] = &[
     "paste_choice",
     "restore",
     "quit",
+    "restart",
     "open_accessibility_settings",
     // Registered only in debug builds (§4.8.4 item 6).
     "debug_drop_hook",

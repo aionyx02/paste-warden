@@ -13,6 +13,7 @@ ui-desktop-tray-strict-registered = Intercept registered secrets
 ui-desktop-tray-strict-detected = Also intercept personal data and API keys
 ui-desktop-tray-allowlist = Allowlist…
 ui-desktop-tray-settings = Settings…
+ui-desktop-tray-restart = Restart PasteWarden
 ui-desktop-tray-quit = Quit
 
 ## Notifications. Notifications cannot be clicked; restore is in the tray menu.
@@ -62,6 +63,8 @@ ui-desktop-toast-elevated-title = PasteWarden can't confirm pastes here
 ui-desktop-toast-elevated-unprotected = This window runs as administrator, so PasteWarden can't intercept pastes into it. The clipboard holds: { $kind }.
 ui-desktop-toast-secure-input-title = PasteWarden can't confirm pastes right now
 ui-desktop-toast-secure-input-unprotected = An app turned on secure input, so PasteWarden can't intercept pastes. The clipboard holds: { $kind }.
+ui-desktop-toast-hook-lost-title = Paste protection has stopped for now
+ui-desktop-toast-hook-lost-body = PasteWarden is not receiving keyboard events and is trying to recover. If it doesn't, choose “Restart PasteWarden” from the tray menu.
 ui-desktop-toast-not-pasted-title = Not pasted
 ui-desktop-toast-paste-timeout = Checking the clipboard took too long, so nothing was pasted. Please paste again.
 ui-desktop-toast-cannot-read = Couldn't read the clipboard. Please copy it again.

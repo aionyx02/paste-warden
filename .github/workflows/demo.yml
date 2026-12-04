@@ -2,7 +2,8 @@ name: demo
 
 # demo/fake-captcha (docs/plan/phase-6.md §6.3): the harmless ClickFix target page. Checks that
 # every command it copies is quarantined by the engine, that the local server serves only the
-# page, and, in a real browser, that it writes the clipboard on localhost and never elsewhere.
+# page, and, in a real browser, that it writes the clipboard on localhost and on its one hosted
+# copy (paste-warden-demo-target.pages.dev) and never elsewhere. Deploying is manual.
 # The source scan for complete malicious commands is part of `xtask corpus lint` (ci.yml).
 
 on:
@@ -66,7 +67,7 @@ jobs:
         run: pnpm --filter demo-fake-captcha lint
       - name: commands are quarantined; server serves only the page
         run: pnpm --filter demo-fake-captcha test
-      - name: browser (clipboard only on localhost; language and theme)
+      - name: browser (clipboard only on localhost and the hosted copy; language and theme)
         run: |
           pnpm --filter demo-fake-captcha exec playwright install --with-deps chromium
           pnpm --filter demo-fake-captcha test:browser

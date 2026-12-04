@@ -51,6 +51,7 @@ mod item {
     pub const STRICT_DETECTED: &str = "strict-detected";
     pub const ALLOWLIST: &str = "allowlist";
     pub const SETTINGS: &str = "settings";
+    pub const RESTART: &str = "restart";
     pub const QUIT: &str = "quit";
 }
 
@@ -207,6 +208,13 @@ fn build_menu<R: Runtime>(
         true,
         None::<&str>,
     )?;
+    let restart = MenuItem::with_id(
+        app,
+        item::RESTART,
+        t(loc, "ui-desktop-tray-restart"),
+        true,
+        None::<&str>,
+    )?;
     let quit = MenuItem::with_id(
         app,
         item::QUIT,
@@ -225,6 +233,7 @@ fn build_menu<R: Runtime>(
             &paste_menu,
             &PredefinedMenuItem::separator(app)?,
             &settings,
+            &restart,
             &quit,
         ],
     )
@@ -269,6 +278,7 @@ fn on_menu<R: Runtime>(app: &AppHandle<R>, id: &str) {
         item::STRICT_DETECTED => {
             tx.send(UiCommand::TogglePasteGuard { registered: false });
         }
+        item::RESTART => crate::app::restart(app),
         item::QUIT => crate::app::quit(app),
         _ => {}
     }

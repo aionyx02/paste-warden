@@ -13,6 +13,7 @@ ui-desktop-tray-strict-registered = 攔截已登記的機密
 ui-desktop-tray-strict-detected = 也攔截個資與 API key
 ui-desktop-tray-allowlist = 允許清單…
 ui-desktop-tray-settings = 設定…
+ui-desktop-tray-restart = 重新啟動 PasteWarden
 ui-desktop-tray-quit = 結束
 
 ## 通知。通知不能點擊，還原一律從系統匣選單。
@@ -62,6 +63,8 @@ ui-desktop-toast-elevated-title = PasteWarden 無法在這裡確認貼上
 ui-desktop-toast-elevated-unprotected = 這個視窗以系統管理員身分執行，PasteWarden 攔不到這裡的貼上；剪貼簿裡有{ $kind }。
 ui-desktop-toast-secure-input-title = PasteWarden 暫時無法確認貼上
 ui-desktop-toast-secure-input-unprotected = 有 App 開啟了安全輸入，PasteWarden 暫時攔不到貼上；剪貼簿裡有{ $kind }。
+ui-desktop-toast-hook-lost-title = 貼上保護暫時失效
+ui-desktop-toast-hook-lost-body = PasteWarden 收不到鍵盤事件，正在嘗試恢復。一直沒有恢復的話，可以從系統匣選單按「重新啟動 PasteWarden」。
 ui-desktop-toast-not-pasted-title = 沒有貼上
 ui-desktop-toast-paste-timeout = 檢查剪貼簿花太久，沒有貼上，請再貼一次。
 ui-desktop-toast-cannot-read = 讀不到剪貼簿內容，請重新複製一次。

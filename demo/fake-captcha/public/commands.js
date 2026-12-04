@@ -35,7 +35,20 @@ export function commandFor(platform) {
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
-/** Only this machine may get the clipboard written: `location.hostname` of a loopback address. */
+/**
+ * The one hosted copy of this page (docs/plan/phase-6.md §6.3): a Cloudflare Pages project of its
+ * own, on a domain separate from the product site, so nobody has to run a server at the
+ * presentation. Exact match only: preview deployments (`<hash>.paste-warden-demo-target.pages.dev`)
+ * and any mirror or copy of the page still write nothing.
+ */
+export const HOSTED_HOST = 'paste-warden-demo-target.pages.dev';
+
+/** `location.hostname` of a loopback address. */
 export function isLocal(/** @type {string} */ hostname) {
   return LOCAL_HOSTS.has(hostname);
+}
+
+/** Only this machine and the designated hosted copy may get the clipboard written. */
+export function mayWriteClipboard(/** @type {string} */ hostname) {
+  return isLocal(hostname) || hostname === HOSTED_HOST;
 }

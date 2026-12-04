@@ -5,6 +5,7 @@
 ## Shared
 ui-desktop-cancel = Cancel
 ui-desktop-quit = Quit PasteWarden
+ui-desktop-restart = Restart PasteWarden
 ui-desktop-error-generic = Something went wrong. Please try again.
 ui-desktop-open-accessibility = Open Accessibility settings
 
@@ -32,7 +33,7 @@ ui-desktop-state-unavailable = Unavailable
 ui-desktop-status-unknown = This protection is limited right now.
 
 # One per Reason (crates/platform/src/status.rs, §4.9.4)
-ui-desktop-status-hook-lost = Paste protection has stopped for now: PasteWarden is not receiving keyboard events and is trying to recover. Until then, pasting a secret will not ask you first.
+ui-desktop-status-hook-lost = Paste protection has stopped for now: PasteWarden is not receiving keyboard events and is trying to recover. Until then, pasting a secret will not ask you first. If it doesn't recover, click “Restart PasteWarden”.
 ui-desktop-status-elevated-foreground = The current window runs as administrator, so PasteWarden can't intercept pastes there. Malicious commands are still cleared when copied.
 ui-desktop-status-disabled-in-settings = You turned this protection off in settings.
 ui-desktop-status-secure-input = An app has turned on Secure Input (a password field, or Terminal's Secure Keyboard Entry), so pastes can't be intercepted for now.

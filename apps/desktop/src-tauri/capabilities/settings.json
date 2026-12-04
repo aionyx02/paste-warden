@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "settings",
-  "description": "Settings window: status, preferences, paste guard, registered secrets, restore, quit.",
+  "description": "Settings window: status, preferences, paste guard, registered secrets, restore, quit, restart.",
   "windows": ["settings"],
   "permissions": [
     "core:event:default",
@@ -21,6 +21,7 @@
     "allow-forget-secrets",
     "allow-restore",
     "allow-quit",
+    "allow-restart",
     "allow-open-accessibility-settings",
     "allow-debug-drop-hook",
     "allow-debug-restore-hook"

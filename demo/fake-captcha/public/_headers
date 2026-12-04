@@ -1,0 +1,11 @@
+# Cloudflare Pages response headers for the hosted copy (docs/plan/phase-6.md §6.3): the same
+# policy as the <meta> CSP in index.html, plus what a meta tag cannot set. Not served by
+# serve.mjs (it is not in its file list).
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: clipboard-write=(self), clipboard-read=(), camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
