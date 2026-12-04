@@ -3,6 +3,7 @@
 import {
   LOCALE_STORAGE_KEY,
   LocaleProvider,
+  mirrorThemeMode,
   type PreferenceStore,
   THEME_STORAGE_KEY,
   ThemeProvider,
@@ -47,6 +48,9 @@ function SettingsRoot({ initial, children }: { initial: ExtSettings; children: R
     browser.storage.onChanged.addListener(listener);
     return () => browser.storage.onChanged.removeListener(listener);
   }, []);
+
+  // For theme-boot.js: the popup / options page paints in this theme before storage answers.
+  useEffect(() => mirrorThemeMode(settings.theme), [settings.theme]);
 
   // The theme / locale providers persist through this store into the same settings object.
   const store = useMemo<PreferenceStore>(

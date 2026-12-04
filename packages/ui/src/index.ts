@@ -16,6 +16,7 @@ export {
 export type * from './report';
 export { localPreferenceStore, type PreferenceStore } from './storage';
 export {
+  mirrorThemeMode,
   type ResolvedTheme,
   THEME_STORAGE_KEY,
   type ThemeMode,
