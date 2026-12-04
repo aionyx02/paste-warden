@@ -15,6 +15,8 @@ Pages can put content on your clipboard with `navigator.clipboard.writeText`, `d
 
 Every frame is checked, including iframes embedded in the page.
 
+The same applies when you select text on a page yourself and press Ctrl+C: if the selection is a malicious command, it is replaced with the same notice and the warning appears, with the same "allow once". Fake verification pages sometimes show the command and ask you to copy it yourself; this catches that too. Content at the "Caution" level doesn't interrupt you.
+
 ## Onion view
 
 Attack commands often hide behind several layers of obfuscation: `^` escapes, backticks, string concatenation, Base64, `-EncodedCommand`… The onion view lists the result of each layer in order; the innermost one is what would actually run. Any secrets inside are masked first.

@@ -86,7 +86,9 @@ export class Guard {
   attach(): void {
     const { win } = this.env;
     const onCopy = (e: Event) => {
-      if (e.isTrusted) this.copied(selectionText(win));
+      if (!e.isTrusted) return;
+      this.copied(selectionText(win));
+      if (e.type === 'copy') this.onUserCopy(e as ClipboardEvent);
     };
     const onInput = (e: Event) => {
       if (!e.isTrusted) return;
@@ -99,6 +101,30 @@ export class Guard {
     win.addEventListener('pointerdown', onInput, true);
     win.addEventListener('keydown', onInput, true);
     win.addEventListener('paste', (e) => this.onPaste(e as ClipboardEvent), true);
+  }
+
+  /**
+   * The user's own copy (Ctrl+C, the context menu) of a malicious command is blocked like a page
+   * write: a ClickFix page can show the command and ask the user to select and copy it, and the
+   * extension alone must stop that too (CLAUDE.md: each one works fully on its own). Quarantine
+   * only: a suspicious selection is the user's own business, so no warning. Same notice, dialog
+   * and "allow once" as a page write; the same text within DEDUPE_MS (the page's own
+   * `execCommand('copy')` seen by MAIN) is decided once. Cut is left alone: preventing it would
+   * also keep the text in place. Never throws.
+   */
+  onUserCopy(event: ClipboardEvent): void {
+    try {
+      if (!event.isTrusted || event.defaultPrevented || !event.clipboardData) return;
+      const selection = selectionText(this.env.win);
+      if (!selection.trim()) return;
+      // Not first: with no engine yet there is nothing to wait on; the copy goes through.
+      const reply = this.decide({ via: 'execCommand', text: selection }, false, false);
+      if (reply.v !== 'block') return;
+      event.clipboardData.setData('text/plain', reply.notice);
+      event.preventDefault();
+    } catch (err) {
+      console.warn('[PasteWarden] copy check failed:', (err as Error)?.name ?? 'Error');
+    }
   }
 
   /** The user copied `selection` (a trusted copy / cut event). */
@@ -158,7 +184,8 @@ export class Guard {
     }
   }
 
-  private decide(req: WriteRequest, first: boolean): Reply {
+  /** `warn`: also show the non-blocking notice (page writes; not the user's own copy). */
+  private decide(req: WriteRequest, first: boolean, warn = true): Reply {
     const s = this.env.settings();
     if (!this.active(s) || (!s.guardWrites && !s.pastejack && !s.detect_hidden_chars)) {
       return { v: 'allow' };
@@ -226,7 +253,7 @@ export class Guard {
           }
         }
       }
-      if (reasons.length > 0) {
+      if (warn && reasons.length > 0) {
         this.stats.warned++;
         this.env.record(this.recordOf(kind, ''), {
           kind:
