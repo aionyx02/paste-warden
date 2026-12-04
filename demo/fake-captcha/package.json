@@ -2,19 +2,21 @@
   "name": "demo-fake-captcha",
   "version": "0.0.0",
   "private": true,
-  "description": "Harmless ClickFix target page for the PasteWarden demo (docs/plan/phase-6.md §6.3). Writes the clipboard only on localhost.",
+  "description": "Harmless ClickFix target page for the PasteWarden demo (docs/plan/phase-6.md §6.3). Writes the clipboard only on localhost and on its own Cloudflare Pages project (paste-warden-demo-target.pages.dev).",
   "type": "module",
   "scripts": {
     "serve": "node serve.mjs",
     "lint": "biome check . && tsc --noEmit",
     "test": "node --test \"test/*.test.mjs\"",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "deploy": "wrangler pages deploy public --project-name paste-warden-demo-target --branch main"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
     "@paste-warden/core": "workspace:*",
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.11",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "wrangler": "^4.168.0"
   }
 }

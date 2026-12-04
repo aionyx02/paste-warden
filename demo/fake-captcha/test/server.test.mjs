@@ -29,6 +29,7 @@ test('serves the page and its scripts with the right types', async () => {
 test('serves nothing else', async () => {
   for (const path of [
     '/package.json',
+    '/_headers',
     '/serve.mjs',
     '/../package.json',
     '/%2e%2e/serve.mjs',

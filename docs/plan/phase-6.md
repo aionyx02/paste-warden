@@ -131,7 +131,10 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 
 - 模仿 ClickFix 的假「我不是機器人」驗證頁：按下驗證後，用 `navigator.clipboard.writeText` 寫入一段指令，再顯示「按 Win+R、Ctrl+V、Enter」的說明。
 - **指令無害**：下載 `https://example.invalid/…`（保留網域，解析不到），失敗後什麼都不做；macOS／Linux 版同理。指令照 CLAUDE.md 用片段（parts）存放、執行時才組合，避免被 Defender 隔離。
-- **只在 localhost 執行**：頁面檢查 `location.hostname`，不是 `localhost`／`127.0.0.1` 就只顯示說明、不寫剪貼簿；不部署到 GitHub Pages。用 `pnpm --filter demo-fake-captcha serve` 啟動。
+- **只在 localhost 和指定的託管網址執行**：頁面檢查 `location.hostname`，只有 `localhost`／`127.0.0.1`／`[::1]` 和託管網址 `paste-warden-demo-target.pages.dev`（完全相符，寫成一個具名常數）才寫剪貼簿；其他網址（含 Pages 的預覽子網域、任何鏡像或複製）只顯示說明、不寫剪貼簿。
+- **託管**（2026-12-04 修訂）：部署到**獨立的** Cloudflare Pages 專案 `paste-warden-demo-target`（`https://paste-warden-demo-target.pages.dev/`，免費方案），**不放在產品的 GitHub Pages 網站底下**，也不放在競技場網域。部署指令 `pnpm --filter demo-fake-captcha run deploy`（要加 `run`，`pnpm deploy` 是 pnpm 的內建指令；`wrangler pages deploy public --project-name paste-warden-demo-target --branch main`），由人工執行，CI 不自動部署。本機備案照舊：`pnpm --filter demo-fake-captcha serve`。
+- **一看就是示範**：頁尾一直顯示「PasteWarden 示範靶頁、指令無害」；`<title>`、`<meta name="description">` 都寫明是 PasteWarden 示範靶頁；`<meta name="robots" content="noindex, nofollow">`，託管版另加 `X-Robots-Tag`。不模仿任何真實廠商。
+- **託管版的回應標頭**寫在 `public/_headers`：CSP（`script-src 'self'`、不允許 inline、`frame-ancestors 'none'`）、`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer`、`Permissions-Policy`（只開 `clipboard-write=(self)`）。
 - 每個平台各一個變體（Windows：Win+R；macOS：終端機；Linux：終端機）。
 
 ### 6.3.1 實作紀錄（2026-12-01）
@@ -142,6 +145,7 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 - **介面**：通用的「我不是機器人」方框，**不模仿任何真實廠商**（沒有 Cloudflare、Google 的名稱或圖示）；頁尾一直顯示「PasteWarden 示範靶頁、指令無害」。左上角的示範控制可以切平台、語言、深淺色；語言和深淺色預設跟隨系統。文字是頁面內建的繁中／英文對照表（靜態頁沒有 Fluent 執行環境），HTML 裡預設放繁中，沒有 JS 也看得懂。
 - **測試**：`node --test` 9 個（每個指令都被引擎 quarantine、網址只在 example.invalid、localhost 判斷、伺服器只提供白名單檔案）；Playwright 5 個（三個平台在 127.0.0.1 會寫入對應指令；用 `--host-resolver-rules` 把 `demo.example.invalid` 指到本機伺服器，**換成非本機網址時完全不寫剪貼簿**；跟隨系統語言與深淺色、手動切換）。把 localhost 判斷拿掉，非本機的測試會失敗。CI 是新的 `demo.yml`。
 - **原始碼掃描**：`xtask corpus lint` 新增掃描 `demo/` 底下的原始碼（逐行套用語料的金鑰與完整惡意指令判斷），放一行完整指令會報錯。
+- **2026-12-04 改成也放到網路上**：原本只在 localhost 執行、不部署。改成託管的原因：(1) 講者在發表現場不必先跑本機伺服器，少一個出錯點；(2) 用**獨立網域**（`*.pages.dev` 的獨立 Pages 專案），就算靶頁被 Google Safe Browsing 標成釣魚頁，也不會連累產品網站（GitHub Pages）和競技場。允許寫剪貼簿的名單只多一個完全相符的主機名稱（`HOSTED_HOST`），Pages 的預覽網址和任何複製品仍然不寫，避免靶頁被搬走後變成真的誘餌。測試：`node --test` 多了託管主機判斷（預覽子網域、相似網域都拒絕）與伺服器不提供 `_headers`；Playwright 多了 `hosted` 專案——`.dev` 是 HSTS preload，瀏覽器只會走 HTTPS，`--host-resolver-rules` 的做法行不通，所以改用 `page.route` 攔截 `https://paste-warden-demo-target.pages.dev/`，從本機伺服器取檔並套上 `_headers` 的標頭（同時驗證嚴格 CSP 下頁面沒有錯誤）；託管網址會寫入三個平台的指令、預覽子網域不寫、標題／noindex／頁尾都標明是示範。拿掉託管判斷時 `hosted` 測試會失敗。實際部署要等 PR 合併後人工執行。
 
 ## 6.4 Release CI
 
@@ -185,7 +189,7 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 
 - `apps/arena-api`：Vitest ＋ Miniflare（`@cloudflare/vitest-pool-workers`）：評分、限速、大小上限、token 預篩、Turnstile 失敗、後台權限；**API 回應不含提交原文**（公開端點）的斷言。
 - `apps/arena`：jsdom（Vitest）：文字節點顯示（注入 `<img onerror>` 不執行）、同意選項預設不勾、錯誤 ID 翻譯、Access 拒絕提示（§6.2.8）。~~Playwright：提交流程、排行榜更新、深淺色與語言~~：2026-12-01 決定不補。真正的 Turnstile 會擋 headless 瀏覽器，完整提交流程改用真人手機在正式站實測（§6.8 第 1 項）；深淺色與語言沿用 `@paste-warden/ui`，已由該套件的測試涵蓋。
-- 靶頁：Playwright 斷言非 localhost 不寫剪貼簿；語料 lint 掃描靶頁原始碼沒有完整的惡意指令字串。
+- 靶頁：Playwright 斷言 localhost 和託管網址會寫、其他網址不寫剪貼簿；語料 lint 掃描靶頁原始碼沒有完整的惡意指令字串。
 - Release：在 fork 或 `v0.0.0-rc` tag 上跑一次完整流程。
 
 ## 6.8 完成條件
