@@ -174,6 +174,109 @@ describe('clipboard writes', () => {
   });
 });
 
+describe('the user copying a command themselves', () => {
+  interface FakeCopy {
+    event: ClipboardEvent;
+    data: Map<string, string>;
+    prevented: () => boolean;
+  }
+
+  /** Selects `text` in a focused textarea and builds the trusted copy event for it. */
+  function copyOf(text: string, opts: { trusted?: boolean } = {}): FakeCopy {
+    document.body.innerHTML = '';
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.append(ta);
+    ta.focus();
+    ta.setSelectionRange(0, text.length);
+    const data = new Map<string, string>();
+    let prevented = false;
+    const event = {
+      type: 'copy',
+      isTrusted: opts.trusted ?? true,
+      get defaultPrevented() {
+        return prevented;
+      },
+      clipboardData: { setData: (f: string, v: string) => data.set(f, v) },
+      preventDefault: () => {
+        prevented = true;
+      },
+    } as unknown as ClipboardEvent;
+    return { event, data, prevented: () => prevented };
+  }
+
+  it('blocks a malicious selection: notice on the clipboard, the usual dialog', () => {
+    const h = harness({ locale: 'en' });
+    const c = copyOf(clickfix());
+    h.guard.onUserCopy(c.event);
+    expect(c.prevented()).toBe(true);
+    expect(c.data.get('text/plain')).toContain('PasteWarden');
+    expect(c.data.get('text/plain')).not.toContain('example.invalid');
+    expect(h.blocked).toHaveLength(1);
+    // "Allow once" writes the original back.
+    expect(h.blocked[0]?.original).toBe(clickfix());
+    expect(h.records.map((r) => r.kind)).toEqual(['command']);
+  });
+
+  it('also blocks a pipe-to-shell command', () => {
+    const h = harness();
+    const c = copyOf(pipeShell());
+    h.guard.onUserCopy(c.event);
+    expect(c.prevented()).toBe(true);
+  });
+
+  it('leaves ordinary and merely suspicious text alone, without any UI', () => {
+    for (const text of ['npm install left-pad', 'powershell -ExecutionPolicy Bypass']) {
+      const h = harness();
+      const c = copyOf(text);
+      h.guard.onUserCopy(c.event);
+      expect(c.prevented(), text).toBe(false);
+      expect(c.data.size).toBe(0);
+      expect(h.blocked).toHaveLength(0);
+      expect(h.warned).toHaveLength(0);
+    }
+  });
+
+  it('ignores synthetic events, writes off, allowlisted sites and a missing engine', () => {
+    const cases: Array<[string, (h: Harness) => void, { trusted?: boolean }]> = [
+      ['synthetic', () => {}, { trusted: false }],
+      ['guardWrites off', (h) => Object.assign(h.settings, { guardWrites: false }), {}],
+      [
+        'allowlisted',
+        (h) => Object.assign(h.settings, { allowlist: [window.location.hostname] }),
+        {},
+      ],
+      ['engine loading', (h) => Object.assign(h, { engineOn: false }), {}],
+    ];
+    for (const [name, setup, opts] of cases) {
+      const h = harness();
+      setup(h);
+      const c = copyOf(clickfix(), opts);
+      h.guard.onUserCopy(c.event);
+      expect(c.prevented(), name).toBe(false);
+      expect(h.blocked, name).toHaveLength(0);
+    }
+  });
+
+  it("decides the page's own execCommand copy of the same text only once", () => {
+    const h = harness();
+    expect(h.guard.onWrite({ via: 'execCommand', text: clickfix() }).v).toBe('block');
+    const c = copyOf(clickfix());
+    h.guard.onUserCopy(c.event);
+    expect(c.prevented()).toBe(true);
+    expect(h.blocked).toHaveLength(1);
+  });
+
+  it('a copy MAIN already blocked is not handled twice', () => {
+    const h = harness();
+    const c = copyOf(clickfix());
+    c.event.preventDefault();
+    h.guard.onUserCopy(c.event);
+    expect(c.data.size).toBe(0);
+    expect(h.blocked).toHaveLength(0);
+  });
+});
+
 describe('pastejacking', () => {
   it('warns when the copy handler swaps the selection for a command', () => {
     const h = harness({ locale: 'en' });
