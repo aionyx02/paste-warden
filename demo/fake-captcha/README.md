@@ -6,7 +6,8 @@ PasteWarden 發表用的**無害** ClickFix 靶頁（規格：`docs/plan/phase-6
 
 ```sh
 pnpm --filter demo-fake-captcha serve     # 本機備案：http://127.0.0.1:4321/（只有本機連得到）
-pnpm --filter demo-fake-captcha run deploy  # 部署到 Cloudflare Pages（要加 run；需要 wrangler 登入；人工執行）
+# 部署到 Cloudflare Pages（要加 run；需要 wrangler 登入；人工執行）。帳號是 NTUST DEV：
+CLOUDFLARE_ACCOUNT_ID=645a24d2df77eacbbc8a34a4f4938206 pnpm --filter demo-fake-captcha run deploy
 ```
 
 - 按「我不是機器人」會把指令寫進剪貼簿，再顯示「Win+R → Ctrl+V → Enter」之類的步驟，跟真的 ClickFix 頁面一樣。左上角可以切換平台（Windows／macOS／Linux）、語言和深淺色。
