@@ -309,6 +309,7 @@ fn setup<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn std::error::Error
     // §4.8.5: before `pw-work` starts, so `TauriUi::notify` can read it.
     let notify_watch = NotifyWatch::default();
     app.manage(notify_watch.clone());
+    app.manage(crate::notify_watch::MissedNotices::default());
     crate::notify_watch::start(app, notify_watch, BUNDLE_ID);
 
     let nmh_shared = SharedNmh::new(env!("CARGO_PKG_VERSION"));

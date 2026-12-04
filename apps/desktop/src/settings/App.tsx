@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ipc } from '../lib/ipc';
 import { Button, Section } from '../ui/controls';
 import { useSettings } from '../ui/DesktopRoot';
+import { MissedNoticeBanner } from '../ui/MissedNotice';
 import { PlatformLimits, ScopeTable } from '../ui/ScopeTable';
 import { StatusCard } from '../ui/StatusCard';
 import { useProtectionStatus } from '../ui/useProtectionStatus';
@@ -59,6 +60,7 @@ export function App() {
           </div>
         </header>
         <main className="mt-6 grid gap-5">
+          <MissedNoticeBanner />
           <Section title={t('ui-desktop-section-status')}>
             <StatusCard status={status} />
           </Section>
