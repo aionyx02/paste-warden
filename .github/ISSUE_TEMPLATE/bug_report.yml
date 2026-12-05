@@ -1,0 +1,65 @@
+name: 回報問題 / Bug report
+description: PasteWarden 沒有照預期運作 / Something in PasteWarden doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **請不要貼上機密、個資、真實的 API key 或惡意指令全文。** 需要示範時，請用假資料或只描述指令的樣子。
+        **Don't paste secrets, personal data, real API keys or full malicious commands.** Use fake data, or describe what the command looked like.
+
+        診斷資訊的匯出方式 / How to export diagnostics: https://aionyx02.github.io/paste-warden/docs/user/report/
+  - type: dropdown
+    id: product
+    attributes:
+      label: 哪個版本 / Which product
+      options:
+        - 桌面版 / Desktop app
+        - 瀏覽器擴充功能 / Browser extension
+        - userscript
+        - 命令列、agent hook、MCP / CLI, agent hook, MCP
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本號 / Version
+      description: 診斷資訊的 `version:` 那一行 / The `version:` line in the diagnostics
+      placeholder: 0.1.4
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: 作業系統與瀏覽器 / OS and browser
+      placeholder: Windows 11 24H2, Chrome 143
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 重現步驟 / Steps to reproduce
+      placeholder: |
+        1. 在記事本複製……
+        2. 按 Ctrl+V……
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 預期結果 / Expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 實際結果 / Actual
+      description: 可以附截圖，記得先把機密遮起來 / Screenshots are welcome; hide secrets first
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 診斷資訊 / Diagnostics
+      description: 桌面版：設定 → 診斷與回報問題；擴充功能：選項頁 → 診斷與回報。貼上前請看過一遍 / Desktop: Settings → Diagnostics and bug reports; extension: Options → Diagnostics. Review it before pasting
+      render: text

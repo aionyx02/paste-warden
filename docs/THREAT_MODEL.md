@@ -49,7 +49,7 @@
 | T11 | 攻擊者在指令裡寫 prompt，騙 LLM 說「這很安全」 | Tampering | LLM 只能提高風險等級，不能降低；輸出必須通過 schema 驗證 | 5 |
 | T12 | 用超長輸入或病態 regex 輸入讓 PasteWarden 卡死（ReDoS） | DoS | 只用線性時間 regex；所有上限寫成常數；每條規則量測病態輸入 | 1 |
 | T13 | 規則包或更新被替換 | Tampering | ed25519 簽章的規則包；Tauri updater 簽章；Artifact Attestations | 3、6 |
-| T14 | PasteWarden 自己把剪貼簿內容寫進 log 或檔案 | Info disclosure | P3：不寫檔、不寫 log；`zeroize`；review 檢查清單 | 全部 |
+| T14 | PasteWarden 自己把剪貼簿內容寫進 log 或檔案 | Info disclosure | P3：不寫檔、不寫 log；`zeroize`；review 檢查清單。使用者匯出的診斷資訊只有寫死的事件名稱和經過 `sanitize` 的代碼，有洩漏測試（[規格](https://github.com/aionyx02/paste-warden/blob/dev/docs/spec/diagnostics.md)） | 全部 |
 | T15 | 登記的機密被反推 | Info disclosure | 只存 HMAC-SHA256，金鑰放在 OS keyring；禁止單純 SHA-256 | 4 |
 | T17 | 網頁偽造或攔截 MAIN world 與 content script 之間的 `CustomEvent` 通道（看到判定、送假請求） | Spoofing / Info disclosure | 通道只傳「要判定的文字」與「判定結果」，不傳機密原文或設定；判定以 isolated world 為準；事件名稱每頁隨機；已配對但沒有回應時 fail closed（擋下寫入） | 3 ✅ |
 | T18 | 網頁從 iframe 取得未被 hook 的原生 `clipboard` 函式，繞過寫入攔截 | Evasion | `all_frames` + `match_origin_as_fallback` 注入所有 frame；同源子 frame 在取用 `contentWindow` 或插入時補 hook。**已知缺口**：直接用 `frames[i]`、`innerHTML` 插入後立刻取用；Firefox 未驗證 `match_origin_as_fallback`。桌面版和執行入口警告是第二道防線 | 3 ⚠️ |

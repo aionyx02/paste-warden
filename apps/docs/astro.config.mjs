@@ -42,6 +42,7 @@ export default defineConfig({
             'user/features',
             'user/limits',
             'user/privacy',
+            'user/report',
           ],
         },
         {

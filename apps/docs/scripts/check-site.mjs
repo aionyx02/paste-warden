@@ -14,6 +14,7 @@ const pages = [
   'user/install/desktop/',
   'user/features/',
   'user/privacy/',
+  'user/report/',
   'dev/',
   'dev/agent-hooks/',
   'dev/mcp/',
