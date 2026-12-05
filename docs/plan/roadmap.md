@@ -129,7 +129,7 @@ Phase 1 完成後，Phase 2 和 3 可以平行；Phase 4 的平台 spike 在 Pha
 
 ## 8. 發布與供應鏈
 
-- GitHub Releases 用 `tauri-action` 打包：Windows 的 msi 和 nsis、macOS 的 dmg（ad-hoc 簽章）、Linux 的 AppImage 和 deb、Android 的 apk。
+- GitHub Releases 用 `tauri-action` 打包：Windows 的 msi 和 nsis、macOS 的 dmg（固定的自簽憑證，見 phase-4.md §4.9.1）、Linux 的 AppImage 和 deb、Android 的 apk。
 - 擴充功能：Chrome / Edge 提供 zip，Firefox 提供 AMO unlisted 簽章過的 xpi；userscript 放在 GitHub Releases，同時發布到 Greasy Fork。
 - 第一個 Release 出來後立刻申請 SignPath Foundation（Windows 免費簽章）。
 - **免費的供應鏈防護**：GitHub Artifact Attestations、`SHA256SUMS` + minisign、Tauri updater 簽章、規則包 ed25519 簽章。

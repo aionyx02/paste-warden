@@ -101,10 +101,21 @@ jobs:
       # Installers take most of this job (7 min on macOS), so PRs stop after clippy and
       # tests; pushes to dev / main and manual runs still bundle, and release.yml
       # builds the published installers itself.
+      # A fixed self-signed certificate keeps the Accessibility grant across
+      # updates (.github/scripts/macos-signing.sh).
+      - name: macOS signing certificate
+        if: github.event_name != 'pull_request' && runner.os == 'macOS'
+        env:
+          MACOS_SIGNING_P12: ${{ secrets.MACOS_SIGNING_P12 }}
+          MACOS_SIGNING_PASSWORD: ${{ secrets.MACOS_SIGNING_PASSWORD }}
+        run: .github/scripts/macos-signing.sh
       - name: installers (cargo tauri build)
         if: github.event_name != 'pull_request'
         working-directory: apps/desktop
         run: cargo tauri build --ci --bundles ${{ matrix.bundles }} --config src-tauri/tauri.release.conf.json
+      - name: macOS signature names the certificate
+        if: github.event_name != 'pull_request' && runner.os == 'macOS'
+        run: .github/scripts/macos-check-signature.sh target/release/bundle/macos/PasteWarden.app
       - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request'
         with:

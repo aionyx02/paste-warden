@@ -331,6 +331,8 @@ hook 只看得到 §4.3 `PASTE_COMBOS` 列的按鍵。右鍵選單、App 的「�
 
 ### 4.8.5 Windows 關閉了通知（2026-12-04 新增）
 
+**macOS 由我們自己送通知**（2026-12-06 實測發現）：權限改用 `UNUserNotificationCenter` 查詢之後，tauri-plugin-notification 底層的舊 API `NSUserNotificationCenter` 送出的通知全被 usernoted 拒絕（系統記錄：`You can't mix modern clients with legacy clients`）。所以 macOS 改由 `paste_warden_platform::notify::post` 用 `UNUserNotificationCenter` 送出，並設定 delegate（`willPresentNotification` 回傳 banner、list、sound），App 在前景（例如按「傳送測試通知」）時也會顯示橫幅。不在 App bundle 裡（`cargo run`）時退回外掛。
+
 2026-12-04 在學校電腦實測：危險指令照常被清掉、也能還原，但複製機密和危險指令都沒有跳通知；到「設定 → 系統 → 通知」打開 PasteWarden 的通知後就正常了。Windows 可以把某個 App 的通知關掉（單一 App、整個帳號，或群組原則），這時 toast 的 `show()` 照樣成功，畫面上什麼都沒有。使用者只會看到「剪貼簿怎麼空了」，不知道是被攔下來的。這違反本節的原則，所以：
 
 - `crates/platform/src/notify.rs` 的 `NotificationState`（`enabled`、`disabled-app`、`disabled-user`、`disabled-policy`、`unknown`），Windows 用 `ToastNotificationManager::CreateToastNotifierWithId(identifier).Setting()` 查詢（`windows/notify.rs`）。AppUserModelID 用 Tauri 的 identifier `org.pastewarden.app`，就是 msi／nsis 安裝程式設在捷徑上的那個；有測試確認兩者一致。查詢失敗（例如 dev build 沒有捷徑）記為 `unknown`，不算關閉，避免誤報。
@@ -387,6 +389,12 @@ hook 只看得到 §4.3 `PASTE_COMBOS` 列的按鍵。右鍵選單、App 的「�
 **ad-hoc 簽章**（2026-11-25 決定：沒有預算，不買 Apple Developer ID）：TCC 用簽章辨識 App，ad-hoc 簽章每次建置都不同，所以**每次更新後「輔助使用」權限都會失效**。處理方式：
 - 啟動時如果版本和上次不同，而且 `AXIsProcessTrusted` 是 false，顯示專門的訊息 `ui-desktop-status-no-accessibility-after-update`：「更新後 macOS 需要重新授權」，附授權按鈕。系統設定裡舊的項目可能還顯示為開啟，訊息要教使用者先移除舊項目再重新加入。
 - Release notes 和文件網站的 macOS 安裝頁寫明這一點。和 roadmap §8 相同，只教圖形介面操作，不教任何終端機指令。
+
+**改用固定的自簽憑證**（2026-12-06 決定，取代上面的 ad-hoc）：使用者實測，換安裝檔後「輔助使用」一定失效，只切換開關沒用，要「−」再「+」。原因是 ad-hoc 簽章的 designated requirement 是 `cdhash`，每次建置都不同。改用一張固定的自簽憑證（CN `PasteWarden Self-Signed Code Signing`，有效到 2036 年）簽章後，requirement 變成 `identifier "org.pastewarden.app" and certificate root = H"…"`，之後的版本都相同，TCC 會保留授權。
+- 憑證放在 repository secrets `MACOS_SIGNING_P12`（base64 PKCS#12）、`MACOS_SIGNING_PASSWORD`。`.github/scripts/macos-signing.sh` 匯入到暫時的 keychain，設定 `APPLE_SIGNING_IDENTITY` 給 `cargo tauri build`；`release.yml` 沒有憑證就失敗，`desktop.yml` 退回 ad-hoc 並警告。建置後 `.github/scripts/macos-check-signature.sh` 檢查 requirement 和每個執行檔的簽章。
+- 不需要 Apple 開發者帳號，也沒有公證：Gatekeeper 的「仍要打開」步驟不變。
+- **換憑證會讓所有人再失效一次**，所以私鑰要妥善備份，到期前不要換。
+- 從 ad-hoc 版更新到第一個自簽版時仍要「−」再「+」一次，之後的更新就不用；`ui-desktop-status-no-accessibility-after-update` 的提示保留，應付這一次和換憑證的情況。
 
 **剪貼簿隱私提示（4b 實作時發現）**：AppKit 的 `NSPasteboard.accessBehavior` 註解寫明，程式讀取一般 pasteboard 的**內容**時，系統預設會跳出提示；讀 `changeCount` 和 `types` 不會。S4 在 macOS 27.2 沒遇到，可能是因為從終端機執行，所以正式的 App bundle 很可能每次讀文字都會跳提示，這就是 S4 待決問題 3。處理方式：
 - 讀取前先查 `accessBehavior`。`alwaysDeny` 時 `watch = Unavailable(PasteboardAccessDenied)`；`ask` 時 `watch = Degraded(PasteboardAccessAsk)`，並在第一次執行的導覽請使用者在系統設定把 PasteWarden 設成「永遠允許」。

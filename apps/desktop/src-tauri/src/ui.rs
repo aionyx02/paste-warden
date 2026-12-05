@@ -425,13 +425,17 @@ impl<R: Runtime> UiSink for TauriUi<R> {
 
     fn notify(&mut self, notice: &Notice) {
         let (title, body) = render_notice(self.loc(), notice);
-        let _ = self
-            .app
-            .notification()
-            .builder()
-            .title(title.clone())
-            .body(body.clone())
-            .show();
+        // macOS: the plugin's legacy API is rejected once the modern one was
+        // used for the permission, so the platform posts it (§4.8.5).
+        if !paste_warden_platform::notify::post(&title, &body) {
+            let _ = self
+                .app
+                .notification()
+                .builder()
+                .title(title.clone())
+                .body(body.clone())
+                .show();
+        }
         // §4.8.5: Windows drops the toast without an error when our
         // notifications are off, and macOS only asks for permission the
         // first time. Show its text in our own window instead, so the user

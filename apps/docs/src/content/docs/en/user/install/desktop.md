@@ -58,7 +58,7 @@ The macOS app is done but still being checked on real hardware. Please report pr
 
 **Allow notifications**: macOS doesn't let new apps send notifications until you allow it. The first-run guide asks you to click "Allow notifications" and then choose "Allow" in the system prompt. Until you do, PasteWarden opens its own window to tell you when something is blocked. After the guide, the settings open: the protection status shows whether notifications and Accessibility are on (with a button to set up whichever isn't), and "Send a test notification" checks that you can see notifications.
 
-**After every update, grant Accessibility again**: PasteWarden has no Apple developer signature, so macOS treats each new version as a different app. If PasteWarden asks after an update, remove the old PasteWarden from the Accessibility list (select it, click "−"), then add it again with "+".
+**Accessibility after an update**: from v0.1.4 on, every version is signed with the same certificate, so macOS keeps the Accessibility grant when you update. Updating from an earlier version still needs one more grant: when PasteWarden asks, remove the old PasteWarden from the Accessibility list (select it, click "−"), then add it again with "+". Just switching it off and on doesn't work.
 
 ## Linux
 

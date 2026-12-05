@@ -128,10 +128,22 @@ jobs:
         run: |
           pnpm --filter @paste-warden/core build
           pnpm --filter @paste-warden/desktop build
+      # Releases must keep the Accessibility grant across updates: no
+      # certificate, no release (.github/scripts/macos-signing.sh).
+      - name: macOS signing certificate
+        if: runner.os == 'macOS'
+        env:
+          MACOS_SIGNING_P12: ${{ secrets.MACOS_SIGNING_P12 }}
+          MACOS_SIGNING_PASSWORD: ${{ secrets.MACOS_SIGNING_PASSWORD }}
+          REQUIRED: '1'
+        run: .github/scripts/macos-signing.sh
       # Same command as desktop.yml: the release config bundles paste-warden-nmh and paste-warden next to the app.
       - name: installers (cargo tauri build)
         working-directory: apps/desktop
         run: cargo tauri build --ci --bundles ${{ matrix.bundles }} --config src-tauri/tauri.release.conf.json
+      - name: macOS signature names the certificate
+        if: runner.os == 'macOS'
+        run: .github/scripts/macos-check-signature.sh target/release/bundle/macos/PasteWarden.app
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-desktop-${{ runner.os }}

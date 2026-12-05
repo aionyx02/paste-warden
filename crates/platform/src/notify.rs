@@ -132,6 +132,22 @@ pub fn request_permission() -> bool {
     }
 }
 
+/// Posts a notification through the OS's modern API where the app must not
+/// use another one (macOS: see `macos::notify`). Returns `false` when the
+/// caller should post it itself (other platforms, or macOS outside an app
+/// bundle).
+pub fn post(title: &str, body: &str) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        crate::macos::notify::post(title, body)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (title, body);
+        false
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
