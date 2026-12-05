@@ -152,9 +152,25 @@ ui-desktop-limits-linux-3 = GNOME 不允許程式在背景讀剪貼簿，建議�
 ui-desktop-limits-linux-4 = Wayland 下如果拿不到前景視窗，入口警告和允許清單會停用。
 ui-desktop-section-appearance = 外觀與語言
 ui-desktop-section-appearance-desc = 預設跟隨系統，也可以手動指定。
+ui-desktop-section-diagnostics = 診斷與回報問題
+ui-desktop-section-diagnostics-desc = 遇到問題時，把診斷資訊附在 GitHub issue 裡，我們比較容易找到原因。
+ui-desktop-diag-privacy = 診斷資訊只有版本、保護狀態、設定和最近的事件代碼（例如「攔截了一次貼上，使用者選了遮罩版」），不含剪貼簿內容、機密、視窗標題或完整網址。只存在記憶體裡，不會自動送出；先看過內容，再自己決定要不要附上。
+ui-desktop-diag-show = 顯示診斷資訊
+ui-desktop-diag-refresh = 重新整理
+ui-desktop-diag-preview = 診斷資訊內容
+ui-desktop-diag-copy = 複製
+ui-desktop-diag-save = 存到「下載」資料夾
+ui-desktop-diag-clear = 清除紀錄
+ui-desktop-diag-report = 到 GitHub 回報問題
+ui-desktop-diag-copied = 已複製，可以貼到 GitHub issue 的「診斷資訊」欄位。
+ui-desktop-diag-saved = 已存到 { $path }
+ui-desktop-diag-cleared = 已清除事件紀錄和崩潰紀錄。
+ui-desktop-diag-opened = 已在瀏覽器開啟回報表單。
+ui-desktop-diag-save-failed = 無法儲存診斷資訊。
+ui-desktop-diag-open-failed = 無法開啟瀏覽器，請自行前往 github.com/aionyx02/paste-warden/issues。
 ui-desktop-section-about = 關於
 ui-desktop-about-version = PasteWarden 剪貼簿守門員 { $version }
-ui-desktop-about-privacy = 不收集使用資料、不回報錯誤，也不會把剪貼簿內容送到網路上。
+ui-desktop-about-privacy = 不收集使用資料、不自動回報錯誤，也不會把剪貼簿內容送到網路上。
 
 ## 機密種類（確認框）
 ui-desktop-kind-national-id = 身分證字號

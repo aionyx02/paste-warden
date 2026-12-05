@@ -82,6 +82,9 @@ PasteWarden 還沒經過 Apple 公證。按「完成」關掉警告，到「系�
 **為什麼不上架 Chrome 線上應用程式商店？**
 目前從 GitHub Releases 發布，每個版本都對得上原始碼和建置紀錄。檔案附有 `SHA256SUMS` 和 GitHub 建置來源證明，想確認檔案沒被竄改可以自行比對（選用）。
 
+**遇到 bug 怎麼回報？**
+到 [GitHub 開 issue](https://github.com/aionyx02/paste-warden/issues/new?template=bug_report.yml)，附上桌面版設定頁或擴充功能選項頁匯出的診斷資訊。診斷資訊只有事件代碼，不含剪貼簿內容，送出前可以先看過。詳見[回報問題](https://aionyx02.github.io/paste-warden/docs/user/report/)。
+
 **有哪些情況保護不到？**
 我們把保護不到的情況都寫在[保護範圍與平台限制](https://aionyx02.github.io/paste-warden/docs/user/limits/)。例如用右鍵選單貼上機密時，桌面版不會先問你。
 

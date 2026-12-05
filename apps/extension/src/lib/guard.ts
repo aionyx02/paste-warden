@@ -5,6 +5,7 @@
 // docs/plan/phase-3.md §3.2, docs/spec/detection-rules.md §7.
 import type { AnalyzeOptions, Locale, Report } from '@paste-warden/core/types';
 import type { BlockedChoice, PasteChoice } from '@paste-warden/overlay';
+import type { DiagEventName, DiagFields } from './diagnostics';
 import { ruleIdOr, type VerdictInfo } from './native';
 import { compare, type PastejackReason } from './pastejack';
 import type { Reply, WriteRequest } from './protocol';
@@ -59,6 +60,11 @@ export interface GuardEnv {
   /** Hands a warning to the linked desktop app; resolves false if it could not take it. */
   notifyDesktop?(v: VerdictInfo): Promise<boolean>;
   now?(): number;
+  /**
+   * Records a diagnostics event (docs/spec/diagnostics.md). Codes only: never the text, a
+   * masked value or the full URL. Optional (the userscript keeps none).
+   */
+  diag?(event: DiagEventName, fields: DiagFields): void;
   /** Schedules UI work after the current task (default `setTimeout(fn, 0)`; tests run it inline). */
   later?(fn: () => void): void;
 }
@@ -142,6 +148,7 @@ export class Guard {
       event.preventDefault();
     } catch (err) {
       console.warn('[PasteWarden] copy check failed:', (err as Error)?.name ?? 'Error');
+      this.diag('error', { where: 'copy', code: (err as Error)?.name ?? 'Error' });
     }
   }
 
@@ -184,6 +191,7 @@ export class Guard {
       return this.decide(req, true);
     } catch (err) {
       console.warn('[PasteWarden] write check failed:', (err as Error)?.name ?? 'Error');
+      this.diag('error', { where: 'write', code: (err as Error)?.name ?? 'Error' });
       return { v: 'allow' };
     }
   }
@@ -251,6 +259,16 @@ export class Guard {
         action: 'blocked',
       };
       const linked = this.linked();
+      this.diag('verdict', {
+        via: req.via,
+        level: report.command.level,
+        action: report.action,
+        score: report.command.risk_score,
+        rule: verdict.kind,
+        kinds: [],
+        domain: this.env.win.location.hostname,
+        shown: linked ? 'desktop' : 'page',
+      });
       // Linked: the desktop gets it as a warning to show, not as a log line too.
       this.env.record(this.recordOf('command', ''), linked ? undefined : verdict);
       const event: BlockedEvent = {
@@ -290,6 +308,16 @@ export class Guard {
           action: 'warned',
         };
         const linked = this.linked();
+        this.diag('verdict', {
+          via: req.via,
+          level: report.command.level,
+          action: kind === 'pastejack' ? 'pastejack' : report.action,
+          score: report.command.risk_score,
+          rule: verdict.kind,
+          kinds: [],
+          domain: this.env.win.location.hostname,
+          shown: linked && kind !== 'pastejack' ? 'desktop' : 'page',
+        });
         const event: WarnEvent = { locale, kind, reasons: [...new Set(reasons)] };
         if (linked && kind !== 'pastejack') {
           // The text is on the clipboard: the desktop analyzes it and warns on its own.
@@ -303,6 +331,15 @@ export class Guard {
     }
     this.recent = { key, time: now, reply };
     return reply;
+  }
+
+  /** Records a diagnostics event; never throws. */
+  private diag(event: DiagEventName, fields: DiagFields): void {
+    try {
+      this.env.diag?.(event, fields);
+    } catch {
+      // Diagnostics must never break the guard.
+    }
   }
 
   private linked(): DesktopLink | null {
@@ -361,6 +398,7 @@ export class Guard {
       this.handlePaste(event);
     } catch (err) {
       console.warn('[PasteWarden] paste check failed:', (err as Error)?.name ?? 'Error');
+      this.diag('error', { where: 'paste', code: (err as Error)?.name ?? 'Error' });
     }
   }
 
@@ -383,7 +421,24 @@ export class Guard {
     if (report.secrets.length === 0) return;
     // The linked desktop already confirmed this keyboard paste (§4.4): don't ask twice. A paste
     // from the context menu never reaches the desktop's hook, so that one is still asked here.
-    if (this.linked()?.pasteGuard && this.now() - this.lastPasteKey <= KEYBOARD_PASTE_MS) return;
+    const kinds = [...new Set(report.secrets.map((x) => x.kind))];
+    if (this.linked()?.pasteGuard && this.now() - this.lastPasteKey <= KEYBOARD_PASTE_MS) {
+      this.diag('verdict', {
+        via: 'paste',
+        action: 'confirm',
+        kinds,
+        domain: this.env.win.location.hostname,
+        shown: 'desktop',
+      });
+      return;
+    }
+    this.diag('verdict', {
+      via: 'paste',
+      action: 'confirm',
+      kinds,
+      domain: this.env.win.location.hostname,
+      shown: 'page',
+    });
 
     // Stop the paste before any page handler can read the clipboard data.
     event.preventDefault();
@@ -404,6 +459,7 @@ export class Guard {
       },
     );
     void this.env.confirmPaste(report, locale).then((choice) => {
+      this.diag('dialog', { kind: 'paste', choice });
       if (choice === 'cancel') {
         restore();
         return;

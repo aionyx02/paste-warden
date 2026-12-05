@@ -8,6 +8,7 @@ import { MissedNoticeBanner } from '../ui/MissedNotice';
 import { PlatformLimits, ScopeTable } from '../ui/ScopeTable';
 import { StatusCard } from '../ui/StatusCard';
 import { useProtectionStatus } from '../ui/useProtectionStatus';
+import { Diagnostics } from './Diagnostics';
 import { type PageSection, SideNav, useTrayNavigation } from './Nav';
 import { Allowlist, PasteGuardSwitches } from './PasteGuard';
 import { SecretsManager } from './Secrets';
@@ -59,6 +60,7 @@ export function App() {
     scope: t('ui-desktop-section-scope'),
     limits: t('ui-desktop-section-limits', { platform: settings.platform }),
     appearance: t('ui-desktop-section-appearance'),
+    diagnostics: t('ui-desktop-section-diagnostics'),
     about: t('ui-desktop-section-about'),
   };
 
@@ -119,6 +121,13 @@ export function App() {
                 <LocaleSwitcher />
                 <ThemeSwitcher />
               </div>
+            </Section>
+            <Section
+              id="diagnostics"
+              title={labels.diagnostics}
+              description={t('ui-desktop-section-diagnostics-desc')}
+            >
+              <Diagnostics />
             </Section>
             <Section id="about" title={labels.about}>
               <About />

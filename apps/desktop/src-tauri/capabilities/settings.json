@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "settings",
-  "description": "Settings window: status, preferences, paste guard, registered secrets, restore, quit, restart.",
+  "description": "Settings window: status, preferences, paste guard, registered secrets, restore, diagnostics export, quit, restart.",
   "windows": ["settings"],
   "permissions": [
     "core:event:default",
@@ -25,6 +25,10 @@
     "allow-open-accessibility-settings",
     "allow-request-notification-permission",
     "allow-send-test-notification",
+    "allow-export-diagnostics",
+    "allow-save-diagnostics",
+    "allow-clear-diagnostics",
+    "allow-open-issue-page",
     "allow-debug-drop-hook",
     "allow-debug-restore-hook"
   ]

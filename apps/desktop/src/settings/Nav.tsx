@@ -14,6 +14,7 @@ export const PAGE_SECTIONS = [
   'scope',
   'limits',
   'appearance',
+  'diagnostics',
   'about',
 ] as const;
 export type PageSection = (typeof PAGE_SECTIONS)[number];
