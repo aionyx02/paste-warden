@@ -17,6 +17,7 @@ const pages = [
   'dev/',
   'dev/agent-hooks/',
   'dev/mcp/',
+  'dev/llm/',
   'dev/generated/threat-model/',
   'dev/generated/detection-rules/',
   'dev/generated/redteam-report/',
