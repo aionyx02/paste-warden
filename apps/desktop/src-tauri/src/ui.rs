@@ -433,12 +433,13 @@ impl<R: Runtime> UiSink for TauriUi<R> {
             .body(body.clone())
             .show();
         // §4.8.5: Windows drops the toast without an error when our
-        // notifications are off. Show its text in our own window instead,
-        // so the user sees what happened.
+        // notifications are off, and macOS only asks for permission the
+        // first time. Show its text in our own window instead, so the user
+        // sees what happened.
         if self
             .app
             .try_state::<NotifyWatch>()
-            .is_some_and(|w| w.get().is_disabled())
+            .is_some_and(|w| w.get().hides_notices())
         {
             let missed = MissedNotice {
                 title,

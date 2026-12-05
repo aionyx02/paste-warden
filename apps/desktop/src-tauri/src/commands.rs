@@ -28,6 +28,9 @@ pub const ACCESSIBILITY_SETTINGS_URL: &str =
     "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
 /// Settings → System → Notifications (§4.8.5).
 pub const NOTIFICATION_SETTINGS_URL: &str = "ms-settings:notifications";
+/// macOS System Settings → Notifications → PasteWarden (§4.8.5).
+pub const MAC_NOTIFICATION_SETTINGS_URL: &str =
+    "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=org.pastewarden.app";
 
 fn stopped() -> CommandError {
     CommandError::new("ui-desktop-error-worker-stopped")
@@ -241,7 +244,19 @@ pub fn dismiss_missed_notice(store: State<'_, MissedNotices>) {
     store.clear();
 }
 
-/// Opens Settings → System → Notifications (Windows).
+/// macOS: shows the system prompt "allow notifications from PasteWarden?"
+/// if the user has not answered yet. The answer arrives as a
+/// `notification-state` event. `false` when there is nothing to ask.
+#[tauri::command]
+pub fn request_notification_permission<R: Runtime>(
+    app: AppHandle<R>,
+    watch: State<'_, NotifyWatch>,
+) -> bool {
+    crate::notify_watch::request_permission(&app, watch.inner().clone(), crate::app::BUNDLE_ID)
+}
+
+/// Opens the notification settings: Settings → System → Notifications on
+/// Windows, System Settings → Notifications → PasteWarden on macOS.
 #[tauri::command]
 pub fn open_notification_settings() -> CmdResult<()> {
     #[cfg(windows)]
@@ -257,7 +272,16 @@ pub fn open_notification_settings() -> CmdResult<()> {
             .map(|_| ())
             .map_err(|_| CommandError::new("ui-desktop-error-open-settings-failed"))
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        // A system URL scheme handled by System Settings; no network.
+        std::process::Command::new("/usr/bin/open")
+            .arg(MAC_NOTIFICATION_SETTINGS_URL)
+            .spawn()
+            .map(|_| ())
+            .map_err(|_| CommandError::new("ui-desktop-error-open-settings-failed"))
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         Err(CommandError::new("ui-desktop-error-unsupported"))
     }
@@ -299,6 +323,7 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         open_accessibility_settings,
         get_notification_state,
         open_notification_settings,
+        request_notification_permission,
         take_navigation,
         get_missed_notice,
         dismiss_missed_notice,
@@ -330,8 +355,20 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         open_accessibility_settings,
         get_notification_state,
         open_notification_settings,
+        request_notification_permission,
         take_navigation,
         get_missed_notice,
         dismiss_missed_notice,
     ]
+}
+
+#[cfg(test)]
+mod settings_url_tests {
+    #[test]
+    fn mac_notification_settings_point_at_our_bundle() {
+        assert!(
+            super::MAC_NOTIFICATION_SETTINGS_URL
+                .ends_with(&format!("?id={}", crate::app::BUNDLE_ID))
+        );
+    }
 }

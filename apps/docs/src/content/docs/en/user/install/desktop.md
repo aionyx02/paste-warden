@@ -31,6 +31,8 @@ The macOS app is done but still being checked on real hardware. Please report pr
 2. The first time you open it, macOS blocks it because it isn't notarized by Apple. Open **System Settings → Privacy & Security**, find PasteWarden near the bottom, and click **Open Anyway**.
 3. Paste interception needs **Accessibility** access. On first start the app explains why and opens **System Settings → Privacy & Security → Accessibility** for you; turn PasteWarden on. Without it, PasteWarden only notifies and does not intercept.
 
+**Allow notifications**: macOS doesn't let new apps send notifications until you allow it. The first-run guide asks you to click "Allow notifications" and then choose "Allow" in the system prompt. Until you do, PasteWarden opens its own window to tell you when something is blocked. The settings page's protection status also shows whether notifications and Accessibility are on, with a button to set up whichever isn't.
+
 **After every update, grant Accessibility again**: PasteWarden has no Apple developer signature, so macOS treats each new version as a different app. If PasteWarden asks after an update, remove the old PasteWarden from the Accessibility list (select it, click "−"), then add it again with "+".
 
 ## Linux

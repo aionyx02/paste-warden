@@ -337,8 +337,18 @@ hook 只看得到 §4.3 `PASTE_COMBOS` 列的按鍵。右鍵選單、App 的「�
 - 桌面版的 `pw-notify` 執行緒每 `NOTIFICATION_POLL_MS` = 10 秒查一次。狀態改變時發出 `notification-state` 事件；**從開啟變成關閉時**（包含啟動時就是關閉的）打開設定視窗。
 - 設定頁的狀態卡片最上面顯示警告，說明危險指令仍會被清掉、但不會看到提醒。`disabled-app`、`disabled-user` 有「打開『通知』設定」按鈕（`ms-settings:notifications`，用 `%WINDIR%\explorer.exe` 的完整路徑開，不經過 PATH）；`disabled-policy` 是管理員設定的，不放按鈕。
 - 通知關閉時，每次要發通知都改成打開設定視窗，並在最上面用紅框顯示那則通知本來的標題和內文（和 toast 同一段文字，機密已遮罩），加上發生時間和「我知道了」按鈕。只保留最新一則，存在記憶體、不寫檔，按「我知道了」就清掉（`MissedNotices`，`missed-notice` 事件；視窗可能在事件之後才建立，所以前端載入時也會用 `get_missed_notice` 問一次）。v0.1.3 只開視窗、沒有說明發生什麼事，組員實測看不懂，2026-12-04 補上。頻率受 §2.1 的通知 throttle 限制。
-- 做不到的：Windows 的「請勿打擾」和它的自動規則（例如接投影機「複製顯示器」時）只是把橫幅收進通知中心，`Setting` 仍是 `Enabled`，沒有公開 API 可以查。這種情況由 Demo 腳本的事前準備處理。macOS、Linux 目前一律回報 `unknown`。
+- 做不到的：Windows 的「請勿打擾」和它的自動規則（例如接投影機「複製顯示器」時）只是把橫幅收進通知中心，`Setting` 仍是 `Enabled`，沒有公開 API 可以查。這種情況由 Demo 腳本的事前準備處理。Linux 一律回報 `unknown`；macOS 見下一段。
 - 測試：`NotificationState` 的對應與 `is_disabled`、`notify_watch::transition`（只有「變成關閉」才開視窗；`unknown` 不觸發）、identifier 一致性；前端的警告元件、按鈕、事件更新、未知 id 不顯示。Windows 實機項目見 `docs/testing/windows-manual.md` B7。
+
+**macOS（2026-12-06 新增）**：macOS 預設不讓新的 App 傳送通知，第一次送出通知時系統才跳出「允許通知嗎？」。結果是第一次攔下危險指令時，使用者只看到系統的詢問視窗，看不到發生了什麼，會以為程式有問題。所以：
+
+- `macos/notify.rs` 用 `UNUserNotificationCenter` 的 `getNotificationSettingsWithCompletionHandler` 查 `authorizationStatus`：`NotDetermined` → 新狀態 `not-asked`，`Denied` → `disabled-app`，`Authorized`／`Provisional`／`Ephemeral` → `enabled`。發行版的通知由 tauri-plugin-notification 以 identifier `org.pastewarden.app` 送出，和這裡查的是同一份授權。不是 app bundle 時（`cargo run`、測試）`UNUserNotificationCenter` 會丟 Objective-C 例外，所以先檢查 `NSBundle.mainBundle.bundleIdentifier`，沒有就回報 `unknown`；查詢最多等 `NOTIFICATION_QUERY_TIMEOUT_MS` = 2 秒。
+- `pw-notify` 在 macOS 也啟動。`not-asked` 不算關閉（不會自己開視窗），但 `hides_notices()` 為真：這時要發的通知和 `disabled-*` 一樣改成打開設定視窗並顯示 `MissedNotices`。
+- 新指令 `request_notification_permission`（settings、onboarding 視窗）呼叫 `requestAuthorizationWithOptions(Alert | Sound)` 讓系統跳出詢問，之後每 500 ms 查一次、最多 2 分鐘，使用者一按下去畫面就更新。沒有東西可以問（不是 app bundle）時回傳 `false`，前端改成打開通知設定。
+- 首次啟動導覽在「輔助使用」之後多一頁「允許 PasteWarden 傳送通知」，有「允許通知」按鈕；已允許時顯示「已允許通知」，被拒絕時改成「打開『通知』設定」。
+- 設定頁狀態卡片：`not-asked` 顯示「還沒允許 PasteWarden 傳送通知」與「允許通知」按鈕；`disabled-app` 用 macOS 的說法，按鈕打開 `x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=org.pastewarden.app`。
+- 輔助使用權限原本就由 `ProtectionStatus.intercept` 的 `no-accessibility`／`no-accessibility-after-update` 偵測，狀態卡片和首次啟動導覽都有「打開『輔助使用』設定」按鈕，這次不變。
+- 測試：`from_macos_status` 對應、`not-asked` 不算關閉但會改用視窗顯示、非 app bundle 時不丟例外也不詢問、設定網址的 bundle id、首次啟動導覽與狀態卡片的按鈕。實機項目：第一次啟動時在導覽按「允許通知」，系統跳出詢問；選「允許」後畫面變成「已允許通知」；選「不允許」後狀態卡片出現「macOS 關閉了 PasteWarden 的通知」，按鈕打開系統設定的 PasteWarden 通知頁。
 
 ## 4.9 4b：macOS、Linux、Android
 

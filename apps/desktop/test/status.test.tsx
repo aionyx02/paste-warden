@@ -171,6 +171,32 @@ describe('notification notice (§4.8.5)', () => {
     },
   );
 
+  it('macOS: asks for permission when not asked yet, falls back to the settings', async () => {
+    handlers.set('request_notification_permission', () => true);
+    const { unmount } = renderDesktop(<NotificationNotice state="not-asked" />, {
+      platform: 'macos',
+    });
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(en['ui-desktop-notify-not-asked-title'] as string);
+    await userEvent.click(within(alert).getByRole('button', { name: 'Allow notifications' }));
+    expect(calls('request_notification_permission')).toHaveLength(1);
+    expect(calls('open_notification_settings')).toHaveLength(0);
+    unmount();
+    // Nothing to ask (not an app bundle, already answered): open the settings instead.
+    handlers.set('request_notification_permission', () => false);
+    renderDesktop(<NotificationNotice state="not-asked" />, { platform: 'macos' });
+    await userEvent.click(screen.getByRole('button', { name: 'Allow notifications' }));
+    expect(calls('open_notification_settings')).toHaveLength(1);
+  });
+
+  it('macOS: notifications turned off use the macOS wording', () => {
+    renderDesktop(<NotificationNotice state="disabled-app" />, { platform: 'macos' });
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(en['ui-desktop-notify-off-title-macos'] as string);
+    expect(alert).toHaveTextContent('System Settings → Notifications');
+    expect(alert).not.toHaveTextContent('Windows');
+  });
+
   it('the status card asks Rust and follows the event', async () => {
     handlers.set('get_notification_state', () => 'disabled-app');
     renderDesktop(<StatusCard status={status()} />);

@@ -23,6 +23,7 @@
     "allow-quit",
     "allow-restart",
     "allow-open-accessibility-settings",
+    "allow-request-notification-permission",
     "allow-debug-drop-hook",
     "allow-debug-restore-hook"
   ]

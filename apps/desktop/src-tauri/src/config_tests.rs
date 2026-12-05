@@ -74,7 +74,10 @@ fn each_window_gets_only_its_commands() {
                 assert!(has("allow-paste-choice") && has("allow-get-pending-paste"));
                 assert!(!has("allow-register-secret") && !has("allow-quit"));
             }
-            "onboarding" => assert!(!has("allow-paste-choice") && !has("allow-register-secret")),
+            "onboarding" => {
+                assert!(!has("allow-paste-choice") && !has("allow-register-secret"));
+                assert!(has("allow-request-notification-permission"));
+            }
             _ => {
                 assert!(!has("allow-paste-choice"));
                 assert!(has("allow-forget-secrets"));
