@@ -115,7 +115,7 @@ jobs:
         run: cargo tauri build --ci --bundles ${{ matrix.bundles }} --config src-tauri/tauri.release.conf.json
       - name: macOS signature names the certificate
         if: github.event_name != 'pull_request' && runner.os == 'macOS'
-        run: .github/scripts/macos-check-signature.sh target/release/bundle/macos/PasteWarden.app
+        run: .github/scripts/macos-check-signature.sh target/release/bundle/dmg/*.dmg
       - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request'
         with:
