@@ -1,6 +1,14 @@
 import { LocaleSwitcher, ShieldMark, ThemeSwitcher, useLocale } from '@paste-warden/ui';
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react';
 import { browser } from 'wxt/browser';
+import {
+  buildReport,
+  type DiagLog,
+  diagFileName,
+  diagStore,
+  ISSUE_URL,
+  platformOf,
+} from '../../lib/diagnostics';
 import type { ToBackground } from '../../lib/messages';
 import { type DesktopState, INITIAL_RECORD, normalizeRecord } from '../../lib/native';
 import {
@@ -230,6 +238,130 @@ function DesktopLink() {
   );
 }
 
+type SessionArea = Parameters<typeof diagStore>[0];
+const session = (browser.storage as unknown as { session?: SessionArea }).session;
+const diagLog = session ? diagStore(session) : null;
+
+/** Backend of the last `engine.ready` in the log, if any. */
+function lastBackend(log: DiagLog): string | null {
+  for (let i = log.events.length - 1; i >= 0; i--) {
+    const ev = log.events[i];
+    if (ev?.e === 'engine.ready') return ev.f.find(([k]) => k === 'backend')?.[1] ?? null;
+  }
+  return null;
+}
+
+/** Diagnostics export and bug report (docs/spec/diagnostics.md). */
+function Diagnostics() {
+  const { t } = useLocale();
+  const { settings } = useSettings();
+  const [text, setText] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const textId = useId();
+  const build = async () => {
+    const log = (await diagLog?.read()) ?? { events: [], dropped: 0 };
+    const native = await askBackground({ type: 'native-status' });
+    const report = buildReport({
+      version: browser.runtime.getManifest().version,
+      platform: platformOf(navigator as unknown as Parameters<typeof platformOf>[0]),
+      generated: Date.now(),
+      status: {
+        enabled: settings.enabled,
+        desktop: native.state,
+        packs: effectivePacks(settings, navigator.languages),
+        backend: lastBackend(log),
+      },
+      settings: {
+        enabled: settings.enabled,
+        guard_writes: settings.guardWrites,
+        guard_paste: settings.guardPaste,
+        pastejack: settings.pastejack,
+        block_malicious_commands: settings.block_malicious_commands,
+        warn_suspicious_commands: settings.warn_suspicious_commands,
+        detect_secrets: settings.detect_secrets,
+        detect_hidden_chars: settings.detect_hidden_chars,
+        packs: settings.packs === null ? 'auto' : settings.packs,
+        locale: settings.locale,
+        theme: settings.theme,
+        link_desktop: settings.linkDesktop,
+        allowlist: settings.allowlist.length,
+      },
+      log,
+    });
+    setText(report);
+    setNote('');
+  };
+  const copy = async () => {
+    if (text === null) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setNote(t('ui-ext-diag-copied'));
+    } catch {
+      setNote(t('ui-ext-diag-copy-failed'));
+    }
+  };
+  const download = () => {
+    if (text === null) return;
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = diagFileName(Date.now());
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const clear = async () => {
+    await diagLog?.clear();
+    setText(null);
+    setNote(t('ui-ext-diag-cleared'));
+  };
+  const button = 'rounded-lg border border-line bg-surface-2 px-4 py-1.5 text-sm font-semibold';
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={build}
+          className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-accent-fg"
+        >
+          {t('ui-ext-diag-export')}
+        </button>
+        <a href={ISSUE_URL} target="_blank" rel="noopener noreferrer" className={button}>
+          {t('ui-ext-diag-report')}
+        </a>
+        <button type="button" onClick={clear} className={button}>
+          {t('ui-ext-diag-clear')}
+        </button>
+      </div>
+      {text !== null ? (
+        <>
+          <label htmlFor={textId} className="text-xs font-medium text-fg-muted">
+            {t('ui-ext-diag-preview')}
+          </label>
+          <textarea
+            id={textId}
+            readOnly
+            value={text}
+            rows={12}
+            spellCheck={false}
+            className="w-full rounded-lg border border-line bg-surface-2 p-3 font-mono text-xs"
+          />
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={copy} className={button}>
+              {t('ui-ext-diag-copy')}
+            </button>
+            <button type="button" onClick={download} className={button}>
+              {t('ui-ext-diag-download')}
+            </button>
+          </div>
+        </>
+      ) : null}
+      <p role="status" aria-live="polite" className="text-sm text-fg-muted">
+        {note}
+      </p>
+    </div>
+  );
+}
+
 export function App() {
   const { t } = useLocale();
   const { settings } = useSettings();
@@ -284,6 +416,9 @@ export function App() {
             description={t('ui-ext-options-desktop-desc')}
           >
             <DesktopLink />
+          </Section>
+          <Section title={t('ui-ext-diag-title')} description={t('ui-ext-diag-desc')}>
+            <Diagnostics />
           </Section>
         </main>
       </div>

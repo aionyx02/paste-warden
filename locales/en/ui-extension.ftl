@@ -95,3 +95,17 @@ ui-ext-desktop-state-absent = Desktop app not found. The extension keeps protect
 ui-ext-desktop-state-not-running = The desktop app is installed but not running.
 ui-ext-desktop-state-incompatible = The desktop app and this extension use different versions. Update both; until then the extension works on its own.
 ui-ext-desktop-state-running = Linked to the desktop app; it shows the warnings.
+
+## Diagnostics and bug reports (docs/spec/diagnostics.md)
+
+ui-ext-diag-title = Diagnostics and bug reports
+ui-ext-diag-desc = When something goes wrong, export the diagnostics and attach them to your report so we can find the cause. They contain only the version, your settings and codes of recent events (such as blocks, allows and errors): never what you copied or pasted, and no full URLs. The log stays in your browser and is cleared when it closes. Read it before you send it.
+ui-ext-diag-export = Export diagnostics
+ui-ext-diag-preview = Diagnostics (read before sending)
+ui-ext-diag-copy = Copy
+ui-ext-diag-download = Download
+ui-ext-diag-clear = Clear log
+ui-ext-diag-report = Report a problem on GitHub
+ui-ext-diag-copied = Copied. Paste it into the "Diagnostics" field of the GitHub report form.
+ui-ext-diag-copy-failed = Couldn't copy. Use Download, or select all in the box above and copy it yourself.
+ui-ext-diag-cleared = Diagnostics log cleared.

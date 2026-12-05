@@ -74,15 +74,19 @@ none
 
 | 事件 | 欄位 |
 |---|---|
-| `ext.start` | `version`、`browser` |
-| `engine.ready` | `backend`（`wasm`、`w2j`）、`ms` |
-| `engine.error` | `code` |
-| `verdict` | `via`（寫入方式）、`level`、`action`、`score`、`kinds`、`domain` |
-| `dialog` | `kind`、`choice` |
-| `native` | `state` |
-| `clipboard.write` | `via`（`offscreen`、`background`）、`result` |
-| `ratelimit` | `what` |
-| `error` | `where`、`code` |
+| `ext.start` | `version`、`browser`、`reason`（`startup`、`install`、`update`） |
+| `engine.ready` | `backend`（`wasm`、`wasm2js`）、`ms`；只記最上層頁框，同一分頁 10 分鐘內最多一筆 |
+| `engine.error` | `code`、`top` |
+| `verdict` | `via`（`writeText`、`write`、`setData`、`itemsAdd`、`execCommand`、`frame`（使用者自己按 Ctrl+C 也記成 `execCommand`）、`paste`）、`level`、`action`、`score`、`rule`（規則 ID）、`kinds`（機密種類）、`domain`、`shown`（`page`、`desktop`） |
+| `dialog` | `kind`（`blocked`、`paste`）、`choice` |
+| `native` | `state`、`failures`；只在狀態改變時記 |
+| `clipboard.write` | `via`（`content`、`offscreen`、`background`）、`result`、失敗時加 `code` |
+| `ratelimit` | `what`（`record`、`desktop-notify`、`dialog`）；同一分頁同一種每分鐘最多一筆 |
+| `error` | `where`（`copy`、`write`、`paste`）、`code` |
+
+和最初的表不同的地方：`backend` 直接用引擎回報的 `wasm2js`，不另外縮寫成 `w2j`，免得對照時還要換算；`verdict` 多記 `rule` 和 `shown`，才分得出是哪條規則、警告由網頁還是桌面版顯示；`clipboard.write` 多了 `content`，因為「放行一次」會先在內容腳本裡寫，失敗才交給背景。
+
+內容腳本用 `diag` 訊息請背景記錄，背景再 `sanitize` 一次（只收已知的事件名稱、`a-z0-9_` 的欄位名稱、字串／數字／布林／字串陣列的值，每筆最多 12 個欄位），每個分頁每分鐘最多 `DIAG_MAX_PER_MINUTE` = 30 筆，超過的直接丟掉，網頁無法灌爆紀錄。選項頁匯出時讀 `storage.session`，`[status]` 寫 `enabled`、`desktop`（連結狀態）、`packs`（實際生效的規則包）、`backend`（最近一筆 `engine.ready`）；`[settings]` 寫所有非機密設定，允許清單只寫筆數。
 
 ## 桌面版的崩潰紀錄
 
