@@ -56,3 +56,11 @@ cli-uninstall-none = No PasteWarden settings found: { $path }
 ## MCP
 
 cli-mcp-too-long = Input too long: the limit is 1,048,576 characters.
+
+## update-check
+
+cli-update-latest = You have the latest version ({ $current }).
+cli-update-available = A new version is available: { $latest } (you have { $current }).
+    What's new: { $page }
+cli-update-download = Download: { $url }
+cli-update-failed = Couldn't check for a new version ({ $code }). Try again later.

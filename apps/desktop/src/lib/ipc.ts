@@ -78,7 +78,25 @@ export interface DesktopSettings {
   platform: Platform;
   /** The app version differs from the last run (macOS re-authorization after an update). */
   versionChanged: boolean;
+  /** "Check for new versions automatically" (on by default). */
+  updateCheck: boolean;
 }
+
+/** `get_update_status` / event `update-state` (docs/spec/update-check.md). */
+export interface UpdateStatus {
+  current: string;
+  enabled: boolean;
+  checking: boolean;
+  /** ms since the Unix epoch. */
+  lastCheckedMs: number | null;
+  failed: boolean;
+  /** A newer version, if any. */
+  latest: string | null;
+  hasDownload: boolean;
+}
+
+/** The only links the page can open: the backend maps each id to a fixed or verified URL. */
+export type LinkId = 'repo' | 'site' | 'issue' | 'release' | 'download';
 
 export interface RegisteredSecret {
   id: string;
@@ -149,6 +167,10 @@ export const ipc = {
   saveDiagnostics: (text: string) => invoke<string>('save_diagnostics', { text }),
   clearDiagnostics: () => invoke<void>('clear_diagnostics'),
   openIssuePage: () => invoke<void>('open_issue_page'),
+  setUpdateCheck: (enabled: boolean) => invoke<void>('set_update_check', { enabled }),
+  getUpdateStatus: () => invoke<UpdateStatus>('get_update_status'),
+  checkUpdateNow: () => invoke<boolean>('check_update_now'),
+  openLink: (id: LinkId) => invoke<void>('open_link', { id }),
   registerSecret: (secret: string, confirm: string, label: string) =>
     invoke<{ id: string }>('register_secret', { secret, confirm, label }),
   listSecrets: () => invoke<RegisteredSecret[]>('list_secrets'),
@@ -170,6 +192,8 @@ export const events = {
     listen<MissedNotice>('missed-notice', (e) => cb(e.payload)),
   notificationState: (cb: (s: string) => void): Promise<UnlistenFn> =>
     listen<string>('notification-state', (e) => cb(e.payload)),
+  updateState: (cb: (s: UpdateStatus) => void): Promise<UnlistenFn> =>
+    listen<UpdateStatus>('update-state', (e) => cb(e.payload)),
   pasteConfirm: (cb: (r: PasteConfirmRequest) => void): Promise<UnlistenFn> =>
     listen<PasteConfirmRequest>('paste-confirm', (e) => cb(e.payload)),
 };
