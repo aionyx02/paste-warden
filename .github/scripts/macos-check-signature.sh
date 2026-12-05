@@ -26,10 +26,10 @@ echo "$requirement" | grep -q 'identifier "org.pastewarden.app" and certificate 
   echo '::error::the designated requirement does not name the certificate'
   exit 1
 }
-# Output captured first: `codesign | grep -q` can fail under pipefail when
+# --verbose=2: plain -dv prints no Authority lines. Output captured first: `codesign | grep -q` can fail under pipefail when
 # grep exits before codesign is done writing (SIGPIPE).
 for exe in "$app"/Contents/MacOS/*; do
-  info="$(codesign -dv "$exe" 2>&1 || true)"
+  info="$(codesign -d --verbose=2 "$exe" 2>&1 || true)"
   echo "$(basename "$exe"): $(echo "$info" | grep -E '^(Authority|Signature)=' | tr '\n' ' ')"
   case "$info" in
     *"Authority=$APPLE_SIGNING_IDENTITY"*) ;;
