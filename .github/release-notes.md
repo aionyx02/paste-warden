@@ -16,8 +16,24 @@ PasteWarden（剪貼簿守門員）{{VERSION}}。把剪貼簿當成信任邊界�
 
 ## 第一次打開
 
-- **Windows**：還沒有程式碼簽章，SmartScreen 可能會擋下。按「其他資訊」→「仍要執行」。
-- **macOS**：還沒有經過 Apple 公證。第一次打開被擋下時，到**系統設定 → 隱私權與安全性**，在頁面下方找到 PasteWarden，按**強制打開**。攔截貼上需要「輔助使用」權限，App 第一次啟動時會帶你設定。
+**跳出警告是正常的。** PasteWarden 還沒有付費的程式碼簽章，系統不認識發行者才會警告，不是找到病毒。只需要在第一次安裝時處理一次：
+
+- **瀏覽器擋下載**：
+  - Chrome 顯示「這個檔案不安全」時，按「⋮」→「下載內容」，在被禁止的檔案旁按「⋮」→「下載危險的檔案」。
+  - Edge 顯示「通常不會下載」時，按「⋯」→「保留」→「顯示更多」→「仍然保留」。
+  - 完整步驟：https://aionyx02.github.io/paste-warden/docs/user/install/download/
+- **Windows**：
+  1. 出現「Windows 已保護您的電腦」時，按「其他資訊」，確認檔名是 `PasteWarden_` 開頭，再按「仍要執行」。
+  2. 「使用者帳戶控制」詢問時按「是」。
+- **macOS**：
+  1. 按兩下 App，出現「Apple 無法檢查 App 是否為惡意軟體」時按「完成」（不要按「移到垃圾桶」）。
+  2. 到「系統設定」→「隱私權與安全性」，捲到「安全性」，按「強制打開」（約一小時內有效）。
+  3. 輸入登入密碼，按「好」。
+  4. 攔截貼上需要「輔助使用」權限，App 第一次啟動時會帶你設定。
+
+完整步驟：https://aionyx02.github.io/paste-warden/docs/user/install/desktop/
+
+只對從這個頁面下載、檔名是 `PasteWarden_` 開頭的檔案這樣做。防毒軟體說偵測到病毒時請不要繼續，並回報給我們。
 
 **PasteWarden 的安裝說明永遠不會要你在終端機貼上指令。**「為了安裝或驗證，請貼上這段指令」正是 ClickFix 攻擊的手法。
 
@@ -30,7 +46,9 @@ PasteWarden（剪貼簿守門員）{{VERSION}}。把剪貼簿當成信任邊界�
 
 PasteWarden {{VERSION}} — guards the clipboard in both directions: blocks ClickFix commands, hidden characters and wallet-address swaps that websites put on it, and asks before IDs, API keys and registered secrets are pasted out. Analysis runs locally; nothing is sent anywhere by default.
 
-- **Windows**: not code-signed yet; if SmartScreen stops it, choose *More info → Run anyway*.
-- **macOS**: not notarized; the first time it is blocked, open *System Settings → Privacy & Security* and click *Open Anyway* next to PasteWarden. Paste interception needs Accessibility access; the app walks you through it.
+- **A warning on first install is normal**: PasteWarden has no paid code signature yet, so the system doesn't recognize the publisher. It doesn't mean a virus was found. Full steps: https://aionyx02.github.io/paste-warden/docs/en/user/install/desktop/
+- **Browser blocks the download**: in Chrome, *⋮ → Downloads*, then *⋮* next to the blocked file → *Download dangerous file*; in Edge, *… → Keep → Show more → Keep anyway*.
+- **Windows**: on "Windows protected your PC", choose *More info*, check the file name starts with `PasteWarden_`, then *Run anyway*; answer *Yes* to User Account Control.
+- **macOS**: when Apple can't check the app for malicious software, click *Done* (not *Move to Trash*), open *System Settings → Privacy & Security*, scroll to *Security*, click *Open Anyway* (available for about an hour) and enter your login password. Paste interception needs Accessibility access; the app walks you through it.
 - **PasteWarden's install instructions never ask you to paste a command into a terminal.** That request is exactly how ClickFix attacks work.
 - Checksums are in `SHA256SUMS`; every file carries a GitHub build-provenance attestation (`gh attestation verify <file> --repo {{REPO}}`, optional).

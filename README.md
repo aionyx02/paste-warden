@@ -54,6 +54,14 @@
 
 「預覽版」表示程式已經完成，但還沒在實機上跑完手動測試，遇到問題歡迎回報。
 
+> [!NOTE]
+> **下載或安裝時跳出警告是正常的。** PasteWarden 還沒有付費的程式碼簽章，瀏覽器可能會擋下載，Windows 會顯示「Windows 已保護您的電腦」，macOS 會顯示「Apple 無法檢查 App 是否為惡意軟體」。這表示系統不認識發行者，不是找到病毒。
+> - **瀏覽器擋下載**：Chrome 按「⋮」→「下載內容」，在被禁止的檔案旁按「⋮」→「下載危險的檔案」；Edge 按「⋯」→「保留」→「顯示更多」→「仍然保留」。
+> - **Windows**：按「其他資訊」→「仍要執行」。
+> - **macOS**：按「完成」關掉警告，到「系統設定」→「隱私權與安全性」→「安全性」按「強制打開」，再輸入登入密碼。
+>
+> 完整步驟見[桌面版安裝說明](https://aionyx02.github.io/paste-warden/docs/user/install/desktop/#為什麼會跳出警告)。只對從本頁 Releases 下載的 `PasteWarden_` 檔案這樣做。
+
 > [!IMPORTANT]
 > **PasteWarden 的安裝說明永遠不會要你在終端機貼上指令。** 「為了安裝或驗證，請貼上這段指令」正是 ClickFix 的手法。
 
@@ -66,7 +74,10 @@
 不會。判斷全部在你的電腦上完成，不上傳、不記錄原文，也沒有使用統計。AI 解說功能預設關閉，要你自己打開。詳見[隱私承諾](https://aionyx02.github.io/paste-warden/docs/user/privacy/)。
 
 **Windows 說「Windows 已保護您的電腦」，不讓我安裝？**
-PasteWarden 還沒有程式碼簽章，所以 SmartScreen 會擋下。按「其他資訊」→「仍要執行」即可。
+PasteWarden 還沒有程式碼簽章，所以 SmartScreen 會擋下，這表示 Windows 不認識發行者，不是找到病毒。按「其他資訊」，確認檔名是 `PasteWarden_` 開頭，再按「仍要執行」。詳見[安裝說明](https://aionyx02.github.io/paste-warden/docs/user/install/desktop/#windows)。
+
+**macOS 說「Apple 無法檢查 App 是否為惡意軟體」，打不開？**
+PasteWarden 還沒經過 Apple 公證。按「完成」關掉警告，到「系統設定」→「隱私權與安全性」，捲到「安全性」按「強制打開」，輸入登入密碼即可，之後就能正常打開。詳見[安裝說明](https://aionyx02.github.io/paste-warden/docs/user/install/desktop/#macos)。
 
 **為什麼不上架 Chrome 線上應用程式商店？**
 目前從 GitHub Releases 發布，每個版本都對得上原始碼和建置紀錄。檔案附有 `SHA256SUMS` 和 GitHub 建置來源證明，想確認檔案沒被竄改可以自行比對（選用）。

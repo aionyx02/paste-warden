@@ -9,7 +9,7 @@ PasteWarden 不在 Chrome 線上應用程式商店上架，改從 GitHub Release
 
 ## 步驟
 
-1. 到 [GitHub Releases](https://github.com/aionyx02/paste-warden/releases/latest) 下載 `PasteWarden_<版本>_chrome-edge.zip`。
+1. 到 [GitHub Releases](https://github.com/aionyx02/paste-warden/releases/latest) 下載 `PasteWarden_<版本>_chrome-edge.zip`。如果瀏覽器擋下載，見[瀏覽器擋下載時](../download/#瀏覽器擋下載時)。
 2. 把 zip **解壓縮**到一個你不會刪掉的資料夾，例如「文件\PasteWarden」。之後瀏覽器會一直從這個資料夾讀取擴充功能。
 3. 在網址列輸入 `chrome://extensions`（Edge 是 `edge://extensions`）。
 4. 打開右上角（Edge 在左下角）的 **開發人員模式**。
