@@ -54,6 +54,13 @@ Install it and you are done. There is nothing to configure and no security knowl
 
 "Preview" means the app is finished but has not yet been through the manual test checklist on real hardware. Please report any problem.
 
+> [!NOTE]
+> **A warning when installing the desktop app is normal.** PasteWarden doesn't have a paid code signature yet, so Windows shows "Windows protected your PC" and macOS shows "Apple can't check app for malicious software". It means the system doesn't recognize the publisher, not that a virus was found.
+> - **Windows**: click "More info" → "Run anyway". If Edge blocks the download, click "…" → "Keep" → "Show more" → "Keep anyway".
+> - **macOS**: click "Done" to close the warning, then in System Settings → Privacy & Security → Security, click "Open Anyway" and enter your login password.
+>
+> Full steps: [desktop install guide](https://aionyx02.github.io/paste-warden/docs/en/user/install/desktop/#why-you-see-a-warning). Only do this for `PasteWarden_` files downloaded from this repo's Releases.
+
 > [!IMPORTANT]
 > **PasteWarden's install instructions never ask you to paste a command into a terminal.** "Paste this command to install or verify" is exactly how ClickFix attacks work.
 
@@ -66,7 +73,10 @@ Yes. There is nothing to set up after installing. When a warning appears, it exp
 No. Everything is analyzed on your computer: nothing is uploaded, the original text is never logged, and there are no usage statistics. AI explanations are off until you turn them on. See the [privacy promise](https://aionyx02.github.io/paste-warden/docs/en/user/privacy/).
 
 **Windows says "Windows protected your PC" and won't install it.**
-PasteWarden is not code-signed yet, so SmartScreen stops it. Click "More info" → "Run anyway".
+PasteWarden is not code-signed yet, so SmartScreen stops it. That means Windows doesn't recognize the publisher, not that it found a virus. Click "More info", check that the file name starts with `PasteWarden_`, then click "Run anyway". See the [install guide](https://aionyx02.github.io/paste-warden/docs/en/user/install/desktop/#windows).
+
+**macOS says "Apple can't check app for malicious software" and won't open it.**
+PasteWarden isn't notarized by Apple yet. Click "Done", open System Settings → Privacy & Security, scroll to Security, click "Open Anyway" and enter your login password. After that it opens normally. See the [install guide](https://aionyx02.github.io/paste-warden/docs/en/user/install/desktop/#macos).
 
 **Why isn't it in the Chrome Web Store?**
 It is released from GitHub Releases, so every version can be matched to its source code and build log. Each release includes `SHA256SUMS` and a GitHub build-provenance attestation if you want to check that a file was not tampered with (optional).
