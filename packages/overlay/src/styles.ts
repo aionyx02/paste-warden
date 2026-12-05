@@ -49,7 +49,7 @@ pre{margin:4px 0 0;padding:6px 8px;border-radius:4px;background:var(--pw-code);c
 button{font:inherit;font-weight:600;border-radius:8px;padding:8px 14px;cursor:pointer;border:1px solid var(--pw-line);background:var(--pw-surface-2);color:var(--pw-fg)}
 button.pri{background:var(--pw-accent);border-color:var(--pw-accent);color:var(--pw-accent-fg)}
 button.dan{background:var(--pw-quarantine-bg);border-color:var(--pw-quarantine-line);color:var(--pw-quarantine)}
-button:not(:disabled):hover{opacity:.9}
+button:not(:disabled):hover{box-shadow:inset 0 0 0 999px rgb(127 127 127/.14)}
 button:disabled{opacity:.45;cursor:not-allowed}
 @media (prefers-reduced-motion:no-preference){dialog{animation:pw-in .18s ease-out}@keyframes pw-in{from{opacity:0;transform:translateY(-8px)}}}
 `;
