@@ -1,6 +1,7 @@
 // runtime / tabs messages between the content script, background, popup and offscreen document.
 // Extension-internal only (no externally_connectable): web pages can't send these.
 import type { Locale, Report } from '@paste-warden/core/types';
+import type { DiagEventName, DiagFields } from './diagnostics';
 import type { NativeRecord, VerdictInfo } from './native';
 import type { BlockRecord } from './settings';
 
@@ -15,7 +16,9 @@ export type ToBackground =
   | { type: 'desktop-notify'; verdict: VerdictInfo; host: string }
   | { type: 'present-blocked'; report: Report; url: string; locale: Locale; original: string }
   | { type: 'present-warning'; locale: Locale; kind: 'warning' | 'pastejack'; reasons: string[] }
-  | { type: 'clipboard-write'; text: string };
+  | { type: 'clipboard-write'; text: string }
+  /** Diagnostics event (docs/spec/diagnostics.md): codes only; the background sanitizes again. */
+  | { type: 'diag'; event: DiagEventName; fields: DiagFields };
 
 /** background / popup → content (top frame) */
 export type ToContent =

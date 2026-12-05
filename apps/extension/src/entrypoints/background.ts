@@ -8,6 +8,13 @@
 // No engine runs here; nothing here keeps state in memory (the service worker can be killed).
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
+import {
+  DIAG_MAX_PER_MINUTE,
+  type DiagEventName,
+  type DiagFields,
+  diagStore,
+  platformOf,
+} from '../lib/diagnostics';
 import type { ToBackground, ToContent, ToOffscreen } from '../lib/messages';
 import { NATIVE_KEY, NativeLink, NMH_NAME } from '../lib/native';
 import {
@@ -49,6 +56,14 @@ async function appendRecord(record: BlockRecord): Promise<void> {
   });
 }
 
+/** Diagnostics ring in storage.session (docs/spec/diagnostics.md); a no-op where it is missing. */
+const sessionArea = (browser.storage as unknown as { session?: Parameters<typeof diagStore>[0] })
+  .session;
+const diagLog = sessionArea ? diagStore(sessionArea) : null;
+const diag = (event: DiagEventName, fields: DiagFields = {}) => {
+  void diagLog?.record(event, fields);
+};
+
 type SendNative = (app: string, msg: unknown) => Promise<unknown>;
 
 async function linkEnabled(): Promise<boolean> {
@@ -68,7 +83,13 @@ const native = new NativeLink({
     return runtime.sendNativeMessage(NMH_NAME, msg);
   },
   load: async () => (await browser.storage.local.get(NATIVE_KEY))[NATIVE_KEY],
-  save: (r) => browser.storage.local.set({ [NATIVE_KEY]: r }),
+  save: async (r) => {
+    const before = (await browser.storage.local.get(NATIVE_KEY))[NATIVE_KEY] as
+      | { state?: unknown }
+      | undefined;
+    if (before?.state !== r.state) diag('native', { state: r.state, failures: r.failures });
+    await browser.storage.local.set({ [NATIVE_KEY]: r });
+  },
   now: () => Date.now(),
   version: browser.runtime.getManifest().version,
 });
@@ -88,15 +109,28 @@ async function writeClipboard(text: string): Promise<boolean> {
         });
       }
       const msg: ToOffscreen = { target: 'offscreen', type: 'offscreen-write', text };
-      return (await browser.runtime.sendMessage(msg)) === true;
-    } catch {
+      const ok = (await browser.runtime.sendMessage(msg)) === true;
+      diag('clipboard.write', { via: 'offscreen', result: ok ? 'ok' : 'fail' });
+      return ok;
+    } catch (err) {
+      diag('clipboard.write', {
+        via: 'offscreen',
+        result: 'fail',
+        code: (err as Error)?.name ?? 'Error',
+      });
       return false;
     }
   }
   try {
     await navigator.clipboard.writeText(text);
+    diag('clipboard.write', { via: 'background', result: 'ok' });
     return true;
-  } catch {
+  } catch (err) {
+    diag('clipboard.write', {
+      via: 'background',
+      result: 'fail',
+      code: (err as Error)?.name ?? 'Error',
+    });
     return false;
   }
 }
@@ -107,7 +141,15 @@ interface ChromeOffscreen {
 }
 
 export default defineBackground(() => {
-  browser.runtime.onInstalled.addListener(async () => {
+  const started = (reason: string) =>
+    diag('ext.start', {
+      version: browser.runtime.getManifest().version,
+      browser: platformOf(navigator as unknown as Parameters<typeof platformOf>[0]),
+      reason,
+    });
+  browser.runtime.onStartup.addListener(() => started('startup'));
+  browser.runtime.onInstalled.addListener(async (details) => {
+    started(details?.reason ?? 'install');
     const got = await browser.storage.local.get(SETTINGS_KEY);
     // Writes the filled-in defaults (packs stay `null` = follow the browser languages).
     await browser.storage.local.set({ [SETTINGS_KEY]: normalizeSettings(got[SETTINGS_KEY]) });
@@ -124,6 +166,14 @@ export default defineBackground(() => {
 
   const records = new RateLimiter(MAX_RECORDS_PER_MINUTE, 60_000);
   const dialogs = new RateLimiter(MAX_DIALOGS_PER_WINDOW, DIALOG_WINDOW_MS);
+  /** Diagnostics a tab may record; engine.ready at most once per tab per 10 min. */
+  const diags = new RateLimiter(DIAG_MAX_PER_MINUTE, 60_000);
+  const engineReady = new RateLimiter(1, 600_000);
+  /** One `ratelimit` event per tab and limit per minute. */
+  const limited = new RateLimiter(1, 60_000);
+  const hitLimit = (tab: number, what: string) => {
+    if (limited.allow(`${tab}:${what}`, Date.now())) diag('ratelimit', { what });
+  };
 
   browser.runtime.onMessage.addListener((raw: unknown, sender) => {
     if (sender.id !== browser.runtime.id) return undefined;
@@ -133,7 +183,10 @@ export default defineBackground(() => {
       case 'record':
         if (!isBlockRecord(msg.record)) return undefined;
         // A page looping writeText must not flood the list or spawn native hosts.
-        if (!records.allow(sender.tab?.id ?? -1, Date.now())) return Promise.resolve(false);
+        if (!records.allow(sender.tab?.id ?? -1, Date.now())) {
+          hitLimit(sender.tab?.id ?? -1, 'record');
+          return Promise.resolve(false);
+        }
         if (msg.verdict) void native.sendVerdict(msg.verdict, msg.record.domain);
         return appendRecord(msg.record).then(() => true);
       case 'native-status':
@@ -142,13 +195,17 @@ export default defineBackground(() => {
         return native.probe(true);
       case 'desktop-notify':
         // Same budget as records: a page looping writes must not spawn native hosts.
-        if (!records.allow(sender.tab?.id ?? -1, Date.now())) return Promise.resolve(false);
+        if (!records.allow(sender.tab?.id ?? -1, Date.now())) {
+          hitLimit(sender.tab?.id ?? -1, 'desktop-notify');
+          return Promise.resolve(false);
+        }
         return native.sendVerdict(msg.verdict, msg.host, true);
       case 'present-blocked':
       case 'present-warning': {
         const tabId = sender.tab?.id;
         if (tabId === undefined) return Promise.resolve(false);
         if (msg.type === 'present-blocked' && !dialogs.allow(tabId, Date.now())) {
+          hitLimit(tabId, 'dialog');
           return Promise.resolve(false);
         }
         const out: ToContent =
@@ -169,6 +226,14 @@ export default defineBackground(() => {
       case 'clipboard-write':
         if (typeof msg.text !== 'string') return undefined;
         return writeClipboard(msg.text);
+      case 'diag': {
+        const tab = sender.tab?.id ?? -1;
+        const now = Date.now();
+        if (msg.event === 'engine.ready' && !engineReady.allow(tab, now)) return undefined;
+        if (!diags.allow(tab, now)) return undefined;
+        diag(msg.event, msg.fields);
+        return undefined;
+      }
       default:
         return undefined;
     }

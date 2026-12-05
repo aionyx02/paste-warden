@@ -82,6 +82,9 @@ PasteWarden isn't notarized by Apple yet. Click "Done", open System Settings →
 **Why isn't it in the Chrome Web Store?**
 It is released from GitHub Releases, so every version can be matched to its source code and build log. Each release includes `SHA256SUMS` and a GitHub build-provenance attestation if you want to check that a file was not tampered with (optional).
 
+**How do I report a bug?**
+[Open a GitHub issue](https://github.com/aionyx02/paste-warden/issues/new?template=bug_report.yml) and attach the diagnostics exported from the desktop app's settings or the extension's options page. Diagnostics hold event codes only, never clipboard content, and you can review them before sending. See [Report a bug](https://aionyx02.github.io/paste-warden/docs/en/user/report/).
+
 **What can't it protect against?**
 Everything it cannot cover is listed in [protection scope and platform limits](https://aionyx02.github.io/paste-warden/docs/en/user/limits/). For example, the desktop app does not ask before you paste a secret with the right-click menu.
 

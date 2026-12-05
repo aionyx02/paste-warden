@@ -143,9 +143,25 @@ ui-desktop-limits-linux-3 = GNOME doesn't let apps read the clipboard in the bac
 ui-desktop-limits-linux-4 = On Wayland, when the foreground window isn't available, entry warnings and the allowlist are off.
 ui-desktop-section-appearance = Appearance and language
 ui-desktop-section-appearance-desc = Follows your system by default; you can pick one yourself.
+ui-desktop-section-diagnostics = Diagnostics and bug reports
+ui-desktop-section-diagnostics-desc = If something goes wrong, attach the diagnostics to a GitHub issue so we can find the cause.
+ui-desktop-diag-privacy = Diagnostics contain only the version, protection status, settings and recent event codes (such as "a paste was intercepted and the masked version was chosen"). No clipboard content, secrets, window titles or full URLs. They stay in memory and are never sent automatically: review them first, then decide whether to attach them.
+ui-desktop-diag-show = Show diagnostics
+ui-desktop-diag-refresh = Refresh
+ui-desktop-diag-preview = Diagnostics
+ui-desktop-diag-copy = Copy
+ui-desktop-diag-save = Save to Downloads
+ui-desktop-diag-clear = Clear history
+ui-desktop-diag-report = Report a bug on GitHub
+ui-desktop-diag-copied = Copied. Paste it into the "Diagnostics" field of the GitHub issue.
+ui-desktop-diag-saved = Saved to { $path }
+ui-desktop-diag-cleared = Event history and crash records cleared.
+ui-desktop-diag-opened = The bug report form is open in your browser.
+ui-desktop-diag-save-failed = Couldn't save the diagnostics.
+ui-desktop-diag-open-failed = Couldn't open the browser. Go to github.com/aionyx02/paste-warden/issues.
 ui-desktop-section-about = About
 ui-desktop-about-version = PasteWarden { $version }
-ui-desktop-about-privacy = No usage data, no crash reports, and clipboard content never goes online.
+ui-desktop-about-privacy = No usage data, no automatic crash reports, and clipboard content never goes online.
 
 ## Secret kinds (confirmation)
 ui-desktop-kind-national-id = National ID number

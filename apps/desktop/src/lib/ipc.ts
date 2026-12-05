@@ -145,6 +145,10 @@ export const ipc = {
   takeNavigation: () => invoke<string | null>('take_navigation'),
   getMissedNotice: () => invoke<MissedNotice | null>('get_missed_notice'),
   dismissMissedNotice: () => invoke<void>('dismiss_missed_notice'),
+  exportDiagnostics: () => invoke<string>('export_diagnostics'),
+  saveDiagnostics: (text: string) => invoke<string>('save_diagnostics', { text }),
+  clearDiagnostics: () => invoke<void>('clear_diagnostics'),
+  openIssuePage: () => invoke<void>('open_issue_page'),
   registerSecret: (secret: string, confirm: string, label: string) =>
     invoke<{ id: string }>('register_secret', { secret, confirm, label }),
   listSecrets: () => invoke<RegisteredSecret[]>('list_secrets'),
