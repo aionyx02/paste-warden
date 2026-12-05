@@ -73,12 +73,14 @@ fn each_window_gets_only_its_commands() {
             "confirm" => {
                 assert!(has("allow-paste-choice") && has("allow-get-pending-paste"));
                 assert!(!has("allow-register-secret") && !has("allow-quit"));
+                assert!(!has("allow-export-diagnostics") && !has("allow-save-diagnostics"));
             }
             "onboarding" => assert!(!has("allow-paste-choice") && !has("allow-register-secret")),
             _ => {
                 assert!(!has("allow-paste-choice"));
                 assert!(has("allow-forget-secrets"));
                 assert!(has("allow-quit") && has("allow-restart"));
+                assert!(has("allow-export-diagnostics") && has("allow-open-issue-page"));
             }
         }
     }

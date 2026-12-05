@@ -5,7 +5,7 @@
 ## 原則
 
 1. **平常只放在記憶體。** 桌面版在記憶體裡保留最近 `DIAG_MAX_EVENTS` = 500 筆事件；擴充功能放在 `storage.session`，最多 `DIAG_MAX_EVENTS` = 200 筆，瀏覽器關閉就清除。只有使用者按匯出才會產生檔案。唯一的例外是桌面版的崩潰紀錄（見下文）。
-2. **只記代碼，不記內容。** 事件名稱和欄位名稱是程式裡寫死的常數；欄位值一律經過 `sanitize`：只留 `A–Z a–z 0–9 . _ : / @ + - ,` 這些字元，其他字元換成 `_`，最多 80 個字元。所以就算呼叫端不小心傳了一段文字進來，也不可能出現完整的句子或號碼以外的格式。
+2. **只記代碼，不記內容。** 事件名稱和欄位名稱是程式裡寫死的常數；欄位值一律經過 `sanitize`：只留 `A–Z a–z 0–9 . _ : / @ + - ,` 這些字元，其他字元換成 `_`，最多 80 個字元；用 `,` 串接的清單（例如規則 ID）每一項各自最多 80 個字元，整個欄位最多 480 個字元。所以就算呼叫端不小心傳了一段文字進來，也不可能出現完整的句子或號碼以外的格式。
 3. **不能記的東西**（P3、P4、THREAT_MODEL T14）：
 
    | 不能記 | 原因 |
@@ -57,21 +57,18 @@ none
 
 | 事件 | 欄位 |
 |---|---|
-| `app.start` | `version` |
-| `host.start` | 四個項目的狀態，或 `error` |
-| `status.change` | 四個項目的狀態 |
-| `clip.verdict` | `level`、`action`、`score`、`kinds`、`rules`、`hidden`（隱藏字元數）、`chars`、`source`（前景程式） |
-| `paste.intercept` | `reason`、`target` |
-| `paste.choice` | `choice`（`cancel`、`masked`、`original`、`timeout`） |
-| `paste.error` | `step`、`code` |
-| `restore` | `result` |
-| `notify` | `id`（通知的訊息 ID）、`shown`（`toast`、`window`） |
-| `notify.state` | `state` |
-| `hook.probe` | `failures`、`lost` |
-| `browser.verdict` | `level`、`action`、`domain` |
-| `nmh` | `state` |
-| `settings.change` | 改了哪些設定鍵 |
-| `error` | `where`、`code` |
+| `status.change` | `watch`、`write`、`foreground`、`intercept`：`active`、`degraded(原因)`、`unavailable(原因)` |
+| `clip.verdict` | `level`、`action`（`none`、`warn`、`quarantine`）、`score`、`kinds`（機密種類，含 `registered`）、`rules`（指令原因與機密規則 ID）、`hidden`（隱藏字元原因數）、`chars`、`self`（是否為自己寫入）、`source`（前景程式的執行檔名稱） |
+| `paste.intercept` | `reason`（`pending`、`intercept`）、`target`（目標程式的執行檔名稱）、`busy`（已有確認框） |
+| `paste.choice` | `choice`（`cancel`、`masked`、`original`；確認框逾時記為 `cancel`）、`target` |
+| `paste.error` | `step`（`read`、`write`、`send`）、`code` |
+| `restore` | `result`（`ok`、`write-failed`） |
+| `notify` | `id`（通知標題的訊息 ID） |
+| `browser.verdict` | `kind`、`severity`、`action`、`notify`、`domain`（擴充功能轉來的判定） |
+| `settings.change` | 外觀：`locale`、`theme`、`onboarding`；貼上保護：`intercept_registered`、`intercept_detected`、`allowlist`（數量） |
+| `log` | `msg`：原本寫到 stderr 的 `diag!` 訊息（啟動步驟、host 狀態、hook 探測與重裝、Native Messaging、通知狀態、錯誤代碼），經過 `sanitize` |
+
+`[status]` 另外有 `probe_lost`、`foreground_elevated`、`session_locked`、`intercept_installed`、`confirm_open`、`restore_available`、`registered_secrets`（數量）；`[settings]` 是外觀、貼上保護、偵測開關、個資包和系統語言。允許清單只寫數量，不寫程式名稱。
 
 擴充功能（`apps/extension/src/lib/diagnostics.ts`）：
 

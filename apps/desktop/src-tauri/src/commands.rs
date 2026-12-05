@@ -8,6 +8,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, Runtime, State};
 use zeroize::Zeroizing;
 
+use crate::diagnostics;
 use crate::model::Section;
 use crate::model::{
     CmdResult, CommandError, ConfirmPayload, LocalePref, RegisteredId, SecretInfo, SettingsPayload,
@@ -276,6 +277,85 @@ pub fn debug_restore_hook(tx: State<'_, WorkerTx>) {
 }
 
 /// The invoke handler (debug builds add the §4.8.4 debug commands).
+/// Longest diagnostics text accepted back from the page for saving.
+pub const DIAG_SAVE_MAX_BYTES: usize = 512 * 1024;
+const DIAG_HEADER: &str = "PasteWarden diagnostics (format 1)\n";
+
+/// The diagnostics text (docs/spec/diagnostics.md). Still works when
+/// `pw-work` does not answer: status and settings are then empty.
+#[tauri::command]
+pub async fn export_diagnostics(tx: State<'_, WorkerTx>) -> CmdResult<String> {
+    let snap = ask(&tx, UiCommand::DiagSnapshot).await.unwrap_or_default();
+    let crash = paste_warden_platform::store::data_dir()
+        .ok()
+        .and_then(|d| diagnostics::read_crash(&d));
+    Ok(diagnostics::report(
+        &snap,
+        crash.as_deref(),
+        diagnostics::wall_ms(),
+    ))
+}
+
+/// Writes the text the user reviewed to the Downloads folder and returns
+/// the path. Only our own format is accepted.
+#[tauri::command]
+pub fn save_diagnostics(text: String) -> CmdResult<String> {
+    if text.len() > DIAG_SAVE_MAX_BYTES || !text.starts_with(DIAG_HEADER) {
+        return Err(invalid("text"));
+    }
+    let dir = downloads_dir()
+        .filter(|d| d.is_dir())
+        .or_else(|| paste_warden_platform::store::data_dir().ok())
+        .ok_or_else(|| CommandError::new("ui-desktop-diag-save-failed"))?;
+    let stamp: String = diagnostics::iso_utc(diagnostics::wall_ms())
+        .chars()
+        .filter(char::is_ascii_digit)
+        .take(14)
+        .collect();
+    let path = dir.join(format!("paste-warden-diagnostics-{stamp}.txt"));
+    std::fs::write(&path, text.as_bytes())
+        .map_err(|_| CommandError::new("ui-desktop-diag-save-failed"))?;
+    Ok(path.display().to_string())
+}
+
+fn downloads_dir() -> Option<std::path::PathBuf> {
+    let home = if cfg!(windows) {
+        std::env::var_os("USERPROFILE")
+    } else {
+        std::env::var_os("HOME")
+    }?;
+    Some(std::path::PathBuf::from(home).join("Downloads"))
+}
+
+/// Forgets the recorded events and the crash file.
+#[tauri::command]
+pub fn clear_diagnostics() {
+    diagnostics::clear();
+    if let Ok(d) = paste_warden_platform::store::data_dir() {
+        diagnostics::clear_crash(&d);
+    }
+}
+
+/// Opens the GitHub issue form ([`diagnostics::ISSUE_URL`], fixed) in the
+/// default browser.
+#[tauri::command]
+pub fn open_issue_page() -> CmdResult<()> {
+    let url = diagnostics::ISSUE_URL;
+    let spawned = if cfg!(windows) {
+        let explorer = std::env::var_os("WINDIR")
+            .map(|d| std::path::PathBuf::from(d).join("explorer.exe"))
+            .unwrap_or_else(|| std::path::PathBuf::from(r"C:\Windows\explorer.exe"));
+        std::process::Command::new(explorer).arg(url).spawn()
+    } else if cfg!(target_os = "macos") {
+        std::process::Command::new("/usr/bin/open").arg(url).spawn()
+    } else {
+        std::process::Command::new("xdg-open").arg(url).spawn()
+    };
+    spawned
+        .map(|_| ())
+        .map_err(|_| CommandError::new("ui-desktop-diag-open-failed"))
+}
+
 #[cfg(debug_assertions)]
 pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
@@ -302,6 +382,10 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         take_navigation,
         get_missed_notice,
         dismiss_missed_notice,
+        export_diagnostics,
+        save_diagnostics,
+        clear_diagnostics,
+        open_issue_page,
         debug_drop_hook,
         debug_restore_hook,
     ]
@@ -333,5 +417,9 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         take_navigation,
         get_missed_notice,
         dismiss_missed_notice,
+        export_diagnostics,
+        save_diagnostics,
+        clear_diagnostics,
+        open_issue_page,
     ]
 }

@@ -936,3 +936,50 @@ fn browser_verdicts_notify_the_desktop_way() {
     // Confirm is never handed over.
     assert!(browser_notice(&v(VerdictAction::Confirm, "secret", "example.invalid")).is_none());
 }
+
+#[test]
+fn diagnostics_export_has_events_but_no_content() {
+    // docs/spec/diagnostics.md: ids, counts and names only.
+    let mut r = rig();
+    r.register(FAKE_SECRET).expect("registered");
+    let id_number = ["A1234", "56789"].concat();
+    for choice in [PasteChoice::Masked, PasteChoice::Original] {
+        let ev = r.host.copy(&format!("pw {FAKE_SECRET} id {id_number}"));
+        r.ev(ev);
+        r.ev(HostEvent::PasteSwallowed {
+            target: 42,
+            reason: SwallowReason::Intercept,
+        });
+        assert!(r.cmd(|reply| UiCommand::PasteChoice(choice, reply)).is_ok());
+        r.at(r.now + MASKED_PASTE_RESTORE_DELAY_MS);
+    }
+    let ev = r.host.copy(&clickfix());
+    r.ev(ev);
+
+    let snap = r.cmd(UiCommand::DiagSnapshot);
+    let text = crate::diagnostics::report(&snap, None, 0);
+    for needle in [
+        "paste.intercept reason=intercept",
+        "paste.choice choice=masked",
+        "paste.choice choice=original",
+        "clip.verdict level=malicious action=quarantine",
+        "kinds=registered,national-id",
+        "registered_secrets=1",
+    ] {
+        assert!(text.contains(needle), "{needle:?} missing in\n{text}");
+    }
+    for leak in [
+        FAKE_SECRET,
+        id_number.as_str(),
+        REGISTERED_MASK,
+        "****",
+        "bank",
+        // Parts of the command; a bare domain is allowed (other tests record
+        // `browser.verdict domain=…` into the same process-wide log).
+        "a.ps1",
+        "https:",
+        "hidden -c",
+    ] {
+        assert!(!text.contains(leak), "{leak:?} leaked into\n{text}");
+    }
+}

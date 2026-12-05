@@ -42,6 +42,7 @@ use paste_warden_platform::status::{Capability, ProtectionStatus, Reason};
 use zeroize::Zeroizing;
 
 use crate::bridge::{NmhBridge, NmhState};
+use crate::diagnostics::{self as dg, Snapshot};
 use crate::model::{
     AppSettings, CmdResult, CommandError, ConfirmPayload, Line, LocalePref, Notice, RegisteredId,
     SecretInfo, SettingsPayload, StatusPayload, ThemePref, UiSink,
@@ -78,6 +79,14 @@ pub enum PasteChoice {
 }
 
 impl PasteChoice {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PasteChoice::Cancel => "cancel",
+            PasteChoice::Masked => "masked",
+            PasteChoice::Original => "original",
+        }
+    }
+
     pub fn parse(s: &str) -> Option<PasteChoice> {
         match s {
             "cancel" => Some(PasteChoice::Cancel),
@@ -128,6 +137,8 @@ pub enum UiCommand {
     Shutdown(Reply<()>),
     /// The browser extension left this warning to the desktop (§4.4).
     BrowserVerdict(Verdict),
+    /// Status and settings for the diagnostics export (docs/spec/diagnostics.md).
+    DiagSnapshot(Reply<Snapshot>),
     #[cfg(debug_assertions)]
     DebugDropHook,
     #[cfg(debug_assertions)]
@@ -547,6 +558,7 @@ impl Worker {
         );
 
         if action == ClipboardAction::Quarantine {
+            self.diag_clip(&t, action, report.as_ref(), 0, now);
             // Cleared: nothing to paste, nothing to intercept.
             self.set_clip(t.sequence, Vec::new());
             let _ = self.host.clear();
@@ -583,6 +595,7 @@ impl Worker {
             }
         }
         self.set_clip(t.sequence, kinds);
+        self.diag_clip(&t, action, Some(&report), regs.len(), now);
 
         if t.self_write {
             return;
@@ -787,6 +800,14 @@ impl Worker {
     }
 
     fn on_swallowed(&mut self, target: WindowId, reason: SwallowReason, now: u64) {
+        dg::event(
+            "paste.intercept",
+            &[
+                ("reason", swallow_id(reason)),
+                ("target", &self.process_of(target)),
+                ("busy", if self.confirm.is_some() { "1" } else { "0" }),
+            ],
+        );
         if self.confirm.is_some() {
             // One confirmation at a time; this paste stays swallowed.
             return;
@@ -907,10 +928,21 @@ impl Worker {
         self.pending.resolve();
         self.host.gate().set_pending_target(0);
         self.ui.close_confirm();
+        dg::event(
+            "paste.choice",
+            &[
+                ("choice", choice.as_str()),
+                ("target", &self.process_of(c.target)),
+            ],
+        );
         match choice {
             PasteChoice::Cancel => {}
             PasteChoice::Original => {
-                if self.host.paste_into(c.target).is_err() {
+                if let Err(e) = self.host.paste_into(c.target) {
+                    dg::event(
+                        "paste.error",
+                        &[("step", "send"), ("code", &format!("{e:?}"))],
+                    );
                     self.notify(not_pasted("ui-desktop-toast-cannot-send"), now);
                 }
             }
@@ -923,16 +955,22 @@ impl Worker {
     /// `MASKED_PASTE_RESTORE_DELAY_MS`.
     fn paste_masked(&mut self, target: WindowId, now: u64) {
         let (Some(text), Ok(snap)) = (self.host.read_full(), self.host.snapshot()) else {
+            dg::event("paste.error", &[("step", "read"), ("code", "-")]);
             self.notify(not_pasted("ui-desktop-toast-cannot-read"), now);
             return;
         };
         let masked = self.masked(&text);
         drop(text);
         let Ok(masked_seq) = self.host.write_text(&masked) else {
+            dg::event("paste.error", &[("step", "write"), ("code", "-")]);
             self.notify(not_pasted("ui-desktop-toast-cannot-write"), now);
             return;
         };
-        if self.host.paste_into(target).is_err() {
+        if let Err(e) = self.host.paste_into(target) {
+            dg::event(
+                "paste.error",
+                &[("step", "send"), ("code", &format!("{e:?}"))],
+            );
             self.notify(not_pasted("ui-desktop-toast-cannot-send"), now);
         }
         self.masked_restore = Some(MaskedRestore {
@@ -941,6 +979,148 @@ impl Worker {
             masked_seq,
             superseded: false,
         });
+    }
+
+    // -----------------------------------------------------------------------
+    // Diagnostics (docs/spec/diagnostics.md): ids, counts and names only.
+
+    /// The executable name of `target` when it is the window we know, else `-`.
+    fn process_of(&self, target: WindowId) -> String {
+        [&self.fg, &self.fg_prev]
+            .into_iter()
+            .find(|f| f.window == target || f.root == target)
+            .and_then(|f| f.process.clone())
+            .unwrap_or_default()
+    }
+
+    fn diag_clip(
+        &self,
+        t: &ClipText,
+        action: ClipboardAction,
+        report: Option<&Report>,
+        registered: usize,
+        now: u64,
+    ) {
+        let action_id = match action {
+            ClipboardAction::None => "none",
+            ClipboardAction::WarnSuspicious => "warn",
+            ClipboardAction::Quarantine => "quarantine",
+        };
+        let mut kinds: Vec<&'static str> = Vec::new();
+        if registered > 0 {
+            kinds.push("registered");
+        }
+        let (level, score, rules, hidden) = match report {
+            Some(r) => {
+                for s in &r.secrets {
+                    let k = kind_id(s.kind).trim_start_matches("ui-desktop-kind-");
+                    if !kinds.contains(&k) {
+                        kinds.push(k);
+                    }
+                }
+                let rules = dg::list(
+                    r.command
+                        .verdict
+                        .reasons
+                        .iter()
+                        .map(|m| m.id.as_ref())
+                        .chain(r.secrets.iter().map(|s| s.rule_id.as_str()))
+                        .filter(|id| !id.is_empty()),
+                );
+                (
+                    r.command.verdict.level.as_str(),
+                    r.command.risk_score.to_string(),
+                    rules,
+                    r.hidden.reasons.len().to_string(),
+                )
+            }
+            None => ("-", "-".to_owned(), "-".to_owned(), "-".to_owned()),
+        };
+        let source = self
+            .foreground_at_change(now)
+            .process
+            .clone()
+            .unwrap_or_default();
+        dg::event(
+            "clip.verdict",
+            &[
+                ("level", level),
+                ("action", action_id),
+                ("score", &score),
+                ("kinds", &dg::list(kinds)),
+                ("rules", &rules),
+                ("hidden", &hidden),
+                ("chars", &t.text.chars().count().to_string()),
+                ("self", bool_id(t.self_write)),
+                ("source", &source),
+            ],
+        );
+    }
+
+    fn diag_snapshot(&self) -> Snapshot {
+        let status = self.compute_status();
+        let mut st: Vec<(&'static str, String)> = status
+            .areas()
+            .iter()
+            .map(|(name, c)| (*name, capability_id(c)))
+            .collect();
+        st.push(("probe_lost", bool_id(self.probe.is_lost()).to_owned()));
+        st.push(("foreground_elevated", bool_id(self.fg.elevated).to_owned()));
+        st.push(("session_locked", bool_id(self.session_locked).to_owned()));
+        st.push((
+            "intercept_installed",
+            bool_id(self.intercept_installed).to_owned(),
+        ));
+        st.push(("confirm_open", bool_id(self.confirm.is_some()).to_owned()));
+        st.push((
+            "restore_available",
+            bool_id(self.guard.quarantined().is_some()).to_owned(),
+        ));
+        st.push((
+            "registered_secrets",
+            match &self.registered {
+                Ok(s) => s.entries().len().to_string(),
+                Err(e) => format!("error:{}", e.message_id()),
+            },
+        ));
+        let e = &self.settings.engine;
+        let settings = vec![
+            ("locale", self.settings.locale.as_str().to_owned()),
+            ("theme", self.settings.theme.as_str().to_owned()),
+            (
+                "onboarding_done",
+                bool_id(self.settings.onboarding_done).to_owned(),
+            ),
+            ("version_changed", bool_id(self.version_changed).to_owned()),
+            (
+                "intercept_registered",
+                bool_id(self.paste.intercept_registered).to_owned(),
+            ),
+            (
+                "intercept_detected",
+                bool_id(self.paste.intercept_detected).to_owned(),
+            ),
+            ("allowlist_count", self.paste.allowed_apps.len().to_string()),
+            (
+                "block_malicious_commands",
+                bool_id(e.block_malicious_commands).to_owned(),
+            ),
+            (
+                "warn_suspicious_commands",
+                bool_id(e.warn_suspicious_commands).to_owned(),
+            ),
+            ("detect_secrets", bool_id(e.detect_secrets).to_owned()),
+            (
+                "detect_hidden_chars",
+                bool_id(e.detect_hidden_chars).to_owned(),
+            ),
+            ("packs", dg::list(&e.packs)),
+            ("system_locale", self.cfg.system_locale.to_owned()),
+        ];
+        Snapshot {
+            status: st,
+            settings,
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -979,6 +1159,14 @@ impl Worker {
     fn refresh_status(&mut self, now: u64) {
         let s = self.compute_status();
         if s != self.status {
+            let areas = s.areas();
+            let fields: Vec<(&'static str, String)> = areas
+                .iter()
+                .map(|(name, c)| (*name, capability_id(c)))
+                .collect();
+            let refs: Vec<(&'static str, &str)> =
+                fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
+            dg::event("status.change", &refs);
             let was_lost = hook_lost(&self.status);
             self.status = s;
             self.ui.status_changed(&s);
@@ -1078,6 +1266,7 @@ impl Worker {
             None => {}
         }
         if let Some(n) = d.show {
+            dg::event("notify", &[("id", line_id(&n.payload.title))]);
             self.ui.notify(&n.payload);
         }
     }
@@ -1100,6 +1289,21 @@ impl Worker {
         self.persist
             .save_settings(&next)
             .map_err(|e| e.to_command_error())?;
+        dg::event(
+            "settings.change",
+            &[
+                ("locale", next.locale.as_str()),
+                ("theme", next.theme.as_str()),
+                (
+                    "onboarding",
+                    if next.onboarding_done {
+                        "done"
+                    } else {
+                        "pending"
+                    },
+                ),
+            ],
+        );
         self.settings = next;
         let p = self.settings_payload();
         self.ui.settings_changed(&p);
@@ -1111,6 +1315,14 @@ impl Worker {
         self.persist
             .save_paste_guard(&next)
             .map_err(|e| e.to_command_error())?;
+        dg::event(
+            "settings.change",
+            &[
+                ("intercept_registered", bool_id(next.intercept_registered)),
+                ("intercept_detected", bool_id(next.intercept_detected)),
+                ("allowlist", &next.allowed_apps.len().to_string()),
+            ],
+        );
         self.paste = next;
         self.after_policy_change(now);
         Ok(())
@@ -1254,7 +1466,20 @@ impl Worker {
                 let res = self.restore(now);
                 let _ = r.send(res);
             }
+            UiCommand::DiagSnapshot(r) => {
+                let _ = r.send(self.diag_snapshot());
+            }
             UiCommand::BrowserVerdict(v) => {
+                dg::event(
+                    "browser.verdict",
+                    &[
+                        ("kind", &v.kind),
+                        ("severity", v.severity.as_str()),
+                        ("action", v.action.as_str()),
+                        ("notify", bool_id(v.notify)),
+                        ("domain", &v.origin_host),
+                    ],
+                );
                 if let Some(n) = browser_notice(&v) {
                     self.notify(n, now);
                 }
@@ -1383,6 +1608,10 @@ impl Worker {
         };
         let ok = self.host.write_text(&text).is_ok();
         drop(text);
+        dg::event(
+            "restore",
+            &[("result", if ok { "ok" } else { "write-failed" })],
+        );
         self.guard.end_restore(ok);
         self.ui
             .restore_available(self.guard.quarantined().is_some());
@@ -1399,6 +1628,35 @@ impl Worker {
             );
             Err(CommandError::new("ui-desktop-error-restore-failed"))
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Diagnostics ids
+
+fn bool_id(b: bool) -> &'static str {
+    if b { "1" } else { "0" }
+}
+
+fn swallow_id(r: SwallowReason) -> &'static str {
+    match r {
+        SwallowReason::Pending => "pending",
+        SwallowReason::Intercept => "intercept",
+    }
+}
+
+fn capability_id(c: &Capability) -> String {
+    match c.reason() {
+        Some(r) => format!("{}({})", c.state_id(), r.id()),
+        None => c.state_id().to_owned(),
+    }
+}
+
+/// The message id of a notice line (`-` for masked text).
+fn line_id(l: &Line) -> &str {
+    match l {
+        Line::Msg(m) | Line::Nested(m, _) => m.id.as_ref(),
+        Line::Masked(_) => "-",
     }
 }
 

@@ -392,6 +392,10 @@ pub fn run() {
     if startup(std::env::args_os()) == Startup::UnregisterNmh {
         unregister_nmh_and_exit();
     }
+    // A crash line (source location only) for the diagnostics export.
+    if let Ok(dir) = paste_warden_platform::store::data_dir() {
+        crate::diagnostics::install_panic_hook(dir);
+    }
     let app = tauri::Builder::default()
         // First: a second instance exits right away (legacy #9). The running
         // one opens its settings, so launching again from the Start menu
