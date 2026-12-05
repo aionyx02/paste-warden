@@ -17,6 +17,7 @@ import type { Report } from '@paste-warden/core/types';
 import { closeOverlay, showClipboardBlocked, showPasteConfirm } from '@paste-warden/overlay';
 import {
   GM_getValue,
+  GM_openInTab,
   GM_registerMenuCommand,
   GM_setClipboard,
   GM_setValue,
@@ -37,6 +38,7 @@ import {
 } from '../../extension/src/lib/settings';
 import { translator } from '../../extension/src/lib/strings';
 import { showNotice } from '../../extension/src/lib/toast';
+import { openAbout } from './about';
 import { ReleaseMenu, type ReleaseOutcome } from './release';
 
 type Win = Window & typeof globalThis;
@@ -298,4 +300,10 @@ if (win === win.top && typeof GM_registerMenuCommand === 'function') {
       },
     );
   }
+  GM_registerMenuCommand(t()('ui-ext-menu-about'), () =>
+    openAbout({
+      openInTab: typeof GM_openInTab === 'function' ? GM_openInTab : undefined,
+      open: (url, target, features) => win.open(url, target, features),
+    }),
+  );
 }

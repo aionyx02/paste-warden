@@ -109,3 +109,27 @@ ui-ext-diag-report = Report a problem on GitHub
 ui-ext-diag-copied = Copied. Paste it into the "Diagnostics" field of the GitHub report form.
 ui-ext-diag-copy-failed = Couldn't copy. Use Download, or select all in the box above and copy it yourself.
 ui-ext-diag-cleared = Diagnostics log cleared.
+
+## Update reminder and About (docs/spec/update-check.md): shown only in the popup and settings, never popped up
+ui-ext-update-available = New version v{ $version }
+ui-ext-update-download = Download
+ui-ext-update-steps = How to update
+ui-ext-update-notes = Release notes
+ui-ext-options-about = About
+ui-ext-about-name = PasteWarden
+ui-ext-about-version = Version { $version }
+ui-ext-about-desc = Treats the clipboard as a trust boundary: blocks commands websites slip onto your clipboard, and checks with you before you paste secrets.
+ui-ext-about-repo = GitHub project
+ui-ext-about-site = Docs and live demo
+ui-ext-about-issue = Report a problem
+ui-ext-opt-update-check = Check for updates automatically
+ui-ext-opt-update-check-desc = Asks GitHub once a day whether there is a newer version. Only the version is looked up; no personal data or anything you copied is sent. A new version is only shown here and in the popup, never downloaded automatically.
+ui-ext-update-check-now = Check now
+ui-ext-update-checking = Checking…
+ui-ext-update-last-checked = Last checked: { $time }
+ui-ext-update-never-checked = Not checked yet.
+ui-ext-update-latest = You have the latest version.
+ui-ext-update-failed = Couldn't reach GitHub. Try again later.
+
+## Userscript manager menu: About
+ui-ext-menu-about = About PasteWarden
