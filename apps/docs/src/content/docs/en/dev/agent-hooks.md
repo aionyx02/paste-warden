@@ -15,6 +15,7 @@ Full guide (install, verify, remove), in Traditional Chinese: [`docs/integration
 - **Outgoing requests carrying secrets** (WebFetch URLs, `curl -d`, MCP arguments) → `deny`.
 - **opencode**: a generated V2 plugin (`ctx.tool.hook("execute.before")`). The old V1 style fails silently; don't use it.
 - **Fail-closed**: Claude Code lets a tool run when its hook crashes, times out or returns an unexpected exit code, so `paste-warden hook` catches every error itself (including panics and a 2-second timeout) and answers deny.
+- **Windows installer**: after installing, tick Claude Code or opencode to set up the hook right away (unticked by default); uninstalling removes it too.
 - `paste-warden hook install claude-code` (default `--scope user`; add `--dry-run` to see the diff first); `hook uninstall` removes it.
 
 Spec: [Phase 2 §2.4](https://github.com/aionyx02/paste-warden/blob/dev/docs/plan/phase-2.md)

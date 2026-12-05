@@ -77,7 +77,7 @@ PasteWarden 還沒有程式碼簽章，所以 SmartScreen 會擋下。按「其�
 ## 開發者：命令列、agent hook、MCP
 
 ```sh
-cargo install --path crates/cli            # 安裝 paste-warden
+cargo install --path crates/cli            # 安裝 paste-warden（Windows 安裝程式已附帶，安裝時可直接勾選 agent hook）
 paste-warden scan suspicious.txt           # exit code：0 沒問題、1 注意、2 危險、3 錯誤
 paste-warden hook install claude-code      # 擋下 agent 執行的惡意指令（也支援 opencode）
 paste-warden mcp                           # 唯讀的 stdio MCP server

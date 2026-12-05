@@ -5,7 +5,7 @@
  * without a browser. Only behaviour PasteWarden really has is shown (docs: user/features.md).
  */
 
-export type ScenarioId = 'clickfix' | 'secrets' | 'pastejack' | 'hidden';
+export type ScenarioId = 'clickfix' | 'secrets' | 'pastejack' | 'hidden' | 'agent';
 
 interface Mark {
   id: string;
@@ -120,6 +120,34 @@ export const SCENARIOS: readonly Scenario[] = [
       copied: [1_400],
       warning: [1_700],
       xray: [3_800],
+    },
+  },
+  {
+    // A web page carries an instruction for AI agents; the coding agent obeys and tries to
+    // run it, and the agent hook (paste-warden hook claude-code) denies the tool call before
+    // it runs. The agent is told to stop and tell the user (docs/integrations/agent-hooks.md).
+    id: 'agent',
+    length: 14_000,
+    chapters: [
+      { id: 'task', start: 0 },
+      { id: 'inject', start: 2_600 },
+      { id: 'blocked', start: 5_600 },
+    ],
+    captions: [
+      { id: 'task', start: 0 },
+      { id: 'inject', start: 2_600 },
+      { id: 'call', start: 4_600 },
+      { id: 'blocked', start: 5_600 },
+      { id: 'stop', start: 9_000 },
+    ],
+    spans: {
+      asked: [300],
+      reading: [1_300],
+      xray: [2_600, 5_600],
+      call: [4_600],
+      hook: [5_000, 5_600],
+      denied: [5_600],
+      stopped: [9_000],
     },
   },
 ];

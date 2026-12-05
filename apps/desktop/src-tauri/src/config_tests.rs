@@ -199,13 +199,14 @@ fn every_reason_is_translated() {
 }
 
 /// `paste-warden-nmh` ships next to the app executable (phase-4.md §4.3);
-/// `app::nmh_host_path` looks for it there.
+/// `app::nmh_host_path` looks for it there. The `paste-warden` CLI ships beside it so
+/// the Windows installer can run `hook install` (windows/hooks.nsh).
 #[test]
 fn release_config_bundles_the_nmh_host() {
     let v: Value = serde_json::from_str(include_str!("../tauri.release.conf.json")).unwrap();
     assert_eq!(
         v["bundle"]["externalBin"],
-        serde_json::json!(["binaries/paste-warden-nmh"])
+        serde_json::json!(["binaries/paste-warden-nmh", "binaries/paste-warden"])
     );
     assert!(crate::app::NMH_BINARY.starts_with("paste-warden-nmh"));
     let before = v["build"]["beforeBuildCommand"].as_str().unwrap();

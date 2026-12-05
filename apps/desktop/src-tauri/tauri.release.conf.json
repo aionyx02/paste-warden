@@ -4,6 +4,6 @@
     "beforeBuildCommand": "pnpm build && node scripts/build-nmh.mjs"
   },
   "bundle": {
-    "externalBin": ["binaries/paste-warden-nmh"]
+    "externalBin": ["binaries/paste-warden-nmh", "binaries/paste-warden"]
   }
 }

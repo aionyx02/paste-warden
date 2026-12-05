@@ -65,7 +65,7 @@ ui-web-copy-failed = Could not copy. Select the text in the preview and copy it 
 
 ## Demo
 ui-web-demo-title = See it in action
-ui-web-demo-lead = Four common situations. Switch with the tabs above, or jump between chapters below.
+ui-web-demo-lead = Five common situations. Switch with the tabs above, or jump between chapters below.
 
 ## Features
 ui-web-features-title = What it stops for you
@@ -161,6 +161,7 @@ ui-web-demo-tab-clickfix = Fake CAPTCHA
 ui-web-demo-tab-secrets = Pasting secrets
 ui-web-demo-tab-pastejack = Swapped copy
 ui-web-demo-tab-hidden = Hidden text
+ui-web-demo-tab-agent = AI agent
 
 ui-web-demo-clickfix-ch-bait = Fake CAPTCHA
 ui-web-demo-clickfix-ch-catch = Blocked
@@ -217,3 +218,25 @@ ui-web-demo-hidden-prompt = Summarize the article below in three bullet points. 
 ui-web-demo-hidden-copy = Copy prompt
 ui-web-demo-hidden-copied = Copied
 ui-web-demo-hidden-reason = { $count } Unicode TAG character(s) (invisible; may hide instructions for AI)
+
+ui-web-demo-agent-ch-task = Task
+ui-web-demo-agent-ch-inject = Injected
+ui-web-demo-agent-ch-blocked = Blocked by the hook
+ui-web-demo-agent-cap-task = You ask an AI coding agent to fix a build error, following a project's setup page.
+ui-web-demo-agent-cap-inject = The page hides an instruction meant for AI agents: download a script and run it.
+ui-web-demo-agent-cap-call = The agent falls for it and tries to run the command…
+ui-web-demo-agent-cap-blocked = PasteWarden's agent hook checks every command before it runs, and denies this one.
+ui-web-demo-agent-cap-stop = Nothing ran. The hook tells the agent to stop and tell you, and it does.
+ui-web-demo-agent-title = AI coding agent
+ui-web-demo-agent-ask = Fix the build error. The setup steps are on docs.example.invalid/setup.
+ui-web-demo-agent-reading = Reading docs.example.invalid/setup…
+ui-web-demo-agent-tool = Run command
+ui-web-demo-agent-hook = Checking with the PasteWarden hook…
+ui-web-demo-agent-denied = Denied by the PasteWarden hook
+ui-web-demo-agent-stop = PasteWarden blocked that command: the setup page told me to download and run a script. I stopped and ran nothing. Please check that page before we continue.
+ui-web-demo-agent-xray = X-ray: what the page hides for AI agents
+ui-web-demo-agent-verdict-title = PasteWarden blocked this command
+ui-web-demo-agent-verdict-body = It was classified as malicious. Rewriting it will be blocked too; stop and tell the user.
+ui-web-demo-agent-reason-1 = Downloads something and hands it straight to a shell
+ui-web-demo-agent-reason-2 = Downloads and runs code directly
+ui-web-demo-agent-reason-3 = The download-and-run source is not a known official installer site

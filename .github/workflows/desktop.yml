@@ -2,7 +2,7 @@ name: desktop
 
 # Desktop app (apps/desktop, Tauri v2, docs/plan/phase-4.md): clippy and unit tests of the app
 # crate, then (on pushes and manual runs, not PRs) the installers per OS (Windows msi + nsis,
-# macOS dmg, Linux AppImage + deb) with paste-warden-nmh bundled next to the app executable
+# macOS dmg, Linux AppImage + deb) with paste-warden-nmh and the paste-warden CLI bundled next to the app executable
 # (src-tauri/tauri.release.conf.json), uploaded as artifacts. The app crate needs the built
 # frontend (tauri::generate_context! embeds dist/), so ci.yml's rust job excludes it and it is
 # checked here.

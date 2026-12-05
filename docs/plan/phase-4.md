@@ -257,6 +257,7 @@ Ctrl+V 等（pw-hook callback，只讀 atomic）
 | 清除全部機密（2026-11-26 補） | 設定頁的「清除全部登記的機密」按鈕呼叫 `forget_secrets`：只刪 `secrets.json`（keyring 的金鑰保留），再重新載入；金鑰已經不見時，重新載入會建立新的金鑰。這是 `KeyMissing` 唯一的出路。按鈕按下後要再確認一次才執行 | §5.1 禁止自動重建金鑰 |
 | 設定頁的導覽（2026-12-04 補） | 左側欄列出所有區塊，點了捲動過去並移動焦點，捲動時標示目前的區塊（視窗窄於 640 px 時隱藏、改回單欄）。系統匣的「登記機密…」「管理已登記的機密…」「允許清單…」「設定…」打開設定頁後會捲到對應位置，並短暫加外框；「登記機密…」和「允許清單…」直接把游標放進輸入框。設定視窗第一次打開時才建立，`navigate` 事件可能比頁面先到，所以 Rust 另外記住要去的區塊，頁面載入時用 `take_navigation` 取一次 | 原本 `navigate` 事件沒有頁面在聽，組員實測要自己找區塊 |
 | 打包設定（2026-11-26 補） | `tauri.conf.json` 不含 NMH；正式打包用 `cargo tauri build --config src-tauri/tauri.release.conf.json`，它在 `beforeBuildCommand` 多跑 `scripts/build-nmh.mjs`，並把 `binaries/paste-warden-nmh` 設成 `externalBin`，放在 App 執行檔旁邊。desktop CI job 也用這份設定 | `cargo tauri dev` 和一般 `cargo test` 不必先建置 NMH；externalBin 的檔案不存在時 Tauri 會直接建置失敗 |
+| 附帶 CLI、安裝時勾選 agent hook（2026-12-05 補） | `scripts/build-nmh.mjs` 也建置 `paste-warden`（crates/cli），`externalBin` 多一個 `binaries/paste-warden`。NSIS 用 tauri-cli 2.13.0 起才有的 `NSIS_HOOK_PREFINISHPAGE`，在完成頁前加一頁勾選 Claude Code、opencode（預設不勾），勾了就執行 `paste-warden hook install <agent>`，並記在 `HKCU\Software\PasteWarden\Installer`；解除安裝（非更新）時只移除記錄過的 hook。passive、silent 模式和 MSI 沒有這一頁 | AI 功能預設關閉，所以預設不勾；hook 要指向固定路徑的執行檔，附帶在安裝目錄最穩定；解除安裝時不移除的話，agent 每次呼叫工具都會回報 hook 錯誤 |
 
 ## 4.6 測試
 
