@@ -82,6 +82,7 @@ fn each_window_gets_only_its_commands() {
                 assert!(!has("allow-paste-choice"));
                 assert!(has("allow-forget-secrets"));
                 assert!(has("allow-quit") && has("allow-restart"));
+                assert!(has("allow-send-test-notification"));
             }
         }
     }

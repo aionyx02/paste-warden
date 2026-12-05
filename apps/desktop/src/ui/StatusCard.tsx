@@ -1,4 +1,5 @@
 import { useT } from '@paste-warden/ui';
+import { useState } from 'react';
 import {
   AREAS,
   type Capability,
@@ -192,6 +193,36 @@ export function NotificationNotice({ state }: { state: NotificationState | null 
   );
 }
 
+/**
+ * §4.8.5: Do Not Disturb, Focus and banner settings cannot be queried, so the user checks for
+ * themselves: send one, and say what to look at if it does not appear (Windows and macOS).
+ */
+export function TestNotification() {
+  const t = useT();
+  const { settings } = useSettings();
+  const [sent, setSent] = useState(false);
+  if (settings.platform !== 'windows' && settings.platform !== 'macos') return null;
+  return (
+    <div className="mt-3" data-test-notification="">
+      <Button
+        onClick={() => {
+          ipc
+            .sendTestNotification()
+            .then(() => setSent(true))
+            .catch(() => {});
+        }}
+      >
+        {t('ui-desktop-test-notification')}
+      </Button>
+      {sent ? (
+        <p role="status" className="mt-2 text-xs leading-relaxed text-fg-muted">
+          {t(`ui-desktop-test-notification-sent-${settings.platform}`)}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 export function StatusCard({ status }: { status: ProtectionStatus | null }) {
   const t = useT();
   const notifications = useNotificationState();
@@ -223,6 +254,7 @@ export function StatusCard({ status }: { status: ProtectionStatus | null }) {
         ))}
       </ul>
       {needsRestart(status) ? <RestartButton /> : null}
+      <TestNotification />
     </div>
   );
 }

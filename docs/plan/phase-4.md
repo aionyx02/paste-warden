@@ -347,6 +347,8 @@ hook 只看得到 §4.3 `PASTE_COMBOS` 列的按鍵。右鍵選單、App 的「�
 - 新指令 `request_notification_permission`（settings、onboarding 視窗）呼叫 `requestAuthorizationWithOptions(Alert | Sound)` 讓系統跳出詢問，之後每 500 ms 查一次、最多 2 分鐘，使用者一按下去畫面就更新。沒有東西可以問（不是 app bundle）時回傳 `false`，前端改成打開通知設定。
 - 首次啟動導覽在「輔助使用」之後多一頁「允許 PasteWarden 傳送通知」，有「允許通知」按鈕；已允許時顯示「已允許通知」，被拒絕時改成「打開『通知』設定」。
 - 設定頁狀態卡片：`not-asked` 顯示「還沒允許 PasteWarden 傳送通知」與「允許通知」按鈕；`disabled-app` 用 macOS 的說法，按鈕打開 `x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=org.pastewarden.app`。
+- **測試通知（Windows、macOS）**：「請勿打擾」、專注模式和「顯示通知橫幅」關閉都沒有公開 API 可以查（`Setting` 仍是 `Enabled`／`Authorized`），通知只進通知中心、不跳出來。所以保護狀態卡片下方有「傳送測試通知」按鈕（`send_test_notification`，只開放給 settings 視窗）：worker 直接交給 UI 發出，不經過 §2.1 的 throttle，但 `TEST_NOTIFICATION_MIN_INTERVAL_MS` = 3 秒內只發一次；通知被關掉時和其他通知一樣改用視窗顯示。按下後顯示依平台的檢查方式（Windows：請勿打擾、通知橫幅、接投影機；macOS：專注模式、通知的顯示方式、分享螢幕）。Linux 不顯示按鈕。
+- **導覽結束後打開設定頁（所有平台）**：原本按「開始使用」只把導覽收起來，程式直接縮進系統匣，組員實測以為沒有東西可以設定。現在 `complete_onboarding` 收起導覽後接著打開設定視窗，導覽最後一頁也寫明會打開設定頁。
 - 輔助使用權限原本就由 `ProtectionStatus.intercept` 的 `no-accessibility`／`no-accessibility-after-update` 偵測，狀態卡片和首次啟動導覽都有「打開『輔助使用』設定」按鈕，這次不變。
 - 測試：`from_macos_status` 對應、`not-asked` 不算關閉但會改用視窗顯示、非 app bundle 時不丟例外也不詢問、設定網址的 bundle id、首次啟動導覽與狀態卡片的按鈕。實機項目：第一次啟動時在導覽按「允許通知」，系統跳出詢問；選「允許」後畫面變成「已允許通知」；選「不允許」後狀態卡片出現「macOS 關閉了 PasteWarden 的通知」，按鈕打開系統設定的 PasteWarden 通知頁。
 

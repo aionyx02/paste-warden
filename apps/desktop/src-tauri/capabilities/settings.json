@@ -24,6 +24,7 @@
     "allow-restart",
     "allow-open-accessibility-settings",
     "allow-request-notification-permission",
+    "allow-send-test-notification",
     "allow-debug-drop-hook",
     "allow-debug-restore-hook"
   ]

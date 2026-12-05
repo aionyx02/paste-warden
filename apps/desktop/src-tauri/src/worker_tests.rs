@@ -936,3 +936,16 @@ fn browser_verdicts_notify_the_desktop_way() {
     // Confirm is never handed over.
     assert!(browser_notice(&v(VerdictAction::Confirm, "secret", "example.invalid")).is_none());
 }
+
+#[test]
+fn test_notification_skips_the_throttle_but_not_twice_in_a_row() {
+    let mut r = rig();
+    assert!(r.cmd(UiCommand::TestNotification));
+    assert_eq!(r.ui.titles(), vec!["ui-desktop-toast-test-title"]);
+    // A double click sends one.
+    r.at(TEST_NOTIFICATION_MIN_INTERVAL_MS - 1);
+    assert!(!r.cmd(UiCommand::TestNotification));
+    r.at(TEST_NOTIFICATION_MIN_INTERVAL_MS);
+    assert!(r.cmd(UiCommand::TestNotification));
+    assert_eq!(r.ui.titles().len(), 2);
+}

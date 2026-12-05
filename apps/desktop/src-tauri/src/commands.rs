@@ -123,6 +123,9 @@ pub async fn complete_onboarding<R: Runtime>(
     if let Some(w) = app.get_webview_window(WINDOW_ONBOARDING) {
         let _ = w.hide();
     }
+    // Open the settings next: going straight to the tray left new users
+    // thinking there was nothing to set up.
+    crate::ui::open_settings(&app, None);
     Ok(())
 }
 
@@ -244,6 +247,14 @@ pub fn dismiss_missed_notice(store: State<'_, MissedNotices>) {
     store.clear();
 }
 
+/// Sends a test notification so the user can check they see it (Do Not
+/// Disturb, Focus and banner settings cannot be queried). `false` when the
+/// last one was sent moments ago.
+#[tauri::command]
+pub async fn send_test_notification(tx: State<'_, WorkerTx>) -> CmdResult<bool> {
+    ask(&tx, UiCommand::TestNotification).await
+}
+
 /// macOS: shows the system prompt "allow notifications from PasteWarden?"
 /// if the user has not answered yet. The answer arrives as a
 /// `notification-state` event. `false` when there is nothing to ask.
@@ -324,6 +335,7 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         get_notification_state,
         open_notification_settings,
         request_notification_permission,
+        send_test_notification,
         take_navigation,
         get_missed_notice,
         dismiss_missed_notice,
@@ -356,6 +368,7 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         get_notification_state,
         open_notification_settings,
         request_notification_permission,
+        send_test_notification,
         take_navigation,
         get_missed_notice,
         dismiss_missed_notice,

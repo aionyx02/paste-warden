@@ -36,7 +36,7 @@ Only skip the warning for files you downloaded from [GitHub Releases](https://gi
    2. Check that the "App" line shows a file name starting with `PasteWarden_`, then click "**Run anyway**".
 4. When "**User Account Control**" asks whether to allow changes, click "**Yes**". The publisher shows as "Unknown" because the app isn't code-signed yet.
 5. Follow the installer to the end.
-6. Start PasteWarden and go through the first-run guide. When the tray icon shows "Protected", you're done.
+6. Start PasteWarden and go through the first-run guide. "Start using PasteWarden" opens the settings: check that the protection status says "Protected", then click "Send a test notification". When the notification appears at the bottom right, you're done.
 
 To uninstall, use **Settings → Apps**. Your settings and registered secrets are kept for a reinstall.
 
@@ -56,7 +56,7 @@ The macOS app is done but still being checked on real hardware. Please report pr
    Apple's guide: [Apple can't check app for malicious software](https://support.apple.com/guide/mac-help/mchleab3a043/mac).
 7. Paste interception needs **Accessibility** access. On first start the app explains why and opens **System Settings → Privacy & Security → Accessibility** for you; turn PasteWarden on. Without it, PasteWarden only notifies and does not intercept.
 
-**Allow notifications**: macOS doesn't let new apps send notifications until you allow it. The first-run guide asks you to click "Allow notifications" and then choose "Allow" in the system prompt. Until you do, PasteWarden opens its own window to tell you when something is blocked. The settings page's protection status also shows whether notifications and Accessibility are on, with a button to set up whichever isn't.
+**Allow notifications**: macOS doesn't let new apps send notifications until you allow it. The first-run guide asks you to click "Allow notifications" and then choose "Allow" in the system prompt. Until you do, PasteWarden opens its own window to tell you when something is blocked. After the guide, the settings open: the protection status shows whether notifications and Accessibility are on (with a button to set up whichever isn't), and "Send a test notification" checks that you can see notifications.
 
 **After every update, grant Accessibility again**: PasteWarden has no Apple developer signature, so macOS treats each new version as a different app. If PasteWarden asks after an update, remove the old PasteWarden from the Accessibility list (select it, click "−"), then add it again with "+".
 

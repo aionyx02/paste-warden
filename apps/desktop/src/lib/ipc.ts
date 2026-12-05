@@ -144,6 +144,7 @@ export const ipc = {
   getNotificationState: () => invoke<string>('get_notification_state'),
   openNotificationSettings: () => invoke<void>('open_notification_settings'),
   requestNotificationPermission: () => invoke<boolean>('request_notification_permission'),
+  sendTestNotification: () => invoke<boolean>('send_test_notification'),
   takeNavigation: () => invoke<string | null>('take_navigation'),
   getMissedNotice: () => invoke<MissedNotice | null>('get_missed_notice'),
   dismissMissedNotice: () => invoke<void>('dismiss_missed_notice'),
