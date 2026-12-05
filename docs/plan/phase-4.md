@@ -391,6 +391,7 @@ hook 只看得到 §4.3 `PASTE_COMBOS` 列的按鍵。右鍵選單、App 的「�
 - Release notes 和文件網站的 macOS 安裝頁寫明這一點。和 roadmap §8 相同，只教圖形介面操作，不教任何終端機指令。
 
 **改用固定的自簽憑證**（2026-12-06 決定，取代上面的 ad-hoc）：使用者實測，換安裝檔後「輔助使用」一定失效，只切換開關沒用，要「−」再「+」。原因是 ad-hoc 簽章的 designated requirement 是 `cdhash`，每次建置都不同。改用一張固定的自簽憑證（CN `PasteWarden Self-Signed Code Signing`，有效到 2036 年）簽章後，requirement 變成 `identifier "org.pastewarden.app" and certificate root = H"…"`，之後的版本都相同，TCC 會保留授權。
+- 產生、存放、驗證和更換的步驟見 `docs/ops/macos-signing.md`。
 - 憑證放在 repository secrets `MACOS_SIGNING_P12`（base64 PKCS#12）、`MACOS_SIGNING_PASSWORD`。`.github/scripts/macos-signing.sh` 匯入到暫時的 keychain，設定 `APPLE_SIGNING_IDENTITY` 給 `cargo tauri build`；`release.yml` 沒有憑證就失敗，`desktop.yml` 退回 ad-hoc 並警告。建置後 `.github/scripts/macos-check-signature.sh` 檢查 requirement 和每個執行檔的簽章。
 - 不需要 Apple 開發者帳號，也沒有公證：Gatekeeper 的「仍要打開」步驟不變。
 - **換憑證會讓所有人再失效一次**，所以私鑰要妥善備份，到期前不要換。

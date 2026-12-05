@@ -6,7 +6,7 @@
 # changes with every build, so macOS forgets the Accessibility grant after
 # each update. Signed with one fixed certificate, the requirement becomes
 # `identifier "org.pastewarden.app" and certificate root = H"…"` and the
-# grant survives updates (docs/plan/phase-4.md §4.9.1).
+# grant survives updates (docs/plan/phase-4.md §4.9.1, docs/ops/macos-signing.md).
 #
 # Inputs (repository secrets): MACOS_SIGNING_P12 (base64 PKCS#12),
 # MACOS_SIGNING_PASSWORD. REQUIRED=1 fails without them (release builds);
