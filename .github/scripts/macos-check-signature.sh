@@ -34,6 +34,7 @@ for exe in "$app"/Contents/MacOS/*; do
   case "$info" in
     *"Authority=$APPLE_SIGNING_IDENTITY"*) ;;
     *)
+      echo "$info"
       echo "::error::$exe is not signed with the certificate"
       exit 1
       ;;
