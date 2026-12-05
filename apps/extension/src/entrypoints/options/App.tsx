@@ -18,21 +18,27 @@ import {
   PACKS,
   type Pack,
 } from '../../lib/settings';
+import { REPO_URL, SITE_URL } from '../../lib/update';
 import { Switch } from '../../ui/Switch';
 import { useSettings } from '../../ui/settings-store';
+import { UpdateBanner, type UpdateState, useUpdateStatus } from '../../ui/update';
 
 function Section({
   title,
   description,
   children,
+  anchor,
 }: {
   title: string;
   description?: string;
   children: ReactNode;
+  /** Element id, for in-page links. */
+  anchor?: string;
 }) {
   const id = useId();
   return (
     <section
+      id={anchor}
       aria-labelledby={id}
       className="rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-card)]"
     >
@@ -284,6 +290,7 @@ function Diagnostics() {
         locale: settings.locale,
         theme: settings.theme,
         link_desktop: settings.linkDesktop,
+        update_check: settings.updateCheck,
         allowlist: settings.allowlist.length,
       },
       log,
@@ -362,9 +369,74 @@ function Diagnostics() {
   );
 }
 
+/** Name, version, links, and the update check (docs/spec/update-check.md). */
+function About({ updates }: { updates: UpdateState }) {
+  const { t, locale } = useLocale();
+  const { status, busy, checkNow } = updates;
+  const [checked, setChecked] = useState(false);
+  const time = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
+  const check = async () => {
+    await checkNow();
+    setChecked(true);
+  };
+  const link = 'rounded-lg border border-line bg-surface-2 px-4 py-1.5 text-sm font-semibold';
+  let note = '';
+  if (busy) note = t('ui-ext-update-checking');
+  else if (checked && status?.failed) note = t('ui-ext-update-failed');
+  else if (checked && status && !status.update) note = t('ui-ext-update-latest');
+  return (
+    <div className="grid gap-3">
+      <div>
+        <p className="font-semibold">
+          {t('ui-ext-about-name')}{' '}
+          <span className="font-normal text-fg-muted">
+            {t('ui-ext-about-version', { version: browser.runtime.getManifest().version })}
+          </span>
+        </p>
+        <p className="mt-1 text-sm text-fg-muted">{t('ui-ext-about-desc')}</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className={link}>
+          {t('ui-ext-about-repo')}
+        </a>
+        <a href={SITE_URL} target="_blank" rel="noopener noreferrer" className={link}>
+          {t('ui-ext-about-site')}
+        </a>
+        <a href={ISSUE_URL} target="_blank" rel="noopener noreferrer" className={link}>
+          {t('ui-ext-about-issue')}
+        </a>
+      </div>
+      {status?.update ? <UpdateBanner update={status.update} /> : null}
+      <div className="divide-y divide-line">
+        <Toggle k="updateCheck" id="update-check" />
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={check}
+          className="rounded-lg border border-line bg-surface-2 px-4 py-1.5 text-sm font-semibold disabled:cursor-default disabled:opacity-60"
+        >
+          {t('ui-ext-update-check-now')}
+        </button>
+        <p className="text-sm text-fg-muted" data-testid="update-checked-at">
+          {status && status.checkedAt > 0
+            ? t('ui-ext-update-last-checked', { time: time.format(status.checkedAt) })
+            : t('ui-ext-update-never-checked')}
+        </p>
+      </div>
+      <p role="status" aria-live="polite" className="text-sm text-fg-muted">
+        {note}
+      </p>
+    </div>
+  );
+}
+
 export function App() {
   const { t } = useLocale();
   const { settings } = useSettings();
+  const updates = useUpdateStatus();
+  const update = updates.status?.update;
   const off = !settings.enabled;
   return (
     <div className="min-h-screen bg-canvas text-fg">
@@ -376,6 +448,13 @@ export function App() {
             <p className="text-sm text-fg-muted">{t('ui-ext-options-privacy')}</p>
           </div>
         </header>
+        {update ? (
+          <p className="mt-4 rounded-[var(--radius-card)] border border-accent bg-surface-2 px-4 py-2 text-sm">
+            <a href="#about" className="font-medium underline underline-offset-2">
+              {t('ui-ext-update-available', { version: update.version })}
+            </a>
+          </p>
+        ) : null}
         <main className="mt-6 grid gap-5">
           <Section title={t('ui-ext-options-protection')}>
             <div className="divide-y divide-line">
@@ -419,6 +498,9 @@ export function App() {
           </Section>
           <Section title={t('ui-ext-diag-title')} description={t('ui-ext-diag-desc')}>
             <Diagnostics />
+          </Section>
+          <Section title={t('ui-ext-options-about')} anchor="about">
+            <About updates={updates} />
           </Section>
         </main>
       </div>

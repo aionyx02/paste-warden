@@ -109,3 +109,27 @@ ui-ext-diag-report = 在 GitHub 回報問題
 ui-ext-diag-copied = 已複製，可以貼到 GitHub 回報表單的「診斷資訊」欄位。
 ui-ext-diag-copy-failed = 無法複製，請改用「下載」，或在上面的文字框全選後自行複製。
 ui-ext-diag-cleared = 已清除診斷紀錄。
+
+## 新版本提醒與「關於」（docs/spec/update-check.md）：只在彈出視窗和設定頁顯示，不主動跳出
+ui-ext-update-available = 有新版本 v{ $version }
+ui-ext-update-download = 下載
+ui-ext-update-steps = 更新步驟
+ui-ext-update-notes = 更新說明
+ui-ext-options-about = 關於
+ui-ext-about-name = 剪貼簿守門員 PasteWarden
+ui-ext-about-version = 版本 { $version }
+ui-ext-about-desc = 把剪貼簿當成信任邊界：攔下網站偷放進剪貼簿的指令，也在你貼出機密之前先提醒你。
+ui-ext-about-repo = GitHub 專案
+ui-ext-about-site = 文件與線上試玩
+ui-ext-about-issue = 回報問題
+ui-ext-opt-update-check = 自動檢查新版本
+ui-ext-opt-update-check-desc = 每天向 GitHub 查一次有沒有新版本，只查詢版本，不會送出任何個人資料或你複製的內容。有新版時只在這裡和彈出視窗提醒，不會自動下載。
+ui-ext-update-check-now = 立即檢查
+ui-ext-update-checking = 正在檢查…
+ui-ext-update-last-checked = 上次檢查：{ $time }
+ui-ext-update-never-checked = 還沒有檢查過。
+ui-ext-update-latest = 已經是最新版本。
+ui-ext-update-failed = 無法連到 GitHub，請稍後再試。
+
+## userscript 管理器選單：關於
+ui-ext-menu-about = 關於 PasteWarden

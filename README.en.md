@@ -71,7 +71,7 @@ Install it and you are done. There is nothing to configure and no security knowl
 Yes. There is nothing to set up after installing. When a warning appears, it explains in plain language what happened and which button to press.
 
 **Does it send my clipboard anywhere?**
-No. Everything is analyzed on your computer: nothing is uploaded, the original text is never logged, and there are no usage statistics. AI explanations are off until you turn them on. See the [privacy promise](https://aionyx02.github.io/paste-warden/docs/en/user/privacy/).
+No. Everything is analyzed on your computer: nothing is uploaded, the original text is never logged, and there are no usage statistics. The only thing that goes online by default is "check for new versions": once a day it asks GitHub for the latest version number, sends no data, and can be turned off in the settings. AI explanations are off until you turn them on. See the [privacy promise](https://aionyx02.github.io/paste-warden/docs/en/user/privacy/).
 
 **Windows says "Windows protected your PC" and won't install it.**
 PasteWarden is not code-signed yet, so SmartScreen stops it. That means Windows doesn't recognize the publisher, not that it found a virus. Click "More info", check that the file name starts with `PasteWarden_`, then click "Run anyway". See the [install guide](https://aionyx02.github.io/paste-warden/docs/en/user/install/desktop/#windows).

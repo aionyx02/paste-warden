@@ -24,6 +24,7 @@ paste-warden-core.workspace = true
 paste-warden-platform.workspace = true
 paste-warden-report.workspace = true
 paste-warden-i18n.workspace = true
+paste-warden-update = { workspace = true, features = ["net"] }
 tauri.workspace = true
 tauri-plugin-notification.workspace = true
 tauri-plugin-single-instance.workspace = true

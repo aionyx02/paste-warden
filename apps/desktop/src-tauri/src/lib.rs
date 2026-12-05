@@ -6,6 +6,7 @@
 //! - [`persist`], [`bridge`], [`host_impl`]: `paste_warden_platform::{store,
 //!   nmh, <os>::host}` as the worker sees them
 //! - [`notify_watch`]: whether Windows shows our notifications (§4.8.5)
+//! - [`update_watch`]: `pw-update`, newer releases (docs/spec/update-check.md)
 //! - [`diagnostics`]: the events the user can export (docs/spec/diagnostics.md)
 
 pub mod app;
@@ -17,6 +18,7 @@ pub mod model;
 pub mod notify_watch;
 pub mod persist;
 pub mod ui;
+pub mod update_watch;
 pub mod worker;
 
 #[cfg(test)]

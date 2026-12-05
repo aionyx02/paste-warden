@@ -80,7 +80,7 @@ impl ThemePref {
 
 /// `settings.json`. Unknown or missing fields take the defaults (strict engine
 /// profile, AI off).
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "snake_case")]
 pub struct AppSettings {
     pub locale: LocalePref,
@@ -90,6 +90,24 @@ pub struct AppSettings {
     /// §4.9.1).
     pub last_version: Option<String>,
     pub engine: paste_warden_core::Settings,
+    /// Check GitHub for a newer release (docs/spec/update-check.md).
+    pub update_check: bool,
+    /// The newest version the user was notified about.
+    pub update_notified: Option<String>,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        AppSettings {
+            locale: LocalePref::default(),
+            theme: ThemePref::default(),
+            onboarding_done: false,
+            last_version: None,
+            engine: paste_warden_core::Settings::default(),
+            update_check: true,
+            update_notified: None,
+        }
+    }
 }
 
 /// `"windows"`, `"macos"` or `"linux"` (settings payload).
@@ -172,6 +190,7 @@ pub struct SettingsPayload {
     pub onboarding_done: bool,
     pub platform: &'static str,
     pub version_changed: bool,
+    pub update_check: bool,
 }
 
 impl SettingsPayload {
@@ -187,6 +206,7 @@ impl SettingsPayload {
             onboarding_done: app.onboarding_done,
             platform: platform_id(),
             version_changed,
+            update_check: app.update_check,
         }
     }
 }
@@ -315,6 +335,8 @@ pub trait UiSink: Send {
     fn close_confirm(&mut self);
     /// The tray's "restore" item is enabled.
     fn restore_available(&mut self, available: bool);
+    /// A newer release exists (the tray gets "Download version …").
+    fn update_available(&mut self, version: &str);
 }
 
 #[cfg(test)]

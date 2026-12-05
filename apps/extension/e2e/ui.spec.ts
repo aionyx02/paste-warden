@@ -205,4 +205,102 @@ test.describe('extension pages', () => {
     await expect(popup.locator('html')).toHaveAttribute('data-theme', 'light');
     await popup.close();
   });
+
+  test('update reminder: only in the popup and options page, only when newer', async ({
+    extContext,
+  }) => {
+    const id = await extensionId(extContext);
+    const REPO = 'https://github.com/aionyx02/paste-warden';
+    /** Seeds a checked result (no request: the next check is a day away). */
+    const seed = async (page: Page, version: string) =>
+      page.evaluate(
+        async ([v, repo]) => {
+          const c = (
+            globalThis as unknown as {
+              chrome: { storage: { local: { set(o: object): Promise<void> } } };
+            }
+          ).chrome;
+          const now = Date.now();
+          await c.storage.local.set({
+            update: {
+              checkedAt: now,
+              nextCheckAt: now + 86_400_000,
+              latest: {
+                version: v,
+                download: `${repo}/releases/download/v${v}/PasteWarden_${v}_chrome-edge.zip`,
+                release: `${repo}/releases/tag/v${v}`,
+              },
+            },
+          });
+        },
+        [version, REPO] as const,
+      );
+    const popup = await extContext.newPage();
+    await popup.goto(`chrome-extension://${id}/popup.html`);
+    const current = await popup.evaluate(
+      () =>
+        (
+          globalThis as unknown as { chrome: { runtime: { getManifest(): { version: string } } } }
+        ).chrome.runtime.getManifest().version,
+    );
+
+    // Same version as installed: nothing.
+    await seed(popup, current);
+    await popup.reload();
+    await expect(popup.getByRole('heading', { name: '最近的攔截紀錄' })).toBeVisible();
+    await expect(popup.getByTestId('update-banner')).toHaveCount(0);
+
+    await seed(popup, '99.0.0');
+    await popup.reload();
+    const banner = popup.getByTestId('update-banner');
+    await expect(banner).toContainText('有新版本 v99.0.0');
+    await expect(banner.getByRole('link', { name: '下載' })).toHaveAttribute(
+      'href',
+      `${REPO}/releases/download/v99.0.0/PasteWarden_99.0.0_chrome-edge.zip`,
+    );
+    await expect(banner.getByRole('link', { name: '更新步驟' })).toHaveAttribute(
+      'href',
+      /\/docs\/user\/install\/chrome-edge\/#/,
+    );
+    await expect(banner.getByRole('link', { name: '下載' })).toHaveAttribute('target', '_blank');
+    // Nothing opened on its own.
+    expect(extContext.pages().filter((p) => p.url().includes('github.com'))).toHaveLength(0);
+
+    const options = await extContext.newPage();
+    await options.goto(`chrome-extension://${id}/options.html`);
+    await expect(options.getByRole('heading', { name: '關於', exact: true })).toBeVisible();
+    await expect(options.getByTestId('update-banner')).toContainText('v99.0.0');
+    await expect(options.getByRole('link', { name: 'GitHub 專案' })).toHaveAttribute('href', REPO);
+    await expect(options.getByRole('link', { name: '回報問題', exact: true })).toHaveAttribute(
+      'href',
+      /issues\/new\?template=bug_report\.yml$/,
+    );
+    await expect(options.getByRole('switch', { name: '自動檢查新版本' })).toBeChecked();
+    await expect(options.getByTestId('update-checked-at')).toContainText('上次檢查');
+
+    // A tampered record (foreign download URL) is ignored.
+    await popup.evaluate(async () => {
+      const c = (
+        globalThis as unknown as {
+          chrome: { storage: { local: { set(o: object): Promise<void> } } };
+        }
+      ).chrome;
+      await c.storage.local.set({
+        update: {
+          checkedAt: Date.now(),
+          nextCheckAt: Date.now() + 86_400_000,
+          latest: {
+            version: '99.0.0',
+            download: 'https://example.invalid/PasteWarden_99.0.0_chrome-edge.zip',
+            release: 'https://github.com/aionyx02/paste-warden/releases/tag/v99.0.0',
+          },
+        },
+      });
+    });
+    await popup.reload();
+    await expect(popup.getByRole('heading', { name: '最近的攔截紀錄' })).toBeVisible();
+    await expect(popup.getByTestId('update-banner')).toHaveCount(0);
+    await options.close();
+    await popup.close();
+  });
 });

@@ -1,0 +1,23 @@
+[package]
+name = "paste-warden-update"
+description = "Checks GitHub for a newer PasteWarden release (docs/spec/update-check.md). Never downloads or runs anything."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+default = []
+# The HTTP request (`ureq`, rustls). Without it the crate only parses and compares.
+net = ["dep:ureq"]
+
+[dependencies]
+semver = "1"
+serde = { workspace = true }
+serde_json.workspace = true
+ureq = { workspace = true, optional = true }
+
+[lints]
+workspace = true
