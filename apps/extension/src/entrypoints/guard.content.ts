@@ -4,6 +4,7 @@ import { showClipboardBlocked, showPasteConfirm } from '@paste-warden/overlay';
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { connectContent } from '../lib/channel';
+import type { DiagEventName, DiagFields } from '../lib/diagnostics';
 import { loadEngine } from '../lib/engine';
 import { type BlockedEvent, type EngineApi, Guard, type WarnEvent } from '../lib/guard';
 import type { TabStatus, ToBackground, ToContent } from '../lib/messages';
@@ -33,13 +34,24 @@ export default defineContentScript({
     let link: NativeRecord = INITIAL_RECORD;
 
     const send = (msg: ToBackground) => browser.runtime.sendMessage(msg);
+    /** Diagnostics (docs/spec/diagnostics.md): codes only; the background sanitizes and limits. */
+    const diag = (event: DiagEventName, fields: DiagFields) => {
+      send({ type: 'diag', event, fields }).catch(() => {});
+    };
+    const started = win.performance?.now?.() ?? 0;
 
     /** Writes from this (isolated) world: not affected by the page's hooks. */
     const writeClipboard = async (text: string): Promise<boolean> => {
       try {
         await win.navigator.clipboard.writeText(text);
+        diag('clipboard.write', { via: 'content', result: 'ok' });
         return true;
-      } catch {
+      } catch (err) {
+        diag('clipboard.write', {
+          via: 'content',
+          result: 'fail',
+          code: (err as Error)?.name ?? 'Error',
+        });
         return send({ type: 'clipboard-write', text }).then(
           (ok) => ok === true,
           () => false,
@@ -49,6 +61,7 @@ export default defineContentScript({
 
     const showBlocked = (e: BlockedEvent) => {
       void showClipboardBlocked(e.report, { url: e.url, locale: e.locale }).then((choice) => {
+        diag('dialog', { kind: 'blocked', choice });
         if (choice === 'allow-once') void writeClipboard(e.original);
       });
     };
@@ -100,6 +113,7 @@ export default defineContentScript({
           (ok) => ok === true,
           () => false,
         ),
+      diag,
     });
 
     // Order matters: the channel and listeners must exist before any page script runs.
@@ -129,9 +143,15 @@ export default defineContentScript({
       (e) => {
         engine = e;
         guard.engineReady();
+        // Top frame only: every iframe would otherwise push useful events out of the log.
+        if (isTop) {
+          const ms = Math.round((win.performance?.now?.() ?? 0) - started);
+          diag('engine.ready', { backend: e.backend, ms });
+        }
       },
       (err: unknown) => {
         console.warn('[PasteWarden] engine failed to load:', (err as Error)?.message ?? err);
+        diag('engine.error', { code: (err as Error)?.name ?? 'Error', top: isTop });
         guard.engineReady();
       },
     );

@@ -95,3 +95,17 @@ ui-ext-desktop-state-absent = 找不到桌面版。擴充功能會繼續獨立�
 ui-ext-desktop-state-not-running = 已安裝桌面版，但目前沒有執行。
 ui-ext-desktop-state-incompatible = 桌面版和擴充功能的版本不相容，請兩者都更新；在那之前擴充功能會獨立運作。
 ui-ext-desktop-state-running = 已連接桌面版，警告由桌面版顯示。
+
+## 診斷與回報（docs/spec/diagnostics.md）
+
+ui-ext-diag-title = 診斷與回報
+ui-ext-diag-desc = 遇到問題時，匯出診斷資訊附在回報裡，我們才能找出原因。內容只有版本、設定和最近發生的事件代碼（例如攔截、放行、錯誤），不含你複製或貼上的內容，也不含完整網址；紀錄只放在瀏覽器裡，關掉瀏覽器就清除。送出前請先看過一遍。
+ui-ext-diag-export = 匯出診斷資訊
+ui-ext-diag-preview = 診斷資訊（請看過再送出）
+ui-ext-diag-copy = 複製
+ui-ext-diag-download = 下載
+ui-ext-diag-clear = 清除紀錄
+ui-ext-diag-report = 在 GitHub 回報問題
+ui-ext-diag-copied = 已複製，可以貼到 GitHub 回報表單的「診斷資訊」欄位。
+ui-ext-diag-copy-failed = 無法複製，請改用「下載」，或在上面的文字框全選後自行複製。
+ui-ext-diag-cleared = 已清除診斷紀錄。

@@ -68,6 +68,43 @@ test.describe('extension pages', () => {
     await options.close();
   });
 
+  test('options: the diagnostics export lists the block as codes, without the command', async ({
+    page,
+    site,
+    extContext,
+  }) => {
+    await page.goto(site.url('a'));
+    await page.waitForFunction(
+      () => (window as { __pwPageReady?: boolean }).__pwPageReady === true,
+    );
+    await page.waitForTimeout(400);
+    await page.click('#write-clickfix');
+    await expect(page.locator('paste-warden-overlay')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+
+    const id = await extensionId(extContext);
+    const options = await extContext.newPage();
+    await options.goto(`chrome-extension://${id}/options.html`);
+    await options.getByRole('button', { name: '匯出診斷資訊' }).click();
+    const box = options.getByLabel('診斷資訊（請看過再送出）');
+    await expect(box).toHaveValue(/\[events\]/);
+    const text = await box.inputValue();
+    expect(text).toContain('PasteWarden diagnostics (format 1)');
+    expect(text).toContain('product: extension');
+    expect(text).toMatch(/ verdict via=writeText .*action=quarantine.*domain=127\.0\.0\.1/);
+    expect(text).toMatch(/ dialog kind=blocked choice=/);
+    expect(text).not.toContain('example.invalid');
+    expect(text.toLowerCase()).not.toContain('iwr');
+    await expect(options.getByRole('link', { name: '在 GitHub 回報問題' })).toHaveAttribute(
+      'href',
+      'https://github.com/aionyx02/paste-warden/issues/new?template=bug_report.yml',
+    );
+    await options.getByRole('button', { name: '清除紀錄' }).click();
+    await expect(options.getByText('已清除診斷紀錄。')).toBeVisible();
+    await options.close();
+  });
+
   test('popup renders, follows the theme setting, and lists recent blocks without text', async ({
     page,
     site,
