@@ -1,19 +1,26 @@
-// First run (§4.8.3, §4.9.1): welcome → what is not protected (must be acknowledged with
-// 「我知道了」) → macOS Accessibility (macOS only) → done, which calls `complete_onboarding`.
+// First run (§4.8.3, §4.9.1, §4.8.5): welcome → what is not protected (must be acknowledged with
+// 「我知道了」) → macOS Accessibility and notifications (macOS only) → done, which calls
+// `complete_onboarding`.
 import { LocaleSwitcher, ShieldMark, ThemeSwitcher, useT } from '@paste-warden/ui';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { ipc, type Platform } from '../lib/ipc';
 import { Button } from '../ui/controls';
 import { useSettings } from '../ui/DesktopRoot';
 import { ScopeTable } from '../ui/ScopeTable';
-import { AccessibilityButton, ReauthorizeSteps } from '../ui/StatusCard';
+import {
+  AccessibilityButton,
+  AllowNotificationsButton,
+  OpenNotificationSettingsButton,
+  ReauthorizeSteps,
+} from '../ui/StatusCard';
+import { useNotificationState } from '../ui/useNotificationState';
 import { useProtectionStatus } from '../ui/useProtectionStatus';
 
-export type Step = 'welcome' | 'limits' | 'accessibility' | 'done';
+export type Step = 'welcome' | 'limits' | 'accessibility' | 'notifications' | 'done';
 
 export function stepsFor(platform: Platform): Step[] {
   return platform === 'macos'
-    ? ['welcome', 'limits', 'accessibility', 'done']
+    ? ['welcome', 'limits', 'accessibility', 'notifications', 'done']
     : ['welcome', 'limits', 'done'];
 }
 
@@ -92,6 +99,37 @@ function MacAccessibility() {
           {t('ui-desktop-status-pasteboard-access-ask')}
         </p>
       ) : null}
+    </>
+  );
+}
+
+function MacNotifications() {
+  const t = useT();
+  const state = useNotificationState();
+  const off = state === 'disabled-app' || state === 'disabled-user' || state === 'disabled-policy';
+  return (
+    <>
+      <p>{t('ui-desktop-onboarding-mac-notify-why')}</p>
+      {state === 'enabled' ? (
+        <p role="status" className="font-medium text-allow">
+          {t('ui-desktop-onboarding-mac-notify-granted')}
+        </p>
+      ) : off ? (
+        <div className="rounded-lg border border-warn-line bg-warn-bg p-3">
+          <p className="text-warn">{t('ui-desktop-notify-disabled-app-macos')}</p>
+          <OpenNotificationSettingsButton />
+        </div>
+      ) : (
+        <>
+          <ol className="list-decimal space-y-1 pl-5">
+            <li>{t('ui-desktop-onboarding-mac-notify-step-1')}</li>
+            <li>{t('ui-desktop-onboarding-mac-notify-step-2')}</li>
+          </ol>
+          <div>
+            <AllowNotificationsButton />
+          </div>
+        </>
+      )}
     </>
   );
 }
@@ -180,6 +218,25 @@ export function App() {
         }
       >
         <MacAccessibility />
+      </Page>
+    );
+  }
+
+  if (step === 'notifications') {
+    return (
+      <Page
+        {...common}
+        title={t('ui-desktop-onboarding-mac-notify-title')}
+        actions={
+          <>
+            {backButton}
+            <Button variant="primary" onClick={next}>
+              {t('ui-desktop-onboarding-next')}
+            </Button>
+          </>
+        }
+      >
+        <MacNotifications />
       </Page>
     );
   }

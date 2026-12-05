@@ -2,6 +2,7 @@ import { useT } from '@paste-warden/ui';
 import { useEffect, useState } from 'react';
 import { events, ipc, type MissedNotice, subscribe } from '../lib/ipc';
 import { Button } from './controls';
+import { useSettings } from './DesktopRoot';
 
 function valid(n: unknown): n is MissedNotice {
   if (!n || typeof n !== 'object') return false;
@@ -44,6 +45,7 @@ export function useMissedNotice(): [MissedNotice | null, () => void] {
  * place: what happened, when, and a button to clear it. Text only (`textContent`), never HTML.
  */
 export function MissedNoticeBanner() {
+  const { settings } = useSettings();
   const t = useT();
   const [notice, dismiss] = useMissedNotice();
   if (!notice) return null;
@@ -55,7 +57,12 @@ export function MissedNoticeBanner() {
       className="rounded-lg border-2 border-quarantine-line bg-quarantine-bg px-4 py-3"
     >
       <p className="text-xs font-semibold text-quarantine">
-        {t('ui-desktop-missed-heading', { time })}
+        {t(
+          settings.platform === 'macos'
+            ? 'ui-desktop-missed-heading-macos'
+            : 'ui-desktop-missed-heading',
+          { time },
+        )}
       </p>
       <p className="mt-1 text-base font-bold text-fg">{notice.title}</p>
       {notice.body ? (

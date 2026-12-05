@@ -29,6 +29,9 @@ pub const ACCESSIBILITY_SETTINGS_URL: &str =
     "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
 /// Settings → System → Notifications (§4.8.5).
 pub const NOTIFICATION_SETTINGS_URL: &str = "ms-settings:notifications";
+/// macOS System Settings → Notifications → PasteWarden (§4.8.5).
+pub const MAC_NOTIFICATION_SETTINGS_URL: &str =
+    "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=org.pastewarden.app";
 
 fn stopped() -> CommandError {
     CommandError::new("ui-desktop-error-worker-stopped")
@@ -121,6 +124,9 @@ pub async fn complete_onboarding<R: Runtime>(
     if let Some(w) = app.get_webview_window(WINDOW_ONBOARDING) {
         let _ = w.hide();
     }
+    // Open the settings next: going straight to the tray left new users
+    // thinking there was nothing to set up.
+    crate::ui::open_settings(&app, None);
     Ok(())
 }
 
@@ -242,7 +248,27 @@ pub fn dismiss_missed_notice(store: State<'_, MissedNotices>) {
     store.clear();
 }
 
-/// Opens Settings → System → Notifications (Windows).
+/// Sends a test notification so the user can check they see it (Do Not
+/// Disturb, Focus and banner settings cannot be queried). `false` when the
+/// last one was sent moments ago.
+#[tauri::command]
+pub async fn send_test_notification(tx: State<'_, WorkerTx>) -> CmdResult<bool> {
+    ask(&tx, UiCommand::TestNotification).await
+}
+
+/// macOS: shows the system prompt "allow notifications from PasteWarden?"
+/// if the user has not answered yet. The answer arrives as a
+/// `notification-state` event. `false` when there is nothing to ask.
+#[tauri::command]
+pub fn request_notification_permission<R: Runtime>(
+    app: AppHandle<R>,
+    watch: State<'_, NotifyWatch>,
+) -> bool {
+    crate::notify_watch::request_permission(&app, watch.inner().clone(), crate::app::BUNDLE_ID)
+}
+
+/// Opens the notification settings: Settings → System → Notifications on
+/// Windows, System Settings → Notifications → PasteWarden on macOS.
 #[tauri::command]
 pub fn open_notification_settings() -> CmdResult<()> {
     #[cfg(windows)]
@@ -258,7 +284,16 @@ pub fn open_notification_settings() -> CmdResult<()> {
             .map(|_| ())
             .map_err(|_| CommandError::new("ui-desktop-error-open-settings-failed"))
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        // A system URL scheme handled by System Settings; no network.
+        std::process::Command::new("/usr/bin/open")
+            .arg(MAC_NOTIFICATION_SETTINGS_URL)
+            .spawn()
+            .map(|_| ())
+            .map_err(|_| CommandError::new("ui-desktop-error-open-settings-failed"))
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         Err(CommandError::new("ui-desktop-error-unsupported"))
     }
@@ -400,6 +435,8 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         open_accessibility_settings,
         get_notification_state,
         open_notification_settings,
+        request_notification_permission,
+        send_test_notification,
         take_navigation,
         get_missed_notice,
         dismiss_missed_notice,
@@ -435,6 +472,8 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         open_accessibility_settings,
         get_notification_state,
         open_notification_settings,
+        request_notification_permission,
+        send_test_notification,
         take_navigation,
         get_missed_notice,
         dismiss_missed_notice,
@@ -443,6 +482,17 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         clear_diagnostics,
         open_issue_page,
     ]
+}
+
+#[cfg(test)]
+mod settings_url_tests {
+    #[test]
+    fn mac_notification_settings_point_at_our_bundle() {
+        assert!(
+            super::MAC_NOTIFICATION_SETTINGS_URL
+                .ends_with(&format!("?id={}", crate::app::BUNDLE_ID))
+        );
+    }
 }
 
 #[cfg(test)]

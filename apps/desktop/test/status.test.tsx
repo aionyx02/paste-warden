@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { parseFtl } from '../src/lib/core-messages';
 import { NOTIFICATION_STATES, REASONS } from '../src/lib/ipc';
 import { scopeRows } from '../src/ui/ScopeTable';
-import { NotificationNotice, StatusCard } from '../src/ui/StatusCard';
+import { NotificationNotice, StatusCard, TestNotification } from '../src/ui/StatusCard';
 import { renderDesktop, status } from './helpers';
 import { calls, emit, handlers } from './tauri';
 
@@ -170,6 +170,50 @@ describe('notification notice (§4.8.5)', () => {
       unmount();
     },
   );
+
+  it('macOS: asks for permission when not asked yet, falls back to the settings', async () => {
+    handlers.set('request_notification_permission', () => true);
+    const { unmount } = renderDesktop(<NotificationNotice state="not-asked" />, {
+      platform: 'macos',
+    });
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(en['ui-desktop-notify-not-asked-title'] as string);
+    await userEvent.click(within(alert).getByRole('button', { name: 'Allow notifications' }));
+    expect(calls('request_notification_permission')).toHaveLength(1);
+    expect(calls('open_notification_settings')).toHaveLength(0);
+    unmount();
+    // Nothing to ask (not an app bundle, already answered): open the settings instead.
+    handlers.set('request_notification_permission', () => false);
+    renderDesktop(<NotificationNotice state="not-asked" />, { platform: 'macos' });
+    await userEvent.click(screen.getByRole('button', { name: 'Allow notifications' }));
+    expect(calls('open_notification_settings')).toHaveLength(1);
+  });
+
+  it.each(['windows', 'macos'] as const)(
+    '%s: sends a test notification and says what to check if it does not appear',
+    async (platform) => {
+      handlers.set('send_test_notification', () => true);
+      renderDesktop(<TestNotification />, { platform });
+      await userEvent.click(screen.getByRole('button', { name: 'Send a test notification' }));
+      expect(calls('send_test_notification')).toHaveLength(1);
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        platform === 'windows' ? 'Do Not Disturb' : 'Focus',
+      );
+    },
+  );
+
+  it('linux has no test notification button', () => {
+    const { container } = renderDesktop(<TestNotification />, { platform: 'linux' });
+    expect(container.querySelector('[data-test-notification]')).toBeNull();
+  });
+
+  it('macOS: notifications turned off use the macOS wording', () => {
+    renderDesktop(<NotificationNotice state="disabled-app" />, { platform: 'macos' });
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(en['ui-desktop-notify-off-title-macos'] as string);
+    expect(alert).toHaveTextContent('System Settings → Notifications');
+    expect(alert).not.toHaveTextContent('Windows');
+  });
 
   it('the status card asks Rust and follows the event', async () => {
     handlers.set('get_notification_state', () => 'disabled-app');

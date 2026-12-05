@@ -51,6 +51,8 @@ use crate::persist::{MAX_REGISTERED_SECRETS, PersistError, Persistence};
 
 /// The hook swallowed a paste before the change was analyzed: wait this long
 /// for the analysis, then give up without re-sending (fail closed, §4.3).
+/// The settings page's test notification at most this often.
+pub const TEST_NOTIFICATION_MIN_INTERVAL_MS: u64 = 3_000;
 pub const PENDING_ANALYSIS_TIMEOUT_MS: u64 = 2_000;
 /// Delay before the clipboard is switched back after a masked paste (§5.3).
 pub const MASKED_PASTE_RESTORE_DELAY_MS: u64 = 600;
@@ -137,6 +139,10 @@ pub enum UiCommand {
     Shutdown(Reply<()>),
     /// The browser extension left this warning to the desktop (§4.4).
     BrowserVerdict(Verdict),
+    /// "Send a test notification" on the settings page: `true` when sent,
+    /// `false` when the last one was less than
+    /// [`TEST_NOTIFICATION_MIN_INTERVAL_MS`] ago.
+    TestNotification(Reply<bool>),
     /// Status and settings for the diagnostics export (docs/spec/diagnostics.md).
     DiagSnapshot(Reply<Snapshot>),
     #[cfg(debug_assertions)]
@@ -258,6 +264,8 @@ pub struct Worker {
     guard: ClipboardGuardState,
     throttle: NotificationThrottle<Notice>,
     throttle_due: Option<u64>,
+    /// When the last test notification was sent ([`TEST_NOTIFICATION_MIN_INTERVAL_MS`]).
+    last_test_notification: Option<u64>,
     entry_gate: EntryWarningGate,
     swap: SwapDetector,
     pending: PendingPaste,
@@ -305,6 +313,7 @@ impl Worker {
             guard: ClipboardGuardState::new(),
             throttle: NotificationThrottle::default(),
             throttle_due: None,
+            last_test_notification: None,
             entry_gate: EntryWarningGate::new(),
             swap: SwapDetector::new(),
             pending: PendingPaste::new(),
@@ -1235,6 +1244,26 @@ impl Worker {
     // -----------------------------------------------------------------------
     // Notifications
 
+    /// Sent straight to the UI, outside the throttle: the user asked for it
+    /// and wants to see it now. Like any notification, it goes to our own
+    /// window when the OS would not show it (§4.8.5).
+    fn test_notification(&mut self, now: u64) -> bool {
+        if self
+            .last_test_notification
+            .is_some_and(|t| now.saturating_sub(t) < TEST_NOTIFICATION_MIN_INTERVAL_MS)
+        {
+            return false;
+        }
+        self.last_test_notification = Some(now);
+        dg::event("notify", &[("id", "ui-desktop-toast-test-title")]);
+        self.ui.notify(&notice(
+            NotificationLevel::Warning,
+            "ui-desktop-toast-test-title",
+            &["ui-desktop-toast-test-body"],
+        ));
+        true
+    }
+
     fn notify(&mut self, n: Notice, now: u64) {
         let d = self.throttle.submit(
             paste_warden_core::policy::throttle::Notification {
@@ -1465,6 +1494,9 @@ impl Worker {
             UiCommand::Restore(r) => {
                 let res = self.restore(now);
                 let _ = r.send(res);
+            }
+            UiCommand::TestNotification(r) => {
+                let _ = r.send(self.test_notification(now));
             }
             UiCommand::DiagSnapshot(r) => {
                 let _ = r.send(self.diag_snapshot());

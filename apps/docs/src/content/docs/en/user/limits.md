@@ -35,7 +35,7 @@ In short: malicious commands are blocked however you paste, but **secrets only g
 ## macOS
 
 - **Accessibility permission**: to stop a Cmd+V and ask you first, macOS needs you to allow PasteWarden under **System Settings → Privacy & Security → Accessibility**. Without it PasteWarden still works, but only notifies you and can't stop a paste.
-- **Allow it again after every update**: PasteWarden has no Apple Developer signature, so macOS treats each update as a different app and the old permission stops working, even if its switch still looks on. Add it again like this:
+- **Allow it again once when updating from before v0.1.4**: older versions had no fixed signature, so macOS treats the update as a different app and the old permission stops working, even if its switch still looks on. From v0.1.4 on, every version is signed with the same certificate and updates keep the permission. When you do need to add it again:
   1. Open **System Settings → Privacy & Security → Accessibility**.
   2. Select PasteWarden in the list and click **−** below it to remove it.
   3. Click **+**, choose PasteWarden in the Applications folder, and turn its switch on.

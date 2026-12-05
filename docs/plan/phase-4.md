@@ -331,14 +331,28 @@ hook 只看得到 §4.3 `PASTE_COMBOS` 列的按鍵。右鍵選單、App 的「�
 
 ### 4.8.5 Windows 關閉了通知（2026-12-04 新增）
 
+**macOS 由我們自己送通知**（2026-12-06 實測發現）：權限改用 `UNUserNotificationCenter` 查詢之後，tauri-plugin-notification 底層的舊 API `NSUserNotificationCenter` 送出的通知全被 usernoted 拒絕（系統記錄：`You can't mix modern clients with legacy clients`）。所以 macOS 改由 `paste_warden_platform::notify::post` 用 `UNUserNotificationCenter` 送出，並設定 delegate（`willPresentNotification` 回傳 banner、list、sound），App 在前景（例如按「傳送測試通知」）時也會顯示橫幅。不在 App bundle 裡（`cargo run`）時退回外掛。
+
 2026-12-04 在學校電腦實測：危險指令照常被清掉、也能還原，但複製機密和危險指令都沒有跳通知；到「設定 → 系統 → 通知」打開 PasteWarden 的通知後就正常了。Windows 可以把某個 App 的通知關掉（單一 App、整個帳號，或群組原則），這時 toast 的 `show()` 照樣成功，畫面上什麼都沒有。使用者只會看到「剪貼簿怎麼空了」，不知道是被攔下來的。這違反本節的原則，所以：
 
 - `crates/platform/src/notify.rs` 的 `NotificationState`（`enabled`、`disabled-app`、`disabled-user`、`disabled-policy`、`unknown`），Windows 用 `ToastNotificationManager::CreateToastNotifierWithId(identifier).Setting()` 查詢（`windows/notify.rs`）。AppUserModelID 用 Tauri 的 identifier `org.pastewarden.app`，就是 msi／nsis 安裝程式設在捷徑上的那個；有測試確認兩者一致。查詢失敗（例如 dev build 沒有捷徑）記為 `unknown`，不算關閉，避免誤報。
 - 桌面版的 `pw-notify` 執行緒每 `NOTIFICATION_POLL_MS` = 10 秒查一次。狀態改變時發出 `notification-state` 事件；**從開啟變成關閉時**（包含啟動時就是關閉的）打開設定視窗。
 - 設定頁的狀態卡片最上面顯示警告，說明危險指令仍會被清掉、但不會看到提醒。`disabled-app`、`disabled-user` 有「打開『通知』設定」按鈕（`ms-settings:notifications`，用 `%WINDIR%\explorer.exe` 的完整路徑開，不經過 PATH）；`disabled-policy` 是管理員設定的，不放按鈕。
 - 通知關閉時，每次要發通知都改成打開設定視窗，並在最上面用紅框顯示那則通知本來的標題和內文（和 toast 同一段文字，機密已遮罩），加上發生時間和「我知道了」按鈕。只保留最新一則，存在記憶體、不寫檔，按「我知道了」就清掉（`MissedNotices`，`missed-notice` 事件；視窗可能在事件之後才建立，所以前端載入時也會用 `get_missed_notice` 問一次）。v0.1.3 只開視窗、沒有說明發生什麼事，組員實測看不懂，2026-12-04 補上。頻率受 §2.1 的通知 throttle 限制。
-- 做不到的：Windows 的「請勿打擾」和它的自動規則（例如接投影機「複製顯示器」時）只是把橫幅收進通知中心，`Setting` 仍是 `Enabled`，沒有公開 API 可以查。這種情況由 Demo 腳本的事前準備處理。macOS、Linux 目前一律回報 `unknown`。
+- 做不到的：Windows 的「請勿打擾」和它的自動規則（例如接投影機「複製顯示器」時）只是把橫幅收進通知中心，`Setting` 仍是 `Enabled`，沒有公開 API 可以查。這種情況由 Demo 腳本的事前準備處理。Linux 一律回報 `unknown`；macOS 見下一段。
 - 測試：`NotificationState` 的對應與 `is_disabled`、`notify_watch::transition`（只有「變成關閉」才開視窗；`unknown` 不觸發）、identifier 一致性；前端的警告元件、按鈕、事件更新、未知 id 不顯示。Windows 實機項目見 `docs/testing/windows-manual.md` B7。
+
+**macOS（2026-12-06 新增）**：macOS 預設不讓新的 App 傳送通知，第一次送出通知時系統才跳出「允許通知嗎？」。結果是第一次攔下危險指令時，使用者只看到系統的詢問視窗，看不到發生了什麼，會以為程式有問題。所以：
+
+- `macos/notify.rs` 用 `UNUserNotificationCenter` 的 `getNotificationSettingsWithCompletionHandler` 查 `authorizationStatus`：`NotDetermined` → 新狀態 `not-asked`，`Denied` → `disabled-app`，`Authorized`／`Provisional`／`Ephemeral` → `enabled`。發行版的通知由 tauri-plugin-notification 以 identifier `org.pastewarden.app` 送出，和這裡查的是同一份授權。不是 app bundle 時（`cargo run`、測試）`UNUserNotificationCenter` 會丟 Objective-C 例外，所以先檢查 `NSBundle.mainBundle.bundleIdentifier`，沒有就回報 `unknown`；查詢最多等 `NOTIFICATION_QUERY_TIMEOUT_MS` = 2 秒。
+- `pw-notify` 在 macOS 也啟動。`not-asked` 不算關閉（不會自己開視窗），但 `hides_notices()` 為真：這時要發的通知和 `disabled-*` 一樣改成打開設定視窗並顯示 `MissedNotices`。
+- 新指令 `request_notification_permission`（settings、onboarding 視窗）呼叫 `requestAuthorizationWithOptions(Alert | Sound)` 讓系統跳出詢問，之後每 500 ms 查一次、最多 2 分鐘，使用者一按下去畫面就更新。沒有東西可以問（不是 app bundle）時回傳 `false`，前端改成打開通知設定。
+- 首次啟動導覽在「輔助使用」之後多一頁「允許 PasteWarden 傳送通知」，有「允許通知」按鈕；已允許時顯示「已允許通知」，被拒絕時改成「打開『通知』設定」。
+- 設定頁狀態卡片：`not-asked` 顯示「還沒允許 PasteWarden 傳送通知」與「允許通知」按鈕；`disabled-app` 用 macOS 的說法，按鈕打開 `x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=org.pastewarden.app`。
+- **測試通知（Windows、macOS）**：「請勿打擾」、專注模式和「顯示通知橫幅」關閉都沒有公開 API 可以查（`Setting` 仍是 `Enabled`／`Authorized`），通知只進通知中心、不跳出來。所以保護狀態卡片下方有「傳送測試通知」按鈕（`send_test_notification`，只開放給 settings 視窗）：worker 直接交給 UI 發出，不經過 §2.1 的 throttle，但 `TEST_NOTIFICATION_MIN_INTERVAL_MS` = 3 秒內只發一次；通知被關掉時和其他通知一樣改用視窗顯示。按下後顯示依平台的檢查方式（Windows：請勿打擾、通知橫幅、接投影機；macOS：專注模式、通知的顯示方式、分享螢幕）。Linux 不顯示按鈕。
+- **導覽結束後打開設定頁（所有平台）**：原本按「開始使用」只把導覽收起來，程式直接縮進系統匣，組員實測以為沒有東西可以設定。現在 `complete_onboarding` 收起導覽後接著打開設定視窗，導覽最後一頁也寫明會打開設定頁。
+- 輔助使用權限原本就由 `ProtectionStatus.intercept` 的 `no-accessibility`／`no-accessibility-after-update` 偵測，狀態卡片和首次啟動導覽都有「打開『輔助使用』設定」按鈕，這次不變。
+- 測試：`from_macos_status` 對應、`not-asked` 不算關閉但會改用視窗顯示、非 app bundle 時不丟例外也不詢問、設定網址的 bundle id、首次啟動導覽與狀態卡片的按鈕。實機項目：第一次啟動時在導覽按「允許通知」，系統跳出詢問；選「允許」後畫面變成「已允許通知」；選「不允許」後狀態卡片出現「macOS 關閉了 PasteWarden 的通知」，按鈕打開系統設定的 PasteWarden 通知頁。
 
 ## 4.9 4b：macOS、Linux、Android
 
@@ -375,6 +389,13 @@ hook 只看得到 §4.3 `PASTE_COMBOS` 列的按鍵。右鍵選單、App 的「�
 **ad-hoc 簽章**（2026-11-25 決定：沒有預算，不買 Apple Developer ID）：TCC 用簽章辨識 App，ad-hoc 簽章每次建置都不同，所以**每次更新後「輔助使用」權限都會失效**。處理方式：
 - 啟動時如果版本和上次不同，而且 `AXIsProcessTrusted` 是 false，顯示專門的訊息 `ui-desktop-status-no-accessibility-after-update`：「更新後 macOS 需要重新授權」，附授權按鈕。系統設定裡舊的項目可能還顯示為開啟，訊息要教使用者先移除舊項目再重新加入。
 - Release notes 和文件網站的 macOS 安裝頁寫明這一點。和 roadmap §8 相同，只教圖形介面操作，不教任何終端機指令。
+
+**改用固定的自簽憑證**（2026-12-06 決定，取代上面的 ad-hoc）：使用者實測，換安裝檔後「輔助使用」一定失效，只切換開關沒用，要「−」再「+」。原因是 ad-hoc 簽章的 designated requirement 是 `cdhash`，每次建置都不同。改用一張固定的自簽憑證（CN `PasteWarden Self-Signed Code Signing`，有效到 2036 年）簽章後，requirement 變成 `identifier "org.pastewarden.app" and certificate root = H"…"`，之後的版本都相同，TCC 會保留授權。
+- 產生、存放、驗證和更換的步驟見 `docs/ops/macos-signing.md`。
+- 憑證放在 repository secrets `MACOS_SIGNING_P12`（base64 PKCS#12）、`MACOS_SIGNING_PASSWORD`。`.github/scripts/macos-signing.sh` 匯入到暫時的 keychain，設定 `APPLE_SIGNING_IDENTITY` 給 `cargo tauri build`；`release.yml` 沒有憑證就失敗，`desktop.yml` 退回 ad-hoc 並警告。建置後 `.github/scripts/macos-check-signature.sh` 檢查 requirement 和每個執行檔的簽章。
+- 不需要 Apple 開發者帳號，也沒有公證：Gatekeeper 的「仍要打開」步驟不變。
+- **換憑證會讓所有人再失效一次**，所以私鑰要妥善備份，到期前不要換。
+- 從 ad-hoc 版更新到第一個自簽版時仍要「−」再「+」一次，之後的更新就不用；`ui-desktop-status-no-accessibility-after-update` 的提示保留，應付這一次和換憑證的情況。
 
 **剪貼簿隱私提示（4b 實作時發現）**：AppKit 的 `NSPasteboard.accessBehavior` 註解寫明，程式讀取一般 pasteboard 的**內容**時，系統預設會跳出提示；讀 `changeCount` 和 `types` 不會。S4 在 macOS 27.2 沒遇到，可能是因為從終端機執行，所以正式的 App bundle 很可能每次讀文字都會跳提示，這就是 S4 待決問題 3。處理方式：
 - 讀取前先查 `accessBehavior`。`alwaysDeny` 時 `watch = Unavailable(PasteboardAccessDenied)`；`ask` 時 `watch = Degraded(PasteboardAccessAsk)`，並在第一次執行的導覽請使用者在系統設定把 PasteWarden 設成「永遠允許」。

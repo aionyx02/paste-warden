@@ -21,6 +21,8 @@ const COMMANDS: &[&str] = &[
     "quit",
     "restart",
     "open_accessibility_settings",
+    "request_notification_permission",
+    "send_test_notification",
     "export_diagnostics",
     "save_diagnostics",
     "clear_diagnostics",

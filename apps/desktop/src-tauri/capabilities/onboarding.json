@@ -12,6 +12,7 @@
     "allow-set-locale",
     "allow-set-theme",
     "allow-complete-onboarding",
-    "allow-open-accessibility-settings"
+    "allow-open-accessibility-settings",
+    "allow-request-notification-permission"
   ]
 }

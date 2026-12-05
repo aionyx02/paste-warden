@@ -23,6 +23,8 @@
     "allow-quit",
     "allow-restart",
     "allow-open-accessibility-settings",
+    "allow-request-notification-permission",
+    "allow-send-test-notification",
     "allow-export-diagnostics",
     "allow-save-diagnostics",
     "allow-clear-diagnostics",
