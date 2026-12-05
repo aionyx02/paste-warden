@@ -340,20 +340,41 @@ pub fn clear_diagnostics() {
 /// default browser.
 #[tauri::command]
 pub fn open_issue_page() -> CmdResult<()> {
-    let url = diagnostics::ISSUE_URL;
-    let spawned = if cfg!(windows) {
-        let explorer = std::env::var_os("WINDIR")
-            .map(|d| std::path::PathBuf::from(d).join("explorer.exe"))
-            .unwrap_or_else(|| std::path::PathBuf::from(r"C:\Windows\explorer.exe"));
-        std::process::Command::new(explorer).arg(url).spawn()
-    } else if cfg!(target_os = "macos") {
-        std::process::Command::new("/usr/bin/open").arg(url).spawn()
-    } else {
-        std::process::Command::new("xdg-open").arg(url).spawn()
-    };
-    spawned
+    let (program, args) = browser_command(
+        diagnostics::ISSUE_URL,
+        std::env::consts::OS,
+        std::env::var_os("SystemRoot").or_else(|| std::env::var_os("WINDIR")),
+    );
+    std::process::Command::new(program)
+        .args(args)
+        .spawn()
         .map(|_| ())
         .map_err(|_| CommandError::new("ui-desktop-diag-open-failed"))
+}
+
+/// The program and arguments that open `url` in the default browser.
+///
+/// Windows: `explorer.exe <url>` does not treat a URL with a query string
+/// (`?template=…`) as a URL and opens the Documents folder instead, so the
+/// URL goes to the shell's protocol handler (`url.dll`) like a click on a
+/// link would.
+fn browser_command(
+    url: &str,
+    os: &str,
+    system_root: Option<std::ffi::OsString>,
+) -> (std::path::PathBuf, Vec<String>) {
+    use std::path::PathBuf;
+    match os {
+        "windows" => {
+            let root = system_root.map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
+            (
+                root.join("System32").join("rundll32.exe"),
+                vec!["url.dll,FileProtocolHandler".to_owned(), url.to_owned()],
+            )
+        }
+        "macos" => (PathBuf::from("/usr/bin/open"), vec![url.to_owned()]),
+        _ => (PathBuf::from("xdg-open"), vec![url.to_owned()]),
+    }
 }
 
 #[cfg(debug_assertions)]
@@ -422,4 +443,33 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         clear_diagnostics,
         open_issue_page,
     ]
+}
+
+#[cfg(test)]
+mod browser_tests {
+    use super::*;
+
+    #[test]
+    fn windows_opens_urls_through_the_protocol_handler_not_explorer() {
+        let (program, args) =
+            browser_command(diagnostics::ISSUE_URL, "windows", Some(r"D:\Win".into()));
+        let program = program.to_string_lossy().replace('\\', "/");
+        assert!(program.ends_with("System32/rundll32.exe"), "{program}");
+        assert!(program.starts_with("D:"), "{program}");
+        assert!(!program.to_lowercase().contains("explorer"));
+        assert_eq!(
+            args,
+            ["url.dll,FileProtocolHandler", diagnostics::ISSUE_URL]
+        );
+        assert!(diagnostics::ISSUE_URL.contains("?template=bug_report.yml"));
+    }
+
+    #[test]
+    fn other_systems_pass_the_url_as_one_argument() {
+        for (os, prog) in [("macos", "/usr/bin/open"), ("linux", "xdg-open")] {
+            let (program, args) = browser_command(diagnostics::ISSUE_URL, os, None);
+            assert_eq!(program, std::path::Path::new(prog));
+            assert_eq!(args, [diagnostics::ISSUE_URL]);
+        }
+    }
 }

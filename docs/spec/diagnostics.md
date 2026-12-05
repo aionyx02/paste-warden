@@ -95,7 +95,7 @@ none
 ## 回報
 
 - `.github/ISSUE_TEMPLATE/bug_report.yml`：版本、平台、重現步驟、預期與實際結果、診斷資訊（textarea）。
-- 桌面版設定頁與擴充功能選項頁的「在 GitHub 回報問題」按鈕打開 `https://github.com/aionyx02/paste-warden/issues/new?template=bug_report.yml`。桌面版用作業系統開啟網址（Windows `explorer.exe`、macOS `open`、Linux `xdg-open`），網址寫死在程式裡。
+- 桌面版設定頁與擴充功能選項頁的「在 GitHub 回報問題」按鈕打開 `https://github.com/aionyx02/paste-warden/issues/new?template=bug_report.yml`。桌面版用作業系統開啟網址（Windows `rundll32.exe url.dll,FileProtocolHandler`、macOS `open`、Linux `xdg-open`），網址寫死在程式裡。Windows 不用 `explorer.exe <網址>`：網址帶查詢字串（`?template=…`）時，它不會當成網址處理，而是打開「文件」資料夾。
 - userscript 沒有設定頁，不提供匯出；請改用擴充功能或瀏覽器的 console。
 
 ## 測試
