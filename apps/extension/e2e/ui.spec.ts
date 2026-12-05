@@ -36,6 +36,63 @@ test('allow once writes the original command back (explicit, trusted choice)', a
   expect(await readClipboard(page)).toContain('example.invalid');
 });
 
+/** Center of the overlay button labelled `label`, found through CDP (the shadow root is closed). */
+async function overlayButtonCenter(page: Page, label: string): Promise<{ x: number; y: number }> {
+  const cdp = await page.context().newCDPSession(page);
+  type DomNode = {
+    nodeId: number;
+    nodeName: string;
+    nodeValue?: string;
+    children?: DomNode[];
+    shadowRoots?: DomNode[];
+  };
+  const { root } = (await cdp.send('DOM.getDocument', { depth: -1, pierce: true })) as {
+    root: DomNode;
+  };
+  const text = (n: DomNode): string =>
+    (n.nodeValue ?? '') + [...(n.children ?? []), ...(n.shadowRoots ?? [])].map(text).join('');
+  const find = (n: DomNode): DomNode | null => {
+    if (n.nodeName === 'BUTTON' && text(n).includes(label)) return n;
+    for (const c of [...(n.children ?? []), ...(n.shadowRoots ?? [])]) {
+      const hit = find(c);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const button = find(root);
+  if (!button) throw new Error(`no overlay button ${label}`);
+  const { model } = (await cdp.send('DOM.getBoxModel', { nodeId: button.nodeId })) as {
+    model: { content: number[] };
+  };
+  const [x1 = 0, y1 = 0, , , x3 = 0, y3 = 0] = model.content;
+  await cdp.detach();
+  return { x: (x1 + x3) / 2, y: (y1 + y3) / 2 };
+}
+
+test('allow once also works with a real mouse click (Chromium)', async ({
+  page,
+  site,
+  browserName,
+}) => {
+  // Chromium has IntersectionObserver v2, so the clickjacking guard accepts a mouse click while
+  // the button is unobstructed. A hover style with opacity used to make it "not visible" under
+  // the pointer, so clicks were ignored (2026-12-06).
+  test.skip(browserName !== 'chromium', 'CDP and IntersectionObserver v2 are Chromium only');
+  await page.goto(site.url('c'));
+  await page.waitForFunction(() => (window as { __pwPageReady?: boolean }).__pwPageReady === true);
+  await page.waitForTimeout(400);
+  await page.click('#write-clickfix');
+  await expect(page.locator('paste-warden-overlay')).toHaveCount(1);
+  await page.waitForTimeout(700);
+  const { x, y } = await overlayButtonCenter(page, '放行一次');
+  await page.mouse.move(x, y);
+  await page.waitForTimeout(400);
+  await page.mouse.click(x, y);
+  await expect(page.locator('paste-warden-overlay')).toHaveCount(0);
+  await page.waitForTimeout(200);
+  expect(await readClipboard(page)).toContain('example.invalid');
+});
+
 test.describe('extension pages', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'chrome-extension:// URLs only');
 

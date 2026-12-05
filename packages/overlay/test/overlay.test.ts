@@ -221,6 +221,12 @@ describe('strings and theme', () => {
     expect(systemLocale(['de-DE'])).toBe('en');
     expect(CSS).toContain('@media (prefers-color-scheme:dark)');
     expect(CSS).toContain('prefers-reduced-motion');
+    // The clickjacking guard trusts a mouse click only while IntersectionObserver v2 reports the
+    // button visible, and opacity, filter or transform on it makes isVisible false. A hover
+    // style with any of them meant the mouse could never click "allow once" (2026-12-06).
+    for (const rule of CSS.match(/[^{}]*:hover\{[^}]*\}/g) ?? []) {
+      expect(rule).not.toMatch(/opacity|filter|transform/);
+    }
   });
 
   it('parses the overlay ftl files with identical ids in both locales', () => {
