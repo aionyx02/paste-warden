@@ -6,6 +6,7 @@
 //! `tauri-plugin-notification`; restore is only offered from the tray (§4.5).
 
 use std::sync::mpsc::{Sender, sync_channel};
+use std::time::Duration;
 
 use paste_warden_i18n::Localizer;
 use paste_warden_platform::status::{ProtectionStatus, TrayState};
@@ -40,6 +41,9 @@ pub const NOTIFY_BODY_MAX_CHARS: usize = 400;
 pub const NOTIFY_TITLE_MAX_CHARS: usize = 64;
 /// Windows `NOTIFYICONDATA.szTip` holds 128 UTF-16 units.
 pub const TRAY_TOOLTIP_MAX_CHARS: usize = 120;
+/// Longest wait for the confirmation window to be hidden before the
+/// confirmed paste is sent.
+pub const CONFIRM_HIDE_TIMEOUT_MS: u64 = 500;
 
 /// Menu item ids.
 mod item {
@@ -461,9 +465,28 @@ impl<R: Runtime> UiSink for TauriUi<R> {
         });
     }
 
+    /// Hides the confirmation on the main thread and waits until it is
+    /// gone. `pw-work` pastes right after this returns: `hide()` from another
+    /// thread only posts a message, so without the wait the target window
+    /// was brought to the front and sent Ctrl+V while our always-on-top
+    /// window was still showing or half hidden. On Windows that sometimes
+    /// left a white, topmost frame that ignored the mouse and could not be
+    /// closed. Not always-on-top any more before hiding, so nothing of it can
+    /// stay above the target.
     fn close_confirm(&mut self) {
-        if let Some(w) = self.app.get_webview_window(WINDOW_CONFIRM) {
+        let Some(w) = self.app.get_webview_window(WINDOW_CONFIRM) else {
+            return;
+        };
+        let (done, rx) = sync_channel::<()>(1);
+        let posted = self.app.run_on_main_thread(move || {
+            let _ = w.set_always_on_top(false);
             let _ = w.hide();
+            let _ = done.send(());
+        });
+        if posted.is_ok() {
+            // Bounded: the main thread may itself be waiting for `pw-work`
+            // (quit), and a late hide is better than a hung paste.
+            let _ = rx.recv_timeout(Duration::from_millis(CONFIRM_HIDE_TIMEOUT_MS));
         }
     }
 
