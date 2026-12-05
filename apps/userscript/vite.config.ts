@@ -54,6 +54,8 @@ export default defineConfig({
           'GM_setClipboard',
           'GM_registerMenuCommand',
           'GM_unregisterMenuCommand',
+          // "About PasteWarden" in the menu opens the docs site (window.open as fallback).
+          'GM_openInTab',
         ],
       },
     }),

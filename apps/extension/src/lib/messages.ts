@@ -13,6 +13,10 @@ export type ToBackground =
   /** Probe the desktop app now. Replies with a `NativeRecord`. */
   | { type: 'native-probe' }
   /** Let the linked desktop app show this warning. Replies true if it took it. */
+  /** Update check state (checks first if one is due). Extension pages only. `UpdateStatus`. */
+  | { type: 'update-status' }
+  /** "Check now" for updates (user-initiated). Extension pages only. `UpdateStatus`. */
+  | { type: 'update-check' }
   | { type: 'desktop-notify'; verdict: VerdictInfo; host: string }
   | { type: 'present-blocked'; report: Report; url: string; locale: Locale; original: string }
   | { type: 'present-warning'; locale: Locale; kind: 'warning' | 'pastejack'; reasons: string[] }

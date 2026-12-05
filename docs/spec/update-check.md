@@ -33,7 +33,12 @@ PasteWarden 不上架商店，裝好之後不會自己更新。使用者不知�
 | userscript | 由腳本管理器處理：`@updateURL` 指向 `releases/latest/download/paste-warden.meta.js`，Tampermonkey、Violentmonkey 預設會定期檢查並更新 | 管理器自己的提示 | 管理器自動更新；選單另有「關於 PasteWarden」打開文件網站 |
 | CLI | **不自動檢查**：CLI 被 agent hook 每次工具呼叫都執行，自動連網會拖慢每一次呼叫，也會在使用者不知情時連網 | `paste-warden update-check` 手動執行 | 輸出最新版號、更新說明網址和下載網址；有新版時 exit code 10，沒有 0，查詢失敗 3 |
 
-擴充功能用 `fetch` 從 background 查詢（GitHub API 允許跨來源請求），不需要新的權限。
+擴充功能用 `fetch` 從 background 查詢（GitHub API 允許跨來源請求），不需要新的權限。實作細節與偏離（2026-12-06，`apps/extension/src/lib/update.ts`）：
+
+- **`User-Agent` 由瀏覽器決定**：網頁和擴充功能的 `fetch` 不能改 `User-Agent`，所以送出的是瀏覽器原本的 UA，和打開 GitHub 網頁時一樣，沒有多送任何東西。另外設 `credentials: 'omit'`、`redirect: 'error'`、`referrerPolicy: 'no-referrer'`。
+- **排程放在 `storage.local`**：service worker 隨時會被關掉，計時器不可靠，所以除了版本號、兩個網址和檢查時間，還存一個「下次檢查時間」`nextCheckAt`（只是時間戳）。background 每次啟動、彈出視窗或選項頁打開時（`update-status` 訊息）看是否到期，到期才查；第一次在安裝後 60 秒排程。沒有用 `alarms`，也就不需要新權限。從 storage 讀回的結果會重新驗證網址。
+- **Firefox 版**：Releases 目前沒有 Firefox 的安裝檔，所以 Firefox 版的「下載」打開更新說明頁，「更新步驟」連到 Firefox 安裝說明。
+- `update-status`、`update-check` 只接受來自擴充功能自己頁面（彈出視窗、選項頁）的訊息，content script 送的會被忽略。
 
 ## 「關於」
 

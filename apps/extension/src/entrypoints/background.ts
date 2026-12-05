@@ -31,6 +31,7 @@ import {
   RECENT_MAX,
   SETTINGS_KEY,
 } from '../lib/settings';
+import { UPDATE_KEY, UpdateChecker } from '../lib/update';
 
 /** Serializes read-modify-write of storage. */
 let queue: Promise<unknown> = Promise.resolve();
@@ -93,6 +94,27 @@ const native = new NativeLink({
   now: () => Date.now(),
   version: browser.runtime.getManifest().version,
 });
+
+/** GitHub release check (docs/spec/update-check.md): never pops anything up. */
+const updates = new UpdateChecker({
+  fetch: (url, init) => fetch(url, init),
+  enabled: async () =>
+    normalizeSettings((await browser.storage.local.get(SETTINGS_KEY))[SETTINGS_KEY]).updateCheck,
+  load: async () => (await browser.storage.local.get(UPDATE_KEY))[UPDATE_KEY],
+  save: (r) => browser.storage.local.set({ [UPDATE_KEY]: r }),
+  now: () => Date.now(),
+  version: browser.runtime.getManifest().version,
+});
+
+/** Runs a due check now, and a best-effort one later if the worker is still alive by then. */
+async function wakeUpdates(): Promise<void> {
+  const wait = await updates.wake();
+  if (wait !== null && wait <= 5 * 60_000) setTimeout(() => void updates.wake(), wait + 1_000);
+}
+
+/** Popup / options page (an extension page, also when opened in a tab), not a content script. */
+const fromExtensionPage = (url: string | undefined) =>
+  typeof url === 'string' && url.startsWith(browser.runtime.getURL('/'));
 
 const OFFSCREEN_URL = '/offscreen.html';
 
@@ -157,11 +179,15 @@ export default defineBackground(() => {
 
   // Probe when the worker starts (only if due), and right after the user turns linking on or off.
   void native.probe();
+  void wakeUpdates();
   browser.storage.onChanged.addListener((changes, area) => {
     const c = area === 'local' ? changes[SETTINGS_KEY] : undefined;
     if (!c) return;
     const was = normalizeSettings(c.oldValue).linkDesktop;
     if (normalizeSettings(c.newValue).linkDesktop !== was) void native.probe(true);
+    if (normalizeSettings(c.newValue).updateCheck && !normalizeSettings(c.oldValue).updateCheck) {
+      void wakeUpdates();
+    }
   });
 
   const records = new RateLimiter(MAX_RECORDS_PER_MINUTE, 60_000);
@@ -193,6 +219,12 @@ export default defineBackground(() => {
         return native.probe();
       case 'native-probe':
         return native.probe(true);
+      case 'update-status':
+        if (!fromExtensionPage(sender.url)) return undefined;
+        return updates.status();
+      case 'update-check':
+        if (!fromExtensionPage(sender.url)) return undefined;
+        return updates.checkNow();
       case 'desktop-notify':
         // Same budget as records: a page looping writes must not spawn native hosts.
         if (!records.allow(sender.tab?.id ?? -1, Date.now())) {
