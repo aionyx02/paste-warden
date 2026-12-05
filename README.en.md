@@ -81,9 +81,10 @@ cargo install --path crates/cli            # install paste-warden (bundled with 
 paste-warden scan suspicious.txt           # exit code: 0 clean, 1 warn, 2 dangerous, 3 error
 paste-warden hook install claude-code      # block malicious commands run by the agent (opencode too)
 paste-warden mcp                           # read-only stdio MCP server
+paste-warden scan --llm suspicious.txt     # add an AI explanation (configure llm.toml first)
 ```
 
-The CLI never reads the clipboard; AI features (LLM explanations, hooks, MCP) are off by default. Details: [agent hooks](docs/integrations/agent-hooks.md), [MCP](docs/integrations/mcp.md), [WASM](docs/integrations/wasm.md) (in Traditional Chinese).
+The CLI never reads the clipboard; AI features (LLM explanations, hooks, MCP) are off by default. Details: [LLM explanations](docs/integrations/llm.md), [agent hooks](docs/integrations/agent-hooks.md), [MCP](docs/integrations/mcp.md), [WASM](docs/integrations/wasm.md) (in Traditional Chinese).
 
 ## Contributing
 

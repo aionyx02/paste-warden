@@ -51,6 +51,7 @@ export default defineConfig({
             'dev',
             'dev/agent-hooks',
             'dev/mcp',
+            'dev/llm',
             {
               label: '規格',
               translations: { en: 'Specifications' },

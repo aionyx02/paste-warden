@@ -12,7 +12,7 @@ PasteWarden handles the most sensitive things on your clipboard, so these rules 
 - **Secrets are always masked.** Any secret shown on screen or in history is masked. Secrets you register yourself are stored only as HMAC-SHA256 hashes.
 - **History is a summary.** The popup's "recent blocks" keeps the domain, time, kind and masked string only.
 - **No telemetry by default.** No usage statistics, no crash reports.
-- **AI features are off by default.** LLM explanations must be turned on and configured by you. When personal data or keys are detected, the program refuses to send the content to a cloud model. AI can only raise a risk level, never lower the local engine's verdict.
+- **AI features are off by default.** [LLM explanations](../../dev/llm/) must be turned on and configured by you. When personal data or keys are detected, the program refuses to send the content to a cloud model. AI can only raise a risk level, never lower the local engine's verdict.
 
 ## Extension permissions
 

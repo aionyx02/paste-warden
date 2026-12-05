@@ -81,9 +81,10 @@ cargo install --path crates/cli            # 安裝 paste-warden（Windows 安�
 paste-warden scan suspicious.txt           # exit code：0 沒問題、1 注意、2 危險、3 錯誤
 paste-warden hook install claude-code      # 擋下 agent 執行的惡意指令（也支援 opencode）
 paste-warden mcp                           # 唯讀的 stdio MCP server
+paste-warden scan --llm suspicious.txt     # 加上 AI 解說（要先設定 llm.toml）
 ```
 
-CLI 不讀剪貼簿；AI 功能（LLM 解說、hook、MCP）預設關閉。細節：[agent hook](docs/integrations/agent-hooks.md)、[MCP](docs/integrations/mcp.md)、[WASM](docs/integrations/wasm.md)。
+CLI 不讀剪貼簿；AI 功能（LLM 解說、hook、MCP）預設關閉。細節：[LLM 解說](docs/integrations/llm.md)、[agent hook](docs/integrations/agent-hooks.md)、[MCP](docs/integrations/mcp.md)、[WASM](docs/integrations/wasm.md)。
 
 ## 參與開發
 
