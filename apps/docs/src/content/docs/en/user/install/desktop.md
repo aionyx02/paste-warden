@@ -30,9 +30,7 @@ Only skip the warning for files you downloaded from [GitHub Releases](https://gi
 ## Windows
 
 1. Download the `.msi` or the `-setup.exe` from [GitHub Releases](https://github.com/aionyx02/paste-warden/releases/latest) (either one; they install the same app).
-2. **If your browser blocks the download** (common in Edge, which says the file "isn't commonly downloaded"):
-   1. In the downloads list, hover over the file and click "**…**" → "**Keep**".
-   2. When asked to confirm, click "**Show more**" → "**Keep anyway**".
+2. **If your browser blocks the download** (Chrome says the file is unsafe, Edge says it "isn't commonly downloaded"): keep the file as described in [If your browser blocks the download](../download/#if-your-browser-blocks-the-download).
 3. Open the downloaded file. When the blue "**Windows protected your PC**" window appears:
    1. Click "**More info**" under the text.
    2. Check that the "App" line shows a file name starting with `PasteWarden_`, then click "**Run anyway**".
@@ -48,7 +46,7 @@ To uninstall, use **Settings → Apps**. Your settings and registered secrets ar
 The macOS app is done but still being checked on real hardware. Please report problems.
 :::
 
-1. Download the `.dmg`, open it and drag PasteWarden into Applications.
+1. Download the `.dmg` (if your browser blocks it, see [here](../download/#if-your-browser-blocks-the-download)), open it and drag PasteWarden into Applications.
 2. Double-click PasteWarden in Applications. macOS warns that Apple can't check the app for malicious software, because the app isn't notarized by Apple yet. Click "**Done**" to close the warning. **Don't** click "Move to Trash".
 3. Choose **Apple menu → System Settings**, then click "**Privacy & Security**" in the sidebar.
 4. Scroll down to "**Security**". You'll see a message that PasteWarden was blocked; click "**Open Anyway**". The button is available for about an hour after you try to open the app; if it's gone, go back to step 2 and open the app again.

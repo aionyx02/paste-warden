@@ -55,8 +55,9 @@ Install it and you are done. There is nothing to configure and no security knowl
 "Preview" means the app is finished but has not yet been through the manual test checklist on real hardware. Please report any problem.
 
 > [!NOTE]
-> **A warning when installing the desktop app is normal.** PasteWarden doesn't have a paid code signature yet, so Windows shows "Windows protected your PC" and macOS shows "Apple can't check app for malicious software". It means the system doesn't recognize the publisher, not that a virus was found.
-> - **Windows**: click "More info" → "Run anyway". If Edge blocks the download, click "…" → "Keep" → "Show more" → "Keep anyway".
+> **Warnings when downloading or installing are normal.** PasteWarden doesn't have a paid code signature yet, so your browser may block the download, Windows shows "Windows protected your PC" and macOS shows "Apple can't check app for malicious software". It means the system doesn't recognize the publisher, not that a virus was found.
+> - **Browser blocks the download**: in Chrome, open "⋮" → "Downloads", then "⋮" next to the blocked file → "Download dangerous file"; in Edge, "…" → "Keep" → "Show more" → "Keep anyway".
+> - **Windows**: click "More info" → "Run anyway".
 > - **macOS**: click "Done" to close the warning, then in System Settings → Privacy & Security → Security, click "Open Anyway" and enter your login password.
 >
 > Full steps: [desktop install guide](https://aionyx02.github.io/paste-warden/docs/en/user/install/desktop/#why-you-see-a-warning). Only do this for `PasteWarden_` files downloaded from this repo's Releases.
