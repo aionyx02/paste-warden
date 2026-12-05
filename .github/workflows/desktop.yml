@@ -111,3 +111,31 @@ jobs:
           name: paste-warden-desktop-${{ runner.os }}
           path: ${{ matrix.artifacts }}
           if-no-files-found: error
+
+      # The MSI ends a copy that is still running before InstallValidate
+      # (src-tauri/windows/close-running.wxs). Without it, installing over or
+      # uninstalling a running copy stopped at "Validating install" (with UI)
+      # or left the files for a reboot (exit code 3010, without UI).
+      - name: MSI closes a running copy
+        if: github.event_name != 'pull_request' && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem target/release/bundle/msi/*.msi | Select-Object -First 1).FullName
+          $p = Start-Process msiexec.exe -ArgumentList '/i', "`"$msi`"", '/qn', '/l*v', 'msi-install.log' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content msi-install.log -Tail 40; throw "install exit code $($p.ExitCode)" }
+          $dir = Join-Path $env:ProgramFiles 'PasteWarden'
+          Get-ChildItem $dir | Format-Table Name, Length
+          $exe = Get-ChildItem $dir -Filter *.exe |
+            Where-Object { $_.Name -notin 'paste-warden.exe', 'paste-warden-nmh.exe' -and $_.Name -notlike 'uninstall*' } |
+            Select-Object -First 1
+          if (-not $exe) { throw "no app executable in $dir" }
+          $app = Start-Process $exe.FullName -PassThru
+          Start-Sleep -Seconds 8
+          if ($app.HasExited) { throw "$($exe.Name) did not stay running (exit code $($app.ExitCode))" }
+          $p = Start-Process msiexec.exe -ArgumentList '/x', "`"$msi`"", '/qn', '/l*v', 'msi-uninstall.log' -Wait -PassThru
+          $log = Get-Content msi-uninstall.log -Raw
+          if ($log -notmatch 'Doing action: PwCloseRunning') { throw 'PwCloseRunning did not run' }
+          if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force; throw "$($exe.Name) is still running after the uninstall" }
+          if ($p.ExitCode -ne 0) { Get-Content msi-uninstall.log -Tail 40; throw "uninstall exit code $($p.ExitCode) (3010: files in use)" }
+          if (Test-Path (Join-Path $dir $exe.Name)) { throw "$($exe.Name) was not removed" }
+          Write-Host "ok: $($exe.Name) was ended and removed without a reboot"

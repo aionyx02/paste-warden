@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MSI: end every PasteWarden process that runs from the install directory
+     (the app, paste-warden-nmh started by a browser, the paste-warden command
+     line serving MCP) before InstallValidate checks for files in use
+     (bundle.windows.wix.fragmentPaths).
+
+     Without it, installing over or uninstalling a copy that is still running
+     stopped at "Validating install": the app lives in the tray, its windows
+     refuse WM_CLOSE (closing a window only hides it), and the sidecars have
+     no window at all, so Restart Manager cannot close any of them. The NSIS
+     installer asks and closes the app itself (CheckIfAppIsRunning).
+
+     Only processes whose executable is under [INSTALLDIR] are ended, matched
+     by path rather than by name, so a paste-warden.exe installed elsewhere
+     (cargo install) keeps running. Ending the app also removes its keyboard
+     hook; the installer starts the new version at the end.
+
+     Immediate, so it runs before InstallValidate and impersonates the user who
+     installs, who owns these processes. WixQuietExec64 runs it without a
+     console window. Return="ignore": nothing to end, or a process we may not
+     end, must not fail the installation; Windows Installer then handles the
+     files in use as before. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <SetProperty Id="WixQuietExec64CmdLine" Before="PwCloseRunning" Sequence="execute"
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command &quot;$d = '[INSTALLDIR]'; if ($d.Length -gt 3) [\{] $p = @(Get-Process | Where-Object [\{] $_.Path -and $_.Path -like ($d + '*') [\}]); $p | Stop-Process -Force -ErrorAction SilentlyContinue; $p | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue [\}]&quot;" />
+    <CustomAction Id="PwCloseRunning" BinaryKey="WixCA" DllEntry="WixQuietExec64"
+                  Execute="immediate" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="PwCloseRunning" Before="InstallValidate" />
+    </InstallExecuteSequence>
+    <!-- Referenced from tauri.conf.json (componentRefs) so the linker pulls
+         this fragment in; the component itself installs nothing. -->
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="CloseRunningRef" Guid="b0207495-1aca-41ba-a8c0-38fc951928e2">
+        <CreateFolder />
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+</Wix>

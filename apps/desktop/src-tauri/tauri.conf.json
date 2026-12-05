@@ -75,8 +75,8 @@
         "installerHooks": "windows/hooks.nsh"
       },
       "wix": {
-        "fragmentPaths": ["windows/unregister-nmh.wxs"],
-        "componentRefs": ["UnregisterNmhRef"]
+        "fragmentPaths": ["windows/unregister-nmh.wxs", "windows/close-running.wxs"],
+        "componentRefs": ["UnregisterNmhRef", "CloseRunningRef"]
       }
     },
     "macOS": {
