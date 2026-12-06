@@ -501,6 +501,10 @@ impl<R: Runtime> UiSink for TauriUi<R> {
             self.refresh_tray();
         }
     }
+
+    fn open_settings(&mut self, section: Section) {
+        open_settings(&self.app, Some(section));
+    }
 }
 
 #[cfg(test)]

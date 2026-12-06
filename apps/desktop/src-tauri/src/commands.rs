@@ -177,6 +177,13 @@ pub async fn forget_secrets(tx: State<'_, WorkerTx>) -> CmdResult<()> {
     ask(&tx, UiCommand::ForgetSecrets).await?
 }
 
+/// macOS keychain notice (phase-4.md §4.9.1): the user read why PasteWarden
+/// needs its key and pressed continue; macOS asks now.
+#[tauri::command]
+pub async fn unlock_keychain(tx: State<'_, WorkerTx>) -> CmdResult<()> {
+    ask(&tx, UiCommand::UnlockKeychain).await?
+}
+
 /// Addition to §4.3: the confirm window asks on mount (it may load after
 /// the `paste-confirm` event was emitted).
 #[tauri::command]
@@ -427,6 +434,7 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         list_secrets,
         remove_secret,
         forget_secrets,
+        unlock_keychain,
         get_pending_paste,
         paste_choice,
         restore,
@@ -464,6 +472,7 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         list_secrets,
         remove_secret,
         forget_secrets,
+        unlock_keychain,
         get_pending_paste,
         paste_choice,
         restore,

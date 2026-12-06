@@ -114,6 +114,10 @@ store-error-key-access-denied = The system keychain refused access to the key fo
 store-error-key-corrupt = The key for registered secrets in the system keychain is damaged.
 store-error-key-missing = The key for your registered secrets is gone from the system keychain, so they can't be recognized any more. Forget the registered secrets in Settings and register them again.
 store-error-key-platform = Couldn't use the system keychain.
+store-error-key-needs-consent = PasteWarden needs your OK before it reads the key for your registered secrets from the keychain.
+# macOS keychain notice (phase-4.md §4.9.1): the settings page shows the notice for this id
+ui-desktop-keychain-needed = PasteWarden needs your OK before it reads the key for your registered secrets from the keychain. See "Registered secrets" in Settings.
+ui-desktop-secrets-not-loaded = No secrets registered yet.
 store-error-random = The system couldn't create a random key. Please try again.
 store-error-too-many-secrets = You can register at most { $max } secrets.
 store-error-registration = This secret can't be registered.

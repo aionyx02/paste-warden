@@ -112,6 +112,22 @@ ui-desktop-secrets-remove-confirm = 確定移除
 ui-desktop-secrets-forget = 清除所有登記的機密
 ui-desktop-secrets-forget-desc = 刪除所有已登記的機密。如果 PasteWarden 說系統金鑰儲存區（Windows 認證管理員、macOS 鑰匙圈）裡的金鑰不見了，可以用這個清掉，再重新登記。
 ui-desktop-secrets-forget-confirm = 全部清除
+ui-desktop-secrets-keychain-note = 比對用的金鑰存在系統的金鑰儲存區（macOS 鑰匙圈、Windows 認證管理員），不會寫在一般檔案裡。
+
+## macOS 鑰匙圈說明（phase-4.md §4.9.1）：在 macOS 跳出鑰匙圈視窗之前顯示
+ui-desktop-keychain-title = 讀取鑰匙圈之前，先跟你說明
+ui-desktop-keychain-paused = 在你按「繼續」之前，PasteWarden 不會讀取鑰匙圈，登記機密的偵測也先暫停。其他保護照常運作。
+ui-desktop-keychain-why-title = 為什麼需要鑰匙圈
+ui-desktop-keychain-why = 你登記的機密只以 HMAC 雜湊保存，比對時要用一把金鑰。這把金鑰是 PasteWarden 在你第一次登記時自己產生的，存在 macOS 鑰匙圈裡。
+ui-desktop-keychain-scope-title = 會存取什麼
+ui-desktop-keychain-scope = 只有 PasteWarden 自己建立的一筆項目：名稱「PasteWarden」、帳號「registered-secrets-hmac-key」。不會讀取你的其他密碼、憑證或鑰匙圈項目，金鑰也不會離開這台 Mac。
+ui-desktop-keychain-prompt-title = 按「繼續」之後
+ui-desktop-keychain-prompt = macOS 會跳出「「PasteWarden」想存取鑰匙圈中的密碼「PasteWarden」」。這是 macOS 自己的視窗：輸入這台 Mac 的登入密碼，再按「永遠允許」。密碼由 macOS 驗證，PasteWarden 拿不到。
+ui-desktop-keychain-update-title = 為什麼更新後又問一次
+ui-desktop-keychain-update = PasteWarden 沒有 Apple 開發者簽章，macOS 會把每個新版本當成新的程式，所以每次更新後會再問一次。按「永遠允許」之後，這個版本就不會再問；只按「允許」的話，下次開啟 PasteWarden 時會再問。
+ui-desktop-keychain-continue = 繼續
+ui-desktop-keychain-denied = macOS 沒有允許讀取，登記機密的偵測仍然暫停。要再試一次，請按「繼續」，在 macOS 的視窗裡按「永遠允許」。
+ui-desktop-keychain-forget-hint = 不想讓 PasteWarden 讀取鑰匙圈的話，可以清除所有登記的機密。其他保護不受影響。
 ui-desktop-section-scope = 保護範圍
 ui-desktop-section-scope-desc = 不同的貼上方式受到的保護不一樣。這張表會跟著上方的保護狀態即時更新。
 ui-desktop-scope-caption = 每種貼上方式受到哪些保護

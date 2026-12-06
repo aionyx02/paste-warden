@@ -3282,6 +3282,7 @@ dependencies = [
  "paste-warden-core",
  "proptest",
  "rustix",
+ "security-framework",
  "serde",
  "serde_json",
  "sha2",

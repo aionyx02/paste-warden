@@ -131,6 +131,7 @@ struct Recorded {
     confirms: Vec<ConfirmPayload>,
     closes: u32,
     restore_available: Vec<bool>,
+    opened: Vec<Section>,
 }
 
 #[derive(Clone, Default)]
@@ -171,6 +172,9 @@ impl UiSink for FakeUi {
     fn restore_available(&mut self, a: bool) {
         self.r().restore_available.push(a);
     }
+    fn open_settings(&mut self, section: Section) {
+        self.r().opened.push(section);
+    }
 }
 
 struct Rig {
@@ -181,12 +185,19 @@ struct Rig {
 }
 
 fn rig_with(f: impl FnOnce(&mut MemoryPersistence)) -> Rig {
+    rig_mode(false, f).0
+}
+
+/// `quiet_keychain` as on macOS (§4.9.1); also returns how often the key
+/// was read while booting.
+fn rig_mode(quiet_keychain: bool, f: impl FnOnce(&mut MemoryPersistence)) -> (Rig, usize) {
     let host = FakeHost::new();
     let ui = FakeUi::default();
     let mut p = MemoryPersistence::new([7u8; 32]);
     p.settings.last_version = Some("test".into());
     f(&mut p);
-    let boot = Boot::load(&mut p, "test");
+    let boot = Boot::load(&mut p, "test", quiet_keychain);
+    let key_reads = p.key_reads;
     let cfg = WorkerConfig {
         rules: windows_rules(),
         platform: Platform::Windows,
@@ -202,12 +213,15 @@ fn rig_with(f: impl FnOnce(&mut MemoryPersistence)) -> Rig {
         cfg,
         0,
     );
-    Rig {
-        host,
-        ui,
-        w,
-        now: 0,
-    }
+    (
+        Rig {
+            host,
+            ui,
+            w,
+            now: 0,
+        },
+        key_reads,
+    )
 }
 
 fn rig() -> Rig {
@@ -596,7 +610,7 @@ fn hook_missing_at_start_notifies_once() {
     let mut p = MemoryPersistence::new([7u8; 32]);
     p.settings.last_version = Some("test".into());
     p.paste_guard.intercept_detected = true;
-    let boot = Boot::load(&mut p, "test");
+    let boot = Boot::load(&mut p, "test", false);
     let cfg = WorkerConfig {
         rules: windows_rules(),
         platform: Platform::Windows,
@@ -840,7 +854,7 @@ fn legacy_cleanup_notice_shows_once_at_start() {
     let ui = FakeUi::default();
     let mut p = MemoryPersistence::new([7u8; 32]);
     p.settings.last_version = Some("test".into());
-    let mut boot = Boot::load(&mut p, "test");
+    let mut boot = Boot::load(&mut p, "test", false);
     boot.legacy_cleaned = true;
     let cfg = WorkerConfig {
         rules: windows_rules(),
@@ -995,4 +1009,114 @@ fn diagnostics_export_has_events_but_no_content() {
     ] {
         assert!(!text.contains(leak), "{leak:?} leaked into\n{text}");
     }
+}
+
+// ---------------------------------------------------------------------------
+// macOS keychain notice (phase-4.md §4.9.1)
+
+const KEYCHAIN_SECRET: &str = "fake-Secret-0042-xyz";
+
+/// One registered secret on disk (made with the rig's key).
+fn with_saved_secret(p: &mut MemoryPersistence) {
+    let mut store = RegisteredSecretStore::with_entries(&[7u8; 32], Vec::new()).unwrap();
+    store.add(Some("bank"), KEYCHAIN_SECRET, 1).unwrap();
+    p.registered = store.entries().to_vec();
+}
+
+fn list(r: &mut Rig) -> CmdResult<Vec<SecretInfo>> {
+    r.cmd(UiCommand::ListSecrets)
+}
+
+#[test]
+fn quiet_start_without_secrets_leaves_the_keychain_alone() {
+    let (mut r, key_reads) = rig_mode(true, |_| {});
+    assert_eq!(key_reads, 0);
+    assert!(list(&mut r).unwrap().is_empty());
+    assert!(r.ui.r().opened.is_empty());
+    assert!(r.ui.r().notices.is_empty());
+    // The first registration reads (creates) the key.
+    assert!(r.register(KEYCHAIN_SECRET).is_ok());
+    assert_eq!(list(&mut r).unwrap().len(), 1);
+}
+
+#[test]
+fn quiet_start_reads_the_key_when_macos_would_not_ask() {
+    let (mut r, key_reads) = rig_mode(true, with_saved_secret);
+    assert_eq!(key_reads, 1);
+    assert_eq!(list(&mut r).unwrap().len(), 1);
+    assert!(r.ui.r().opened.is_empty());
+}
+
+#[test]
+fn keychain_notice_comes_before_the_macos_prompt() {
+    let (mut r, key_reads) = rig_mode(true, |p| {
+        with_saved_secret(p);
+        p.needs_consent = true;
+    });
+    // Nothing read yet; the settings page opens on the notice instead of
+    // reporting a problem.
+    assert_eq!(key_reads, 0);
+    assert_eq!(r.ui.r().opened, vec![Section::Secrets]);
+    assert!(r.ui.r().notices.is_empty());
+    assert_eq!(
+        list(&mut r).unwrap_err().message_id,
+        "ui-desktop-keychain-needed"
+    );
+    // Registering waits for the notice too.
+    assert_eq!(
+        r.register("another-Fake-0099").unwrap_err().message_id,
+        "ui-desktop-keychain-needed"
+    );
+    // Continue: the ordinary read (macOS asks there) loads the secrets.
+    assert!(r.cmd(UiCommand::UnlockKeychain).is_ok());
+    assert_eq!(list(&mut r).unwrap().len(), 1);
+    assert!(r.cmd(UiCommand::UnlockKeychain).is_ok());
+}
+
+#[test]
+fn refused_keychain_keeps_the_notice() {
+    let (mut r, _) = rig_mode(true, |p| {
+        with_saved_secret(p);
+        p.needs_consent = true;
+        p.registered_error = Some(PersistError::Store(StoreError::KeyPlatform));
+    });
+    assert_eq!(
+        r.cmd(UiCommand::UnlockKeychain).unwrap_err().message_id,
+        "store-error-key-platform"
+    );
+    assert_eq!(
+        list(&mut r).unwrap_err().message_id,
+        "ui-desktop-keychain-needed"
+    );
+}
+
+#[test]
+fn missing_key_after_the_notice_offers_forget() {
+    let (mut r, _) = rig_mode(true, |p| {
+        with_saved_secret(p);
+        p.needs_consent = true;
+        p.registered_error = Some(PersistError::KeyMissing);
+    });
+    assert!(r.cmd(UiCommand::UnlockKeychain).is_err());
+    assert_eq!(
+        list(&mut r).unwrap_err().message_id,
+        "store-error-key-missing"
+    );
+    assert!(r.cmd(UiCommand::ForgetSecrets).is_ok());
+    assert!(list(&mut r).unwrap().is_empty());
+}
+
+#[test]
+fn forget_while_waiting_does_not_touch_the_keychain() {
+    let (mut r, _) = rig_mode(true, |p| {
+        with_saved_secret(p);
+        p.needs_consent = true;
+    });
+    assert!(r.cmd(UiCommand::ForgetSecrets).is_ok());
+    assert!(list(&mut r).unwrap().is_empty());
+    // Registering again is quiet as well: the old key still needs consent.
+    assert_eq!(
+        r.register(KEYCHAIN_SECRET).unwrap_err().message_id,
+        "ui-desktop-keychain-needed"
+    );
 }

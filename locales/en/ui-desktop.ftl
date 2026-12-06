@@ -112,6 +112,22 @@ ui-desktop-secrets-remove-confirm = Remove it
 ui-desktop-secrets-forget = Clear all registered secrets
 ui-desktop-secrets-forget-desc = Removes every registered secret. Use this if PasteWarden says the key in the system credential store (Windows Credential Manager, macOS Keychain) is missing: then register your secrets again.
 ui-desktop-secrets-forget-confirm = Clear them all
+ui-desktop-secrets-keychain-note = The key used for matching is kept in the system credential store (macOS Keychain, Windows Credential Manager), never in a plain file.
+
+## macOS keychain notice (phase-4.md §4.9.1): shown before macOS asks about the keychain
+ui-desktop-keychain-title = Before PasteWarden reads the keychain
+ui-desktop-keychain-paused = Until you press Continue, PasteWarden doesn't read the keychain, and registered-secret detection is paused. Everything else keeps protecting you.
+ui-desktop-keychain-why-title = Why the keychain
+ui-desktop-keychain-why = Your registered secrets are kept only as HMAC hashes, and matching them takes a key. PasteWarden made that key itself when you first registered a secret, and keeps it in the macOS Keychain.
+ui-desktop-keychain-scope-title = What it reads
+ui-desktop-keychain-scope = Only the one item PasteWarden created: name "PasteWarden", account "registered-secrets-hmac-key". It doesn't read your other passwords, certificates or keychain items, and the key never leaves this Mac.
+ui-desktop-keychain-prompt-title = After you press Continue
+ui-desktop-keychain-prompt = macOS shows "“PasteWarden” wants to access key “PasteWarden” in your keychain." That window is macOS's own: enter this Mac's login password and choose Always Allow. macOS checks the password; PasteWarden never sees it.
+ui-desktop-keychain-update-title = Why it asks again after an update
+ui-desktop-keychain-update = PasteWarden isn't signed with an Apple Developer ID, so macOS treats each new version as a new app and asks once after every update. With Always Allow, this version won't ask again; with just Allow, it asks the next time PasteWarden starts.
+ui-desktop-keychain-continue = Continue
+ui-desktop-keychain-denied = macOS didn't allow it, so registered-secret detection is still paused. To try again, press Continue and choose Always Allow in the macOS window.
+ui-desktop-keychain-forget-hint = If you'd rather PasteWarden didn't read the keychain, clear all registered secrets. Nothing else is affected.
 ui-desktop-section-scope = What is protected
 ui-desktop-section-scope-desc = Different ways of pasting get different protection. The table follows the protection status above as it changes.
 ui-desktop-scope-caption = Which protection covers each way of pasting

@@ -15,6 +15,7 @@ const COMMANDS: &[&str] = &[
     "list_secrets",
     "remove_secret",
     "forget_secrets",
+    "unlock_keychain",
     "get_pending_paste",
     "paste_choice",
     "restore",

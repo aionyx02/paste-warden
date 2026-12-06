@@ -101,6 +101,11 @@ pub enum KeyBackendError {
     Corrupt,
     /// Any other platform failure.
     Platform,
+    /// [`KeyBackend::get_quiet`]: the OS would ask the user before handing
+    /// out the key (macOS keychain prompt for a new build, phase-4.md
+    /// §4.9.1). Not a failure: the UI explains first, then reads with
+    /// [`KeyBackend::get`].
+    NeedsConsent,
 }
 
 /// A store failure. Never contains file contents, secrets or labels.
@@ -131,6 +136,9 @@ pub enum StoreError {
     KeyMissing,
     /// Other keyring failure.
     KeyPlatform,
+    /// The key exists, but the OS would ask the user before handing it out
+    /// ([`KeyBackendError::NeedsConsent`]).
+    KeyNeedsConsent,
     /// The OS random number generator failed.
     Random,
     /// Already [`MAX_REGISTERED_SECRETS`] secrets.
@@ -148,6 +156,7 @@ impl From<KeyBackendError> for StoreError {
             KeyBackendError::AccessDenied => StoreError::KeyAccessDenied,
             KeyBackendError::Corrupt => StoreError::KeyCorrupt,
             KeyBackendError::Platform => StoreError::KeyPlatform,
+            KeyBackendError::NeedsConsent => StoreError::KeyNeedsConsent,
         }
     }
 }
@@ -165,6 +174,7 @@ impl StoreError {
             StoreError::KeyCorrupt => "store-error-key-corrupt",
             StoreError::KeyMissing => "store-error-key-missing",
             StoreError::KeyPlatform => "store-error-key-platform",
+            StoreError::KeyNeedsConsent => "store-error-key-needs-consent",
             StoreError::Random => "store-error-random",
             StoreError::TooManySecrets => "store-error-too-many-secrets",
             StoreError::Registration(_) | StoreError::Add(_) => "store-error-registration",
@@ -364,6 +374,13 @@ pub trait KeyBackend {
     fn get(&self) -> Result<Option<Zeroizing<Vec<u8>>>, KeyBackendError>;
     /// Stores a new key (called only after `get` returned `Ok(None)`).
     fn create(&self, key: &[u8]) -> Result<(), KeyBackendError>;
+    /// Like [`Self::get`], but the OS must not ask the user: when it would
+    /// (macOS asks once per build of a self-signed app, phase-4.md §4.9.1),
+    /// this is [`KeyBackendError::NeedsConsent`] instead of a dialog.
+    /// Backends that never ask just read.
+    fn get_quiet(&self) -> Result<Option<Zeroizing<Vec<u8>>>, KeyBackendError> {
+        self.get()
+    }
 }
 
 /// The OS keyring through the `keyring` crate: Windows Credential Manager,
@@ -389,6 +406,50 @@ impl KeyBackend for KeyringBackend {
     fn create(&self, key: &[u8]) -> Result<(), KeyBackendError> {
         Self::entry()?.set_secret(key).map_err(map_keyring_error)
     }
+
+    /// macOS: reads with keychain user interaction turned off
+    /// (`SecKeychainSetUserInteractionAllowed`, restored when the guard
+    /// drops). The key belongs to our item, but a self-signed app gets a
+    /// `cdhash:` partition, so every new build is asked once; with
+    /// interaction off the keychain answers `errSecAuthFailed` /
+    /// `errSecInteractionNotAllowed` at once instead of showing the dialog.
+    #[cfg(target_os = "macos")]
+    fn get_quiet(&self) -> Result<Option<Zeroizing<Vec<u8>>>, KeyBackendError> {
+        use security_framework::os::macos::keychain::SecKeychain;
+        let entry = Self::entry()?;
+        let _no_ui =
+            SecKeychain::disable_user_interaction().map_err(|_| KeyBackendError::Platform)?;
+        match entry.get_secret() {
+            Ok(v) => Ok(Some(Zeroizing::new(v))),
+            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(e) if macos_needs_consent(&e) => Err(KeyBackendError::NeedsConsent),
+            Err(e) => Err(map_keyring_error(e)),
+        }
+    }
+}
+
+/// `errSecAuthFailed`: the keychain refused without asking (interaction off).
+#[cfg(target_os = "macos")]
+const ERR_SEC_AUTH_FAILED: i32 = -25293;
+/// `errSecInteractionNotAllowed`: it would have to ask (e.g. locked keychain).
+#[cfg(target_os = "macos")]
+const ERR_SEC_INTERACTION_NOT_ALLOWED: i32 = -25308;
+
+/// Whether a read with interaction off failed only because macOS would ask.
+#[cfg(target_os = "macos")]
+fn macos_needs_consent(e: &keyring::Error) -> bool {
+    let (keyring::Error::PlatformFailure(inner) | keyring::Error::NoStorageAccess(inner)) = e
+    else {
+        return false;
+    };
+    inner
+        .downcast_ref::<security_framework::base::Error>()
+        .is_some_and(|e| {
+            matches!(
+                e.code(),
+                ERR_SEC_AUTH_FAILED | ERR_SEC_INTERACTION_NOT_ALLOWED
+            )
+        })
 }
 
 /// Maps a keyring error to a kind, wiping any secret bytes it carries.
@@ -414,6 +475,8 @@ fn map_keyring_error(e: keyring::Error) -> KeyBackendError {
 pub struct MemoryKeyBackend {
     key: Mutex<Option<Zeroizing<Vec<u8>>>>,
     fail: Option<KeyBackendError>,
+    /// [`KeyBackend::get_quiet`] answers `NeedsConsent` while a key is stored.
+    needs_consent: std::sync::atomic::AtomicBool,
 }
 
 impl MemoryKeyBackend {
@@ -426,21 +489,28 @@ impl MemoryKeyBackend {
     pub fn with_key(key: &[u8]) -> Self {
         MemoryKeyBackend {
             key: Mutex::new(Some(Zeroizing::new(key.to_vec()))),
-            fail: None,
+            ..Self::default()
         }
     }
 
     /// Every call fails with `e`.
     pub fn failing(e: KeyBackendError) -> Self {
         MemoryKeyBackend {
-            key: Mutex::new(None),
             fail: Some(e),
+            ..Self::default()
         }
     }
 
     /// Whether a key is stored.
     pub fn has_key(&self) -> bool {
         self.key.lock().map(|k| k.is_some()).unwrap_or(false)
+    }
+
+    /// Simulates macOS asking before this build may read the key: while
+    /// `on`, [`KeyBackend::get_quiet`] of a stored key is `NeedsConsent`.
+    pub fn require_consent(&self, on: bool) {
+        self.needs_consent
+            .store(on, std::sync::atomic::Ordering::SeqCst);
     }
 
     /// Drops the stored key (simulates a wiped keyring).
@@ -468,6 +538,14 @@ impl KeyBackend for MemoryKeyBackend {
         *k = Some(Zeroizing::new(key.to_vec()));
         Ok(())
     }
+
+    fn get_quiet(&self) -> Result<Option<Zeroizing<Vec<u8>>>, KeyBackendError> {
+        let key = self.get()?;
+        if key.is_some() && self.needs_consent.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(KeyBackendError::NeedsConsent);
+        }
+        Ok(key)
+    }
 }
 
 impl<T: KeyBackend + ?Sized> KeyBackend for &T {
@@ -476,6 +554,9 @@ impl<T: KeyBackend + ?Sized> KeyBackend for &T {
     }
     fn create(&self, key: &[u8]) -> Result<(), KeyBackendError> {
         (**self).create(key)
+    }
+    fn get_quiet(&self) -> Result<Option<Zeroizing<Vec<u8>>>, KeyBackendError> {
+        (**self).get_quiet()
     }
 }
 
@@ -787,8 +868,13 @@ impl<K: KeyBackend> Store<K> {
 
     /// The HMAC key: the stored one, or a fresh one when the keyring has no
     /// entry and there are no saved secrets that would need the old key.
-    fn hmac_key(&self, have_entries: bool) -> Result<Zeroizing<Vec<u8>>, StoreError> {
-        match self.keys.get()? {
+    fn hmac_key(&self, have_entries: bool, quiet: bool) -> Result<Zeroizing<Vec<u8>>, StoreError> {
+        let stored = if quiet {
+            self.keys.get_quiet()?
+        } else {
+            self.keys.get()?
+        };
+        match stored {
             Some(key) if key.len() == KEY_LENGTH => Ok(key),
             Some(_) => Err(StoreError::KeyCorrupt),
             None if have_entries => Err(StoreError::KeyMissing),
@@ -809,8 +895,31 @@ impl<K: KeyBackend> Store<K> {
             None => Vec::new(),
             Some(text) => parse_secrets(&text)?,
         };
-        let key = self.hmac_key(!entries.is_empty())?;
+        let key = self.hmac_key(!entries.is_empty(), false)?;
         RegisteredSecretStore::with_entries(&key, entries).map_err(|_| StoreError::KeyCorrupt)
+    }
+
+    /// [`Self::load_secrets`] that never makes the OS ask the user
+    /// (phase-4.md §4.9.1): with no saved entries the keyring is not touched
+    /// at all (`Ok(None)`) unless `need_key` (a registration is about to
+    /// add one); a key the OS would only hand out after asking is
+    /// [`StoreError::KeyNeedsConsent`]. A missing key is still created
+    /// (creating our own item never asks).
+    pub fn load_secrets_quiet(
+        &self,
+        need_key: bool,
+    ) -> Result<Option<RegisteredSecretStore>, StoreError> {
+        let entries = match self.read(StoreFile::Secrets)? {
+            None => Vec::new(),
+            Some(text) => parse_secrets(&text)?,
+        };
+        if entries.is_empty() && !need_key {
+            return Ok(None);
+        }
+        let key = self.hmac_key(!entries.is_empty(), true)?;
+        RegisteredSecretStore::with_entries(&key, entries)
+            .map(Some)
+            .map_err(|_| StoreError::KeyCorrupt)
     }
 
     pub fn save_secrets(&self, store: &RegisteredSecretStore) -> Result<(), StoreError> {
@@ -1077,6 +1186,62 @@ mod tests {
     }
 
     #[test]
+    fn quiet_load_leaves_the_keyring_alone_without_entries() {
+        let keys = MemoryKeyBackend::new();
+        let (_t, s) = store(&keys);
+        assert!(s.load_secrets_quiet(false).unwrap().is_none());
+        assert!(!keys.has_key());
+        // A registration needs the key: creating our own item never asks.
+        let loaded = s.load_secrets_quiet(true).unwrap().unwrap();
+        assert!(loaded.entries().is_empty());
+        assert!(keys.has_key());
+    }
+
+    #[test]
+    fn quiet_load_reports_consent_instead_of_asking() {
+        let keys = MemoryKeyBackend::new();
+        let (_t, s) = store(&keys);
+        let e = s.register_secret(Some("pin"), SECRET, SECRET, 1).unwrap();
+
+        keys.require_consent(true);
+        assert_eq!(
+            s.load_secrets_quiet(false).unwrap_err(),
+            StoreError::KeyNeedsConsent
+        );
+        // Not even a registration reads the key quietly then.
+        assert_eq!(
+            s.load_secrets_quiet(true).unwrap_err(),
+            StoreError::KeyNeedsConsent
+        );
+        assert_eq!(
+            StoreError::KeyNeedsConsent.message_id(),
+            "store-error-key-needs-consent"
+        );
+        // The ordinary read is the one that may ask (after the notice).
+        assert_eq!(
+            s.load_secrets().unwrap().entries(),
+            std::slice::from_ref(&e)
+        );
+
+        keys.require_consent(false);
+        let loaded = s.load_secrets_quiet(false).unwrap().unwrap();
+        assert_eq!(loaded.entries(), std::slice::from_ref(&e));
+    }
+
+    #[test]
+    fn quiet_load_keeps_the_missing_key_rule() {
+        let keys = MemoryKeyBackend::new();
+        let (_t, s) = store(&keys);
+        s.register_secret(Some("pin"), SECRET, SECRET, 1).unwrap();
+        keys.clear();
+        assert_eq!(
+            s.load_secrets_quiet(false).unwrap_err(),
+            StoreError::KeyMissing
+        );
+        assert!(!keys.has_key());
+    }
+
+    #[test]
     fn first_run_creates_key_and_secrets_persist() {
         let keys = MemoryKeyBackend::new();
         let (_t, s) = store(&keys);
@@ -1333,5 +1498,18 @@ mod tests {
     #[ignore]
     fn real_keyring_get() {
         let _ = KeyringBackend.get();
+    }
+
+    /// macOS, by hand, with an item made by PasteWarden in the login
+    /// keychain: this test binary is not in its partition list, so the quiet
+    /// read must say `NeedsConsent` at once, without a keychain dialog.
+    #[cfg(target_os = "macos")]
+    #[test]
+    #[ignore]
+    fn real_keychain_quiet_read_does_not_ask() {
+        let started = std::time::Instant::now();
+        let got = KeyringBackend.get_quiet().map(|k| k.is_some());
+        assert_eq!(got, Err(KeyBackendError::NeedsConsent));
+        assert!(started.elapsed() < std::time::Duration::from_secs(2));
     }
 }

@@ -315,6 +315,9 @@ pub trait UiSink: Send {
     fn close_confirm(&mut self);
     /// The tray's "restore" item is enabled.
     fn restore_available(&mut self, available: bool);
+    /// Shows the settings window at `section` (the macOS keychain notice
+    /// at start, phase-4.md §4.9.1).
+    fn open_settings(&mut self, section: Section);
 }
 
 #[cfg(test)]

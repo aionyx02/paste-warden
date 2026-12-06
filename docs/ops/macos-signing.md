@@ -79,6 +79,16 @@ secret 存進去就讀不回來，所以 `cert.p12` 和密碼要另外備份。�
 
 `.github/scripts/macos-check-signature.sh`（建置之後）：`codesign --verify --deep --strict` 通過、DR 有 `certificate root`、`Contents/MacOS/` 每個執行檔（主程式、`paste-warden-nmh`、`paste-warden`）都由這張憑證簽章。
 
+## 鑰匙圈仍會每個版本問一次
+
+固定憑證只解決了「輔助使用」。登記機密的金鑰存在鑰匙圈，項目的「允許的程式」記的是憑證 requirement（換版仍符合），但 `partition_id` 只能記 `cdhash:…`：自簽憑證沒有 Team ID。所以有登記機密的使用者每次更新後，macOS 會問一次能不能讀取。程式的處理（沒登記不碰鑰匙圈、先安靜讀取、需要時先顯示說明卡）見 `docs/plan/phase-4.md` §4.9.1「鑰匙圈：先說明，再讓 macOS 詢問」。要完全不問，只能改用 Apple Developer ID。
+
+查看某個項目的分區（只看屬性，不會印出密碼）：
+
+```sh
+security dump-keychain -a ~/Library/Keychains/login.keychain-db | grep -A40 '"svce"<blob>="PasteWarden"' | grep -A2 partition_id
+```
+
 ## 使用者端確認
 
 ```sh

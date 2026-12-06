@@ -367,7 +367,7 @@ hook 只看得到 §4.3 `PASTE_COMBOS` 列的按鍵。右鍵選單、App 的「�
 | `paste_tap.rs` | `pw-hook` 執行緒自己的 `CFRunLoop` 跑 active `CGEventTap`（`kCGHIDEventTap`、只聽 `keyDown`/`keyUp`/`flagsChanged`）。callback 和 Windows 一樣只讀 `PasteGate` | S4 發現 4 |
 | `writer.rs` | `clearContents()` 後只寫純文字；自我寫入快取記 `changeCount` | S4 |
 | `input.rs` | `CGEventSourceSecondsSinceLastEventType(CombinedSessionState, AnyInputEventType)`，不需要任何權限，對應 Windows 的 `GetLastInputInfo` | 自訂 |
-| 儲存 | `~/Library/Application Support/PasteWarden/`；Keychain（`keyring` crate 的 `apple-native`） | §5.1 |
+| 儲存 | `~/Library/Application Support/PasteWarden/`；Keychain（`keyring` crate 的 `apple-native`）。沒登記機密不碰鑰匙圈，讀取前先說明，見下方「鑰匙圈：先說明，再讓 macOS 詢問」 | §5.1 |
 | Native Messaging | manifest 寫到 S9 表格列的使用者層級路徑；IPC 用 Unix socket `~/Library/Application Support/PasteWarden/nmh.sock`，權限 `0600`，連線時用 `getpeereid` 確認是同一個使用者 | S9 |
 
 | 常數 | 值 | 來源 |
@@ -396,6 +396,14 @@ hook 只看得到 §4.3 `PASTE_COMBOS` 列的按鍵。右鍵選單、App 的「�
 - 不需要 Apple 開發者帳號，也沒有公證：Gatekeeper 的「仍要打開」步驟不變。
 - **換憑證會讓所有人再失效一次**，所以私鑰要妥善備份，到期前不要換。
 - 從 ad-hoc 版更新到第一個自簽版時仍要「−」再「+」一次，之後的更新就不用；`ui-desktop-status-no-accessibility-after-update` 的提示保留，應付這一次和換憑證的情況。
+
+**鑰匙圈：先說明，再讓 macOS 詢問**（2026-12-06 補）：使用者實測，換版後一啟動就跳「PasteWarden 想存取鑰匙圈中的密碼」，擔心使用者以為程式要駭入鑰匙圈。查鑰匙圈項目的存取控制：「允許的程式」已是憑證 requirement（換版仍符合），但 `partition_id` 是 `cdhash:…`。自簽憑證沒有 Team ID，macOS 只能用 cdhash 分區，所以**每個新版本都會問一次**；Data Protection keychain 需要 Team ID 和描述檔，沒有 Apple 開發者帳號做不到。處理方式：
+- **沒登記機密就不碰鑰匙圈**：macOS 啟動時只讀 `secrets.json`；沒有項目就不讀也不建金鑰（`PersistError::NotLoaded`），第一次登記時才建立。原本啟動就會建金鑰，所以每個使用者更新後都會被問。
+- **安靜讀取**：有登記機密時，用 `SecKeychainSetUserInteractionAllowed(false)` 讀（`KeyBackend::get_quiet`，`security-framework` 的 `disable_user_interaction`，結束時自動恢復）。macOS 需要詢問時會立即回 `errSecAuthFailed`／`errSecInteractionNotAllowed`，不跳視窗（實測 0.01 秒），對應 `StoreError::KeyNeedsConsent` → `PersistError::NeedsConsent`。讀得到（這一版已按過「永遠允許」）就直接用。比記錄 cdhash 準確：只按「允許」的情況也接得住。
+- **說明卡**：`NeedsConsent` 時登記機密的偵測暫停（其他保護照常），啟動時打開設定頁的「登記的機密」，顯示 `KeychainNotice`：為什麼需要（HMAC 金鑰）、存取範圍（只有自己建立的那一筆 `PasteWarden`／`registered-secrets-hmac-key`）、接下來 macOS 視窗長什麼樣、為什麼更新後又問、要選「永遠允許」。按「繼續」才呼叫 `unlock_keychain`，用一般讀取讓 macOS 詢問。被拒絕或取消時說明卡留著可以重試；金鑰其實不見或損毀時改顯示原本的錯誤和「清除全部」。不想授權的人可以在同一頁清除登記的機密。
+- 登記時需要讀既有金鑰而 macOS 會詢問（例如清除後再登記）也一樣先顯示說明卡，不直接跳視窗。
+- Windows、Linux 不變（啟動時照舊讀取，Linux 靠它判斷 `NoSecretService`）。
+- 實機測試：`crates/platform` 的 `real_keychain_quiet_read_does_not_ask`（ignored，macOS 手動執行）。
 
 **剪貼簿隱私提示（4b 實作時發現）**：AppKit 的 `NSPasteboard.accessBehavior` 註解寫明，程式讀取一般 pasteboard 的**內容**時，系統預設會跳出提示；讀 `changeCount` 和 `types` 不會。S4 在 macOS 27.2 沒遇到，可能是因為從終端機執行，所以正式的 App bundle 很可能每次讀文字都會跳提示，這就是 S4 待決問題 3。處理方式：
 - 讀取前先查 `accessBehavior`。`alwaysDeny` 時 `watch = Unavailable(PasteboardAccessDenied)`；`ask` 時 `watch = Degraded(PasteboardAccessAsk)`，並在第一次執行的導覽請使用者在系統設定把 PasteWarden 設成「永遠允許」。

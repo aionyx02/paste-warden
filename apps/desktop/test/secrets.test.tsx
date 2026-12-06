@@ -106,3 +106,75 @@ describe('register secret form', () => {
     await waitFor(() => expect(screen.getByText('No secrets registered yet.')).toBeInTheDocument());
   });
 });
+
+describe('macOS keychain notice (phase-4.md §4.9.1)', () => {
+  const needed = () => {
+    throw { messageId: 'ui-desktop-keychain-needed' };
+  };
+
+  it('explains why, which item and what macOS will show before anything is read', async () => {
+    handlers.set('list_secrets', needed);
+    renderDesktop(<SecretsManager />);
+    const notice = await screen.findByRole('region', {
+      name: 'Before PasteWarden reads the keychain',
+    });
+    expect(notice).toHaveTextContent('registered-secret detection is paused');
+    expect(notice).toHaveTextContent('name "PasteWarden", account "registered-secrets-hmac-key"');
+    expect(notice).toHaveTextContent("doesn't read your other passwords");
+    expect(notice).toHaveTextContent('Always Allow');
+    expect(notice).toHaveTextContent('asks once after every update');
+    // No form while waiting: registering would need the key.
+    expect(screen.queryByLabelText('Secret to register')).toBeNull();
+    expect(calls('unlock_keychain')).toEqual([]);
+    // The way out without the keychain.
+    expect(
+      screen.getByRole('button', { name: 'Clear all registered secrets' }),
+    ).toBeInTheDocument();
+  });
+
+  it('asks macOS only after Continue, then shows the secrets', async () => {
+    let unlocked = false;
+    handlers.set('list_secrets', () =>
+      unlocked ? [{ id: 'k1', label: 'VPN', length: 20, createdAtMs: 0 }] : needed(),
+    );
+    handlers.set('unlock_keychain', () => {
+      unlocked = true;
+    });
+    renderDesktop(<SecretsManager />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+    expect(calls('unlock_keychain')).toHaveLength(1);
+    expect(await screen.findByText('VPN')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'Before PasteWarden reads the keychain' }),
+    ).toBeNull();
+  });
+
+  it('keeps the notice and says so when macOS refused', async () => {
+    handlers.set('list_secrets', needed);
+    handlers.set('unlock_keychain', () => {
+      throw { messageId: 'store-error-key-platform' };
+    });
+    renderDesktop(<SecretsManager />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("macOS didn't allow it");
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
+  });
+
+  it('turns a registration that needs the key into the notice', async () => {
+    let needsKey = false;
+    handlers.set('list_secrets', () => (needsKey ? needed() : []));
+    handlers.set('register_secret', () => {
+      needsKey = true;
+      throw { messageId: 'ui-desktop-keychain-needed' };
+    });
+    renderDesktop(<SecretsManager />);
+    const { secret, confirm } = inputs();
+    await userEvent.type(secret, SECRET);
+    await userEvent.type(confirm, SECRET);
+    await userEvent.click(screen.getByRole('button', { name: 'Register' }));
+    expect(
+      await screen.findByRole('region', { name: 'Before PasteWarden reads the keychain' }),
+    ).toBeInTheDocument();
+    expectSecretGone();
+  });
+});

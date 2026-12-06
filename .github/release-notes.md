@@ -30,6 +30,7 @@ PasteWarden（剪貼簿守門員）{{VERSION}}。把剪貼簿當成信任邊界�
   2. 到「系統設定」→「隱私權與安全性」，捲到「安全性」，按「強制打開」（約一小時內有效）。
   3. 輸入登入密碼，按「好」。
   4. 攔截貼上需要「輔助使用」權限，App 第一次啟動時會帶你設定。
+  5. 登記過機密的話，更新後 macOS 會問一次能不能讀取鑰匙圈。PasteWarden 會先打開設定頁說明，按「繼續」後輸入登入密碼並選「永遠允許」。它只讀取自己建立的那一筆項目。
 
 完整步驟：https://aionyx02.github.io/paste-warden/docs/user/install/desktop/
 
@@ -49,6 +50,6 @@ PasteWarden {{VERSION}} — guards the clipboard in both directions: blocks Clic
 - **A warning on first install is normal**: PasteWarden has no paid code signature yet, so the system doesn't recognize the publisher. It doesn't mean a virus was found. Full steps: https://aionyx02.github.io/paste-warden/docs/en/user/install/desktop/
 - **Browser blocks the download**: in Chrome, *⋮ → Downloads*, then *⋮* next to the blocked file → *Download dangerous file*; in Edge, *… → Keep → Show more → Keep anyway*.
 - **Windows**: on "Windows protected your PC", choose *More info*, check the file name starts with `PasteWarden_`, then *Run anyway*; answer *Yes* to User Account Control.
-- **macOS**: when Apple can't check the app for malicious software, click *Done* (not *Move to Trash*), open *System Settings → Privacy & Security*, scroll to *Security*, click *Open Anyway* (available for about an hour) and enter your login password. Paste interception needs Accessibility access; the app walks you through it.
+- **macOS**: when Apple can't check the app for malicious software, click *Done* (not *Move to Trash*), open *System Settings → Privacy & Security*, scroll to *Security*, click *Open Anyway* (available for about an hour) and enter your login password. Paste interception needs Accessibility access; the app walks you through it. If you registered secrets, macOS asks once after each update whether PasteWarden may read its keychain item: the app explains first, then press Continue, enter your login password and choose *Always Allow*. It reads only the one item it created.
 - **PasteWarden's install instructions never ask you to paste a command into a terminal.** That request is exactly how ClickFix attacks work.
 - Checksums are in `SHA256SUMS`; every file carries a GitHub build-provenance attestation (`gh attestation verify <file> --repo {{REPO}}`, optional).

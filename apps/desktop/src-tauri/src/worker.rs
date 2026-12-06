@@ -45,9 +45,10 @@ use crate::bridge::{NmhBridge, NmhState};
 use crate::diagnostics::{self as dg, Snapshot};
 use crate::model::{
     AppSettings, CmdResult, CommandError, ConfirmPayload, Line, LocalePref, Notice, RegisteredId,
-    SecretInfo, SettingsPayload, StatusPayload, ThemePref, UiSink,
+    SecretInfo, Section, SettingsPayload, StatusPayload, ThemePref, UiSink,
 };
 use crate::persist::{MAX_REGISTERED_SECRETS, PersistError, Persistence};
+use paste_warden_platform::store::StoreError;
 
 /// The hook swallowed a paste before the change was analyzed: wait this long
 /// for the analysis, then give up without re-sending (fail closed, §4.3).
@@ -133,6 +134,9 @@ pub enum UiCommand {
     /// Deletes every registered secret: the way out when the keyring lost
     /// the key (`store-error-key-missing`) or `secrets.json` is corrupt.
     ForgetSecrets(Reply<CmdResult<()>>),
+    /// macOS keychain notice (phase-4.md §4.9.1): the user read why we need
+    /// the key and pressed continue, so read it now (macOS asks here).
+    UnlockKeychain(Reply<CmdResult<()>>),
     PasteChoice(PasteChoice, Reply<CmdResult<()>>),
     Restore(Reply<CmdResult<()>>),
     /// Removes the hook, then stops the worker (legacy: unhook before exit).
@@ -179,18 +183,31 @@ pub struct Boot {
     /// Legacy (C#) data was deleted at start (Windows, §4.5): ask the user
     /// once to register their secrets again.
     pub legacy_cleaned: bool,
+    /// macOS (phase-4.md §4.9.1): the keyring is read only when needed and
+    /// never in a way that makes macOS ask before the user saw our notice.
+    pub quiet_keychain: bool,
 }
 
 impl Boot {
     /// Loads everything and records `app_version` as the last run's version.
-    pub fn load(persist: &mut dyn Persistence, app_version: &str) -> Boot {
+    /// `quiet_keychain` (macOS, §4.9.1): see [`Boot::quiet_keychain`].
+    pub fn load(persist: &mut dyn Persistence, app_version: &str, quiet_keychain: bool) -> Boot {
         let (mut settings, e1) = persist.load_settings();
         let (paste, e2) = persist.load_paste_guard();
-        let registered = persist.load_registered();
+        let registered = if quiet_keychain {
+            quiet_registered(persist, false)
+        } else {
+            persist.load_registered()
+        };
         let version_changed = settings.last_version.as_deref() != Some(app_version);
         let mut problems: Vec<PersistError> = [e1, e2].into_iter().flatten().collect();
         if let Err(e) = &registered
-            && *e != PersistError::NoSecretService
+            && !matches!(
+                e,
+                PersistError::NoSecretService
+                    | PersistError::NeedsConsent
+                    | PersistError::NotLoaded
+            )
         {
             problems.push(e.clone());
         }
@@ -207,6 +224,7 @@ impl Boot {
             version_changed,
             problems,
             legacy_cleaned: false,
+            quiet_keychain,
         }
     }
 
@@ -221,6 +239,19 @@ impl Boot {
             intercept: self.paste.can_intercept(self.has_registered()),
             version_changed: self.version_changed,
         }
+    }
+}
+
+/// [`Persistence::load_registered_quiet`] as the worker keeps it: nothing
+/// registered and no key needed is [`PersistError::NotLoaded`].
+fn quiet_registered(
+    persist: &mut dyn Persistence,
+    need_key: bool,
+) -> Result<RegisteredSecretStore, PersistError> {
+    match persist.load_registered_quiet(need_key) {
+        Ok(Some(s)) => Ok(s),
+        Ok(None) => Err(PersistError::NotLoaded),
+        Err(e) => Err(e),
     }
 }
 
@@ -258,6 +289,8 @@ pub struct Worker {
     settings: AppSettings,
     paste: PasteGuardSettings,
     registered: Result<RegisteredSecretStore, PersistError>,
+    /// [`Boot::quiet_keychain`].
+    quiet_keychain: bool,
     version_changed: bool,
     engine: Engine,
 
@@ -308,6 +341,7 @@ impl Worker {
             settings: boot.settings,
             paste: boot.paste,
             registered: boot.registered,
+            quiet_keychain: boot.quiet_keychain,
             version_changed: boot.version_changed,
             engine,
             guard: ClipboardGuardState::new(),
@@ -339,6 +373,11 @@ impl Worker {
         w.publish_nmh();
         for p in boot.problems {
             w.notify(problem_notice(&p), now_ms);
+        }
+        // §4.9.1: explain before macOS asks for the keychain. The settings
+        // page shows the notice; nothing is read until the user continues.
+        if matches!(w.registered, Err(PersistError::NeedsConsent)) {
+            w.ui.open_settings(Section::Secrets);
         }
         if boot.legacy_cleaned {
             w.notify(
@@ -1089,6 +1128,7 @@ impl Worker {
             "registered_secrets",
             match &self.registered {
                 Ok(s) => s.entries().len().to_string(),
+                Err(PersistError::NotLoaded) => "0".to_owned(),
                 Err(e) => format!("error:{}", e.message_id()),
             },
         ));
@@ -1461,6 +1501,7 @@ impl Worker {
             }
             UiCommand::ListSecrets(r) => {
                 let res = match &self.registered {
+                    Err(PersistError::NotLoaded) => Ok(Vec::new()),
                     Ok(store) => Ok(store
                         .entries()
                         .iter()
@@ -1481,6 +1522,10 @@ impl Worker {
             }
             UiCommand::ForgetSecrets(r) => {
                 let res = self.forget_secrets(now);
+                let _ = r.send(res);
+            }
+            UiCommand::UnlockKeychain(r) => {
+                let res = self.unlock_keychain(now);
                 let _ = r.send(res);
             }
             UiCommand::PasteChoice(choice, r) => {
@@ -1577,6 +1622,11 @@ impl Worker {
                 Some("label"),
             ));
         }
+        // macOS: the key was not needed until now. Quiet, so a key this build
+        // may not read yet turns into the keychain notice, not a dialog.
+        if matches!(self.registered, Err(PersistError::NotLoaded)) {
+            self.registered = quiet_registered(&mut *self.persist, true);
+        }
         let store = self.registered.as_mut().map_err(|e| e.to_command_error())?;
         if store.entries().len() >= MAX_REGISTERED_SECRETS {
             return Err(CommandError::from_message(
@@ -1602,11 +1652,46 @@ impl Worker {
         self.persist
             .forget_registered()
             .map_err(|e| e.to_command_error())?;
-        self.registered = self.persist.load_registered();
+        self.registered = if self.quiet_keychain {
+            quiet_registered(&mut *self.persist, false)
+        } else {
+            self.persist.load_registered()
+        };
         self.after_policy_change(now);
         match &self.registered {
-            Ok(_) => Ok(()),
+            Ok(_) | Err(PersistError::NotLoaded) => Ok(()),
             Err(e) => Err(e.to_command_error()),
+        }
+    }
+
+    /// The user read the keychain notice and continued (§4.9.1): read the
+    /// key the way that may ask. When macOS refuses (denied, cancelled) the
+    /// notice stays so the user can try again; a key that turned out to be
+    /// missing or corrupt becomes that error (the forget way out).
+    fn unlock_keychain(&mut self, now: u64) -> CmdResult<()> {
+        match &self.registered {
+            Ok(_) => return Ok(()),
+            Err(PersistError::NeedsConsent) => {}
+            Err(e) => return Err(e.to_command_error()),
+        }
+        match self.persist.load_registered() {
+            Ok(store) => {
+                self.registered = Ok(store);
+                self.after_policy_change(now);
+                Ok(())
+            }
+            Err(e) => {
+                if matches!(
+                    e,
+                    PersistError::KeyMissing
+                        | PersistError::Corrupt
+                        | PersistError::Store(StoreError::KeyCorrupt | StoreError::Corrupt { .. })
+                ) {
+                    self.registered = Err(e.clone());
+                    self.after_policy_change(now);
+                }
+                Err(e.to_command_error())
+            }
         }
     }
 

@@ -60,6 +60,8 @@ The macOS app is done but still being checked on real hardware. Please report pr
 
 **Accessibility after an update**: from v0.1.4 on, every version is signed with the same certificate, so macOS keeps the Accessibility grant when you update. Updating from an earlier version still needs one more grant: when PasteWarden asks, remove the old PasteWarden from the Accessibility list (select it, click "−"), then add it again with "+". Just switching it off and on doesn't work.
 
+**Keychain prompt after an update (only if you registered secrets)**: the key for registered secrets lives in the macOS Keychain. PasteWarden has no Apple Developer ID, so macOS treats each new version as a new app and **asks once after every update** whether PasteWarden may access its keychain item. PasteWarden never lets that prompt appear out of nowhere: it first opens Settings and explains why and what it reads (only the one item it created, "PasteWarden", never your other passwords), and macOS asks only after you press Continue. Enter your login password and choose **Always Allow**; this version won't ask again. If you'd rather it didn't, clear your registered secrets on the same page; nothing else is affected. Without registered secrets, PasteWarden never touches the keychain.
+
 ## Linux
 
 :::caution[Preview]
