@@ -308,7 +308,41 @@ fn on_menu<R: Runtime>(app: &AppHandle<R>, id: &str) {
 }
 
 /// Shows (creating on first use) a window declared in `tauri.conf.json`.
+/// Windows that give PasteWarden a Dock icon while they are open (macOS,
+/// phase-4.md §4.11). The confirmation does not: it pops over other apps.
+#[cfg(target_os = "macos")]
+const DOCK_WINDOWS: [&str; 2] = [WINDOW_SETTINGS, WINDOW_ONBOARDING];
+
+/// macOS: a Dock icon (and Cmd-Tab entry) only while a settings or
+/// onboarding window exists; otherwise PasteWarden is a menu bar app. The
+/// other platforms keep their taskbar behavior.
+/// `closing`: a window being destroyed that may still be listed.
+pub fn update_dock<R: Runtime>(app: &AppHandle<R>, closing: Option<&str>) {
+    #[cfg(target_os = "macos")]
+    {
+        let open = DOCK_WINDOWS
+            .iter()
+            .any(|l| Some(*l) != closing && app.get_webview_window(l).is_some());
+        set_dock(app, open);
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, closing);
+}
+
+#[cfg(target_os = "macos")]
+fn set_dock<R: Runtime>(app: &AppHandle<R>, visible: bool) {
+    let _ = app.set_activation_policy(if visible {
+        tauri::ActivationPolicy::Regular
+    } else {
+        tauri::ActivationPolicy::Accessory
+    });
+}
+
 pub fn show_window<R: Runtime>(app: &AppHandle<R>, label: &str) -> Option<WebviewWindow<R>> {
+    #[cfg(target_os = "macos")]
+    if DOCK_WINDOWS.contains(&label) {
+        set_dock(app, true);
+    }
     let w = match app.get_webview_window(label) {
         Some(w) => w,
         None => {

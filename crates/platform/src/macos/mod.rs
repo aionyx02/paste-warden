@@ -21,6 +21,7 @@ pub mod monitor;
 pub mod notify;
 pub mod paste_tap;
 pub mod permissions;
+pub mod version;
 
 pub use clipboard::{ClipError, PasteboardAccess, PasteboardSource};
 pub use monitor::{ClipSink, ClipboardHandle, ClipboardMonitor, MonitorOptions, StartError};

@@ -16,6 +16,8 @@ const COMMANDS: &[&str] = &[
     "remove_secret",
     "forget_secrets",
     "unlock_keychain",
+    "get_autostart",
+    "set_autostart",
     "get_pending_paste",
     "paste_choice",
     "restore",

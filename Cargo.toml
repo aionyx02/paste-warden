@@ -77,6 +77,10 @@ tauri-plugin-notification = "2"
 tauri-plugin-single-instance = "2"
 keyring = "4"
 getrandom = "0.4"
+# Launch at login (phase-4.md §4.11): Windows HKCU Run, macOS SMAppService
+# (13+) or a LaunchAgent, Linux XDG autostart. The same crate
+# tauri-plugin-autostart wraps, without exposing a plugin to the webview.
+auto-launch = "0.6"
 sys-locale = "0.3"
 paste-warden-platform = { path = "crates/platform" }
 # macOS (phase-4.md §4.9.1, S4). objc2 framework crates enable all bindings by

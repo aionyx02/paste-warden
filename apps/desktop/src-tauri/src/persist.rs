@@ -294,6 +294,7 @@ impl<K: KeyBackend + Send> Persistence for StorePersistence<K> {
             engine: paste_warden_core::Settings::default(),
             update_check: s.update_check,
             update_notified: s.update_notified,
+            autostart_default_applied: s.autostart_default_applied,
         };
         (app, e.map(PersistError::from))
     }
@@ -306,6 +307,7 @@ impl<K: KeyBackend + Send> Persistence for StorePersistence<K> {
             last_version: settings.last_version.clone(),
             update_check: settings.update_check,
             update_notified: settings.update_notified.clone(),
+            autostart_default_applied: settings.autostart_default_applied,
         };
         Ok(self.store.save_settings(&s)?)
     }

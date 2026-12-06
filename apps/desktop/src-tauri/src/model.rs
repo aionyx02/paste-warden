@@ -89,6 +89,8 @@ pub struct AppSettings {
     /// App version of the last run (macOS re-authorization after an update,
     /// §4.9.1).
     pub last_version: Option<String>,
+    /// Launch at login was turned on once by default (§4.11).
+    pub autostart_default_applied: bool,
     pub engine: paste_warden_core::Settings,
     /// Check GitHub for a newer release (docs/spec/update-check.md).
     pub update_check: bool,
@@ -106,6 +108,7 @@ impl Default for AppSettings {
             engine: paste_warden_core::Settings::default(),
             update_check: true,
             update_notified: None,
+            autostart_default_applied: false,
         }
     }
 }

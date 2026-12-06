@@ -16,6 +16,7 @@
 //! Detection logic stays in `paste-warden-core` (P7); this crate only reads
 //! and writes OS state and turns it into events.
 
+pub mod autostart;
 pub mod clipboard;
 pub mod gate;
 pub mod host;

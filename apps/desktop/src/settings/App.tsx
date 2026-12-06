@@ -11,6 +11,7 @@ import { Diagnostics } from './Diagnostics';
 import { type PageSection, SideNav, useTrayNavigation } from './Nav';
 import { Allowlist, PasteGuardSwitches } from './PasteGuard';
 import { SecretsManager } from './Secrets';
+import { StartupSettings } from './Startup';
 
 export function App() {
   const t = useT();
@@ -29,6 +30,7 @@ export function App() {
     secrets: t('ui-desktop-section-secrets'),
     scope: t('ui-desktop-section-scope'),
     limits: t('ui-desktop-section-limits', { platform: settings.platform }),
+    startup: t('ui-desktop-section-startup'),
     appearance: t('ui-desktop-section-appearance'),
     diagnostics: t('ui-desktop-section-diagnostics'),
     about: t('ui-desktop-section-about'),
@@ -81,6 +83,13 @@ export function App() {
             </Section>
             <Section id="limits" title={labels.limits}>
               <PlatformLimits platform={settings.platform} />
+            </Section>
+            <Section
+              id="startup"
+              title={labels.startup}
+              description={t('ui-desktop-section-startup-desc')}
+            >
+              <StartupSettings platform={settings.platform} />
             </Section>
             <Section
               id="appearance"

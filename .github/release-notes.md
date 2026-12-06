@@ -14,6 +14,8 @@ PasteWarden（剪貼簿守門員）{{VERSION}}。把剪貼簿當成信任邊界�
 
 只裝擴充功能或只裝桌面版都能完整運作，兩者都裝時會互通。
 
+桌面版預設開機自動啟動，關閉視窗後會在選單列／系統匣繼續執行；可以在設定的「開機與背景執行」關掉自動啟動。
+
 ## 第一次打開
 
 **跳出警告是正常的。** PasteWarden 還沒有付費的程式碼簽章，系統不認識發行者才會警告，不是找到病毒。只需要在第一次安裝時處理一次：
@@ -51,5 +53,6 @@ PasteWarden {{VERSION}} — guards the clipboard in both directions: blocks Clic
 - **Browser blocks the download**: in Chrome, *⋮ → Downloads*, then *⋮* next to the blocked file → *Download dangerous file*; in Edge, *… → Keep → Show more → Keep anyway*.
 - **Windows**: on "Windows protected your PC", choose *More info*, check the file name starts with `PasteWarden_`, then *Run anyway*; answer *Yes* to User Account Control.
 - **macOS**: when Apple can't check the app for malicious software, click *Done* (not *Move to Trash*), open *System Settings → Privacy & Security*, scroll to *Security*, click *Open Anyway* (available for about an hour) and enter your login password. Paste interception needs Accessibility access; the app walks you through it. If you registered secrets, macOS asks once after each update whether PasteWarden may read its keychain item: the app explains first, then press Continue, enter your login password and choose *Always Allow*. It reads only the one item it created.
+- **Runs in the background and starts at login by default**: closing the window keeps it running in the menu bar / system tray; turn off start at login under *Startup and background* in Settings.
 - **PasteWarden's install instructions never ask you to paste a command into a terminal.** That request is exactly how ClickFix attacks work.
 - Checksums are in `SHA256SUMS`; every file carries a GitHub build-provenance attestation (`gh attestation verify <file> --repo {{REPO}}`, optional).
