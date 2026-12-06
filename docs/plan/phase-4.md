@@ -100,6 +100,7 @@ UWP 用 `EnumChildWindows` 找 PID 和 frame host 不同的子視窗，找不到
 | `AUTO_REPEAT_MAX_GAP_MS` | `1_500` | 自訂（見下） |
 | `PENDING_TIMEOUT_MS`、`REGISTERED_MASK`、`MAX_ALLOWED_APPS`、`MAX_APP_NAME_LENGTH` | 引用 `core::policy::paste` | §5.3 |
 | `HOOK_PROBE_FAIL_THRESHOLD` | `2`：連續 2 次探測失敗才顯示「失效」，第 1 次只重裝 hook | 自訂 |
+| 真實按鍵的存活證據（2026-12-06 新增） | callback 每收到一個沒有 `LLKHF_INJECTED` 的按下事件就把 `HookContext` 的計數 +1。探測送出時記下計數，到期時計數有增加就算 hook 存活，不算失敗 | 自訂，理由見 §4.4 |
 | 探測暫停條件 | 前景視窗的 integrity level 高於自己（系統管理員視窗）、工作階段鎖定中（`WTSRegisterSessionNotification` 的 `WTS_SESSION_LOCK`/`UNLOCK`）、secure desktop（UAC 提示） | S3＋自訂，理由見 §4.8 |
 
 `PasteGuardSettings::can_intercept` 為 false 時不裝 hook；結束程式時先拔 hook。
@@ -193,6 +194,8 @@ Ctrl+V 等（pw-hook callback，只讀 atomic）
   ├─ 前景是系統管理員視窗／工作階段鎖定／secure desktop → 這一輪不探測，記為 skipped
   └─ 送出帶標記的 F24
        ├─ 1 s 內 callback 收到（並吞掉）→ 正常，失敗次數歸零
+       ├─ 沒收到，但送出後 callback 收到過真實（非注入）按鍵 → 視為存活，失敗次數歸零，
+       │    照樣重裝 hook（回到鏈的最前面），記一筆 `hook.probe result=alive-by-input`
        └─ 沒收到 → 失敗次數 +1，重裝 hook，30 s 後再探測一次
             └─ 連續 HOOK_PROBE_FAIL_THRESHOLD 次 → ProtectionStatus.intercept = Degraded(HookLost)
                  UI 顯示「貼上保護暫時失效」，系統匣圖示改成警示狀態
@@ -204,6 +207,14 @@ Ctrl+V 等（pw-hook callback，只讀 atomic）
 - 進入 `HookLost`（`Degraded` 或啟動時的 `Unavailable`）時跳**一則**通知（`ui-desktop-toast-hook-lost-*`），同一段失效期間不重複；探測恢復後再失效才會再跳。通知關掉時照 §4.8.5 由 `MissedNotices` 補顯示。
 - 系統匣選單在「結束」旁邊固定有「重新啟動 PasteWarden」。設定頁的狀態卡在任何一項是 `hook-lost` 或 `host-failed` 時顯示「重新啟動 PasteWarden」按鈕。
 - 重新啟動走和「結束」相同的順序：先讓 `pw-work` 停下（移除 hook），再呼叫 Tauri 的 `AppHandle::restart()`。single-instance 的鎖在 `cleanup_before_exit` 裡、啟動新行程之前就釋放，新行程不會被當成第二個實例。
+
+**探測沒到、但真實按鍵有到（2026-12-06 新增）**：使用者回報桌面版在看設定頁、在檔案總管和 Discord 之間複製貼上時，跳出 `degraded(hook-lost)`，重裝 hook 也沒用，過一陣子又自己恢復。調查結果（重現工具是 `crates/platform/tests/windows_probe_soak.rs`，每秒送一次探測，另裝一個觀察用的 hook 記錄注入的標記鍵和真實按鍵）：
+
+- 假設「Discord、AutoHotkey、PowerToys 這類程式後裝的 hook 吞掉 F24 或所有注入按鍵」**不成立**：這些程式都開著、Discord 在前景時，270 次探測全部收到；只有一個 PasteWarden 時，前景是它自己的隱藏視窗也沒有失敗。
+- 唯一能重現的情況：**同時有第二個會吞帶標記 F24 的 hook**（第二個 PasteWarden 行程，或 `windows_paste_hook`／`windows_host` 這些 `#[ignore]` 測試正在跑）。低階 hook 是越晚裝的越先被呼叫，誰先看到帶標記的 F24 就吞掉它，所以另一個永遠收不到。失敗的一方重裝後換到最前面，換對方失敗、重裝，兩邊輪流，和回報的「重裝沒用、偶爾恢復又失敗」相同。這時真實按鍵照樣會經過我們的 callback，貼上攔截其實沒有中斷，只是誤報。
+- 回報當時第二個 hook 從哪裡來，沒有確認（見 §4.10 第 11 項）。
+
+所以把「探測送出後 callback 收到過真實按鍵」也當成存活證據。只有 callback 真的在執行才會讓計數增加，hook 真正遺失時計數不會動，判定和以前完全一樣；而且只算送出**之後**的按鍵，送出前打的字不能遮住之後的遺失。使用者剛好沒打字時，仍照舊算失敗。探測失敗或靠真實按鍵判定存活時，診斷記錄多一筆 `hook.probe` 事件：`result`（`failed`／`alive-by-input`）、前景的執行檔名稱 `fg`（只記名稱，不記視窗標題）、重裝的結果 `reinstall`、這段期間的真實按鍵數 `real_keys`（只有數量）。探測到期後才收到的答覆記 `result=late`，用來分辨「沒到」和「worker 太晚處理」。
 
 為什麼要暫停：送往系統管理員視窗的 `SendInput` 會被 UIPI 擋下，而且**回傳值和 `GetLastError` 都看不出失敗**（Win32 文件寫明）；鎖定畫面和 UAC 的 secure desktop 也一樣。在這些情況下探測一定會失敗，如果不暫停，使用者每次開系統管理員終端機都會看到誤報的「hook 失效」。所以探測失敗只代表 hook 本身出問題；系統管理員視窗的情況由 §4.8 另外告知。
 
@@ -320,7 +331,7 @@ hook 只看得到 §4.3 `PASTE_COMBOS` 列的按鍵。右鍵選單、App 的「�
 
 ### 4.8.4 測試
 
-- 單元測試：探測排程器（時間當參數）在三種暫停條件下記為 skipped、不累計失敗；連續 2 次失敗才變成 `HookLost`；`ElevatedForeground` 的通知每組 `(hwnd, seq)` 最多一次；integrity 查詢失敗時當作已提權。
+- 單元測試：探測排程器（時間當參數）在三種暫停條件下記為 skipped、不累計失敗；連續 2 次失敗才變成 `HookLost`；探測沒到但送出後有真實按鍵時不算失敗、也會清掉 `HookLost`，沒有真實按鍵（或只有送出前的按鍵）時照舊失敗；hook 的 `decide` 只把非注入的按下事件算成真實按鍵；`ElevatedForeground` 的通知每組 `(hwnd, seq)` 最多一次；integrity 查詢失敗時當作已提權。
 - 手動測試清單新增：
   1. 開著系統管理員 Windows Terminal 兩分鐘以上，不會出現「hook 失效」。
   2. 複製一筆假的機密，切到系統管理員終端機，跳出一次通知；再切走、切回來不會重複跳。
@@ -503,3 +514,4 @@ hook 只看得到 §4.3 `PASTE_COMBOS` 列的按鍵。右鍵選單、App 的「�
 8. **Chromium 擴充功能 ID 的私鑰**：manifest 的 `key` 是一次性產生的，私鑰沒有保存。載入未封裝的擴充功能或用 zip 安裝都不需要它；如果之後要自己打包 CRX 並維持同一個 ID，要重新產生 key 並更新 `ALLOWED_CHROMIUM_EXTENSION_IDS`。
 9. **Linux 的最後輸入時間**：沒有不需要權限的 API（X11 要 XScreenSaver extension，Wayland 要 `ext-idle-notify`），目前 `idle_ms` 回傳「不知道」，錢包掉包只套用快速替換的時間窗。
 10. ~~**Windows 解除安裝不會清掉 Native Messaging 註冊**~~ 已解決（2026-11-28）：手動測試 H5 發現解除安裝後四個 key 和 manifest 都還在，改成由安裝程式呼叫 `--unregister-nmh`，見 S9 實測結果那段。另外，NSIS per-user 的預設安裝位置 `%LOCALAPPDATA%\PasteWarden` 和資料夾是同一個；解除安裝不會刪設定（實測三個設定檔不變），但介面上的「刪除應用程式資料」勾選框刪的是 `%LOCALAPPDATA%\org.pastewarden.app`，碰不到我們的資料。資料夾要不要和安裝位置分開，留到 Phase 6 打包時再決定。
+11. **2026-12-06 hook-lost 誤報的第二個 hook 從哪裡來**：§4.4 的調查只在「同時有第二個吞帶標記 F24 的 hook」時重現。回報當時是不是有 hook 測試或另一份 build 在跑，沒有確認。如果之後在只有一個 PasteWarden 的情況下又看到探測失敗，看 `hook.probe` 事件：出現 `alive-by-input` 表示 callback 還活著、另有東西擋住注入的按鍵；出現 `late` 表示答覆有到、但 worker 太晚處理；`failed` 時的 `fg` 是當時前景的程式。
