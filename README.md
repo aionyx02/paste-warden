@@ -15,7 +15,19 @@
 | | 攔下危險指令 | 貼出機密前先確認 |
 |---|---|---|
 | **Chrome 擴充功能** | ![擴充功能攔下網站放進剪貼簿的指令](assets/screenshots/extension-blocked.png) | ![擴充功能在貼上前遮罩身分證與卡號](assets/screenshots/extension-paste.png) |
-| **Windows 桌面版** | ![桌面版設定與保護狀態](assets/screenshots/desktop-settings.png) | ![桌面版在 Ctrl+V 前跳出確認](assets/screenshots/desktop-confirm.png) |
+| **Windows 桌面版** | ![桌面版攔下剪貼簿裡的「貼上執行」指令並清空剪貼簿](assets/screenshots/desktop-quarantine.png) | ![桌面版在 Ctrl+V 前跳出確認](assets/screenshots/desktop-confirm.png) |
+
+<details>
+<summary><b>更多截圖</b></summary>
+
+| | |
+|---|---|
+| **洋蔥視圖**：一層一層剝開混淆，看到最裡面實際會做什麼<br>![擴充功能展開四層解混淆過程](assets/screenshots/extension-onion.png) | **複製內容被竄改**：網站偷改你複製的文字，還藏了看不見的字元<br>![擴充功能提醒網站改了你複製的內容](assets/screenshots/extension-pastejack.png) |
+| **錢包地址被掉包**（桌面版）<br>![桌面版警告錢包地址可能被掉包](assets/screenshots/desktop-wallet.png) | **還原被清除的內容**（桌面版系統匣）<br>![桌面版系統匣選單](assets/screenshots/desktop-tray.png) |
+| **登記自己的機密**（桌面版）<br>![桌面版登記機密的表單](assets/screenshots/desktop-secrets.png) | **最近的攔截紀錄**（擴充功能彈出視窗）<br>![擴充功能彈出視窗與最近的攔截紀錄](assets/screenshots/extension-popup.png) |
+| **深色模式**：跟著系統切換<br>![深色模式的攔截對話框](assets/screenshots/extension-dark.png) | **保護狀態**（桌面版設定）<br>![桌面版設定與保護狀態](assets/screenshots/desktop-settings.png) |
+
+</details>
 
 ## 這些情況，PasteWarden 會出手
 
