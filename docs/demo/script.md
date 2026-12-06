@@ -10,8 +10,8 @@
 |---|---|---|
 | 發表用電腦 | Windows 11，一般權限帳號；關掉通知勿擾模式（不然紅色通知不會跳出） | ☐ |
 | Windows 通知 | 「設定 → 系統 → 通知」：最上面的「通知」開著；清單裡 PasteWarden 開著、「顯示通知橫幅」開著；「請勿打擾」關閉，「自動開啟請勿打擾」的規則全部取消勾選（**特別是「複製顯示器時」**，接投影機時預設會自動開請勿打擾）。PasteWarden 的設定頁沒有黃色的「Windows 關閉了 PasteWarden 的通知」警告 | ☐ |
-| 桌面版 | 從 `v0.1.4` Release 安裝 msi；系統匣狀態是「防護中」 | ☐ |
-| 擴充功能 | **Chrome** 載入 `PasteWarden_0.1.4_chrome-edge.zip`；工具列已釘選；擴充功能設定頁顯示「已連接桌面版，警告由桌面版顯示。」 | ☐ |
+| 桌面版 | 從 [最新版 Release](https://github.com/aionyx02/paste-warden/releases/latest)（標示 Latest）安裝 msi；系統匣狀態是「防護中」 | ☐ |
+| 擴充功能 | **Chrome** 載入同一個 Release 的 `PasteWarden_<版本>_chrome-edge.zip`；工具列已釘選；擴充功能設定頁顯示「已連接桌面版，警告由桌面版顯示。」 | ☐ |
 | 場景 ① 用的瀏覽器 | **Edge，不裝擴充功能**（`edge://extensions` 確認沒有 PasteWarden）。Chrome 的擴充功能會在網頁寫入時就擋掉，桌面版就看不到指令 | ☐ |
 | 靶頁 | 用 **Edge** 打開 <https://paste-warden-demo-target.pages.dev/>，左上角平台選 **Windows**（Chrome 也開一個同樣的分頁，給 1-9 用）。打不開（場地網路擋、被標記）時改用本機：在 repo 根目錄執行 `pnpm --filter demo-fake-captcha serve`，打開 `http://127.0.0.1:4321/` | ☐ |
 | 試玩頁 | 開好分頁：<https://aionyx02.github.io/paste-warden/> | ☐ |
