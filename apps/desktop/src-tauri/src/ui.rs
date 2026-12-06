@@ -291,6 +291,7 @@ fn on_menu<R: Runtime>(app: &AppHandle<R>, id: &str) {
 /// Shows (creating on first use) a window declared in `tauri.conf.json`.
 /// Windows that give PasteWarden a Dock icon while they are open (macOS,
 /// phase-4.md §4.11). The confirmation does not: it pops over other apps.
+#[cfg(target_os = "macos")]
 const DOCK_WINDOWS: [&str; 2] = [WINDOW_SETTINGS, WINDOW_ONBOARDING];
 
 /// macOS: a Dock icon (and Cmd-Tab entry) only while a settings or
