@@ -40,6 +40,7 @@ export default defineConfig({
               items: [{ autogenerate: { directory: 'user/install' } }],
             },
             'user/features',
+            'user/detection',
             'user/limits',
             'user/privacy',
             'user/report',

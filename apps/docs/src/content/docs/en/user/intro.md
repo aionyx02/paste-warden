@@ -20,7 +20,7 @@ PasteWarden treats the clipboard as a trust boundary and guards both directions:
 
 ## How it works
 
-The detection engine is written in Rust and compiled to WebAssembly that runs inside your browser. It peels obfuscation layer by layer (up to 5 layers) and returns one of three verdicts defined in the public [detection spec](../../dev/generated/detection-rules/):
+The detection engine is written in Rust and compiled to WebAssembly that runs inside your browser. It peels obfuscation layer by layer (up to 5 layers) and returns one of three verdicts defined in the public [detection rules](../detection/):
 
 | Verdict | Meaning | What the extension does |
 |---|---|---|
