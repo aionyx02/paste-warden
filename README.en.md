@@ -15,7 +15,21 @@ Install it and you are done. There is nothing to configure and no security knowl
 | | Dangerous command stopped | Confirm before pasting a secret |
 |---|---|---|
 | **Chrome extension** | ![The extension stops a command a website put on the clipboard](assets/screenshots/extension-blocked.png) | ![The extension masks an ID and a card number before pasting](assets/screenshots/extension-paste.png) |
-| **Windows desktop app** | ![Desktop settings and protection status](assets/screenshots/desktop-settings.png) | ![The desktop app asks before Ctrl+V](assets/screenshots/desktop-confirm.png) |
+| **Windows desktop app** | ![The desktop app stops a "paste and run" command and clears the clipboard](assets/screenshots/desktop-quarantine.png) | ![The desktop app asks before Ctrl+V](assets/screenshots/desktop-confirm.png) |
+
+<details>
+<summary><b>More screenshots</b></summary>
+
+| | |
+|---|---|
+| **Onion view**: peels the obfuscation layer by layer to show what the innermost command does<br>![The extension shows four deobfuscation layers](assets/screenshots/extension-onion.png) | **Copied text tampered with**: the site changed what you copied and hid invisible characters in it<br>![The extension warns that the site changed what you copied](assets/screenshots/extension-pastejack.png) |
+| **Wallet address swapped** (desktop app)<br>![The desktop app warns that a wallet address may have been swapped](assets/screenshots/desktop-wallet.png) | **Restore cleared content** (desktop tray menu)<br>![The desktop tray menu](assets/screenshots/desktop-tray.png) |
+| **Register your own secrets** (desktop app)<br>![The desktop form for registering a secret](assets/screenshots/desktop-secrets.png) | **Recent blocks** (extension popup)<br>![The extension popup with recent blocks](assets/screenshots/extension-popup.png) |
+| **Dark mode**: follows the system<br>![The blocked dialog in dark mode](assets/screenshots/extension-dark.png) | **Protection status** (desktop settings)<br>![Desktop settings and protection status](assets/screenshots/desktop-settings.png) |
+
+The screenshots show the Traditional Chinese interface; the app switches to English with your system language.
+
+</details>
 
 ## When PasteWarden steps in
 
