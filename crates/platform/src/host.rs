@@ -185,6 +185,13 @@ pub trait Host: Send + Sync {
     fn check_hook(&self) -> HookCheck;
     /// Reinstalls the hook after a failed probe.
     fn reinstall_hook(&self) -> Result<(), HostError>;
+    /// Running count of real (not injected) key presses the hook callback
+    /// has seen; `None` without a hook or where the platform cannot tell.
+    /// The probe uses it as proof of life when the tagged probe itself is
+    /// swallowed by another hook (docs/plan/phase-4.md §4.4).
+    fn real_key_count(&self) -> Option<u64> {
+        None
+    }
     /// A secure desktop (UAC prompt) is active: probes would fail (§4.4).
     fn secure_desktop_active(&self) -> bool {
         false

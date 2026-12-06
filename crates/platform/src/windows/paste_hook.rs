@@ -33,9 +33,9 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, DispatchMessageW, GA_ROOTOWNER, GetAncestor, GetForegroundWindow, GetMessageW,
-    HC_ACTION, HHOOK, KBDLLHOOKSTRUCT, MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW,
-    SetWindowsHookExW, UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_APP, WM_KEYDOWN, WM_KEYUP,
-    WM_SYSKEYDOWN, WM_SYSKEYUP,
+    HC_ACTION, HHOOK, KBDLLHOOKSTRUCT, LLKHF_INJECTED, MSG, PM_NOREMOVE, PeekMessageW,
+    PostThreadMessageW, SetWindowsHookExW, UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_APP, WM_KEYDOWN,
+    WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP,
 };
 
 use crate::gate::{Decision, NO_KEY, PasteGate};
@@ -117,8 +117,19 @@ pub struct KeyEvent {
     /// `WM_KEYDOWN` / `WM_SYSKEYDOWN` (auto-repeat arrives as more downs).
     pub down: bool,
     pub extra_info: usize,
+    /// `LLKHF_INJECTED`: `SendInput` and friends (ours, remote desktop,
+    /// on-screen keyboards). Never used to decide (S3 finding 3), only for
+    /// [`is_real_press`].
+    pub injected: bool,
     /// `KBDLLHOOKSTRUCT::time`: milliseconds, wraps after 49.7 days.
     pub time: u32,
+}
+
+/// A key press from a real keyboard. Each one that reaches the callback is
+/// proof that the hook is alive even when the tagged probe is swallowed by
+/// another hook ahead of ours (§4.4, 2026-12-06).
+pub fn is_real_press(e: &KeyEvent) -> bool {
+    e.down && !e.injected
 }
 
 /// State the callback reads lazily, only when the decision needs it.
@@ -251,6 +262,9 @@ struct HookContext {
     gate: Arc<PasteGate>,
     events: SyncSender<HookMsg>,
     installed: AtomicBool,
+    /// Real key presses seen by the callback ([`is_real_press`]). Never
+    /// which keys: only how many.
+    real_keys: AtomicU64,
     /// Run time of the slowest callback so far, in nanoseconds.
     max_callback_ns: AtomicU64,
     last_callback_ns: AtomicU64,
@@ -316,8 +330,12 @@ fn on_key(wp: WPARAM, lp: LPARAM) -> bool {
         vk: u16::try_from(k.vkCode).unwrap_or(u16::MAX),
         down,
         extra_info: k.dwExtraInfo,
+        injected: k.flags.0 & LLKHF_INJECTED.0 != 0,
         time: k.time,
     };
+    if is_real_press(&event) {
+        ctx.real_keys.fetch_add(1, Ordering::Relaxed);
+    }
     let verdict = decide(&event, &ctx.gate, &Win32Env);
     let report = match verdict {
         Verdict::Swallow(Swallow::Paste { target, reason }) => {
@@ -379,6 +397,7 @@ impl PasteHook {
             gate,
             events,
             installed: AtomicBool::new(false),
+            real_keys: AtomicU64::new(0),
             max_callback_ns: AtomicU64::new(0),
             last_callback_ns: AtomicU64::new(0),
         });
@@ -431,6 +450,12 @@ impl PasteHook {
     /// Removes the hook but keeps the thread (debug `debug_drop_hook`).
     pub fn remove(&self) -> Result<(), HookStartError> {
         self.call(Command::Remove)
+    }
+
+    /// Real key presses the callback has seen since [`Self::start`] (kept
+    /// across [`Self::reinstall`]).
+    pub fn real_key_count(&self) -> u64 {
+        self.ctx.real_keys.load(Ordering::Relaxed)
     }
 
     pub fn is_installed(&self) -> bool {
@@ -583,6 +608,7 @@ mod tests {
             vk,
             down,
             extra_info: 0,
+            injected: false,
             time: 0,
         }
     }
@@ -847,6 +873,25 @@ mod tests {
         // Another window in front: Enter passes.
         g.set_pending_target(300);
         assert_eq!(decide(&key(VK_ENTER, true), &g, &e), Verdict::Pass);
+    }
+
+    #[test]
+    fn only_real_key_downs_count_as_alive() {
+        let real = key(u16::from(b'A'), true);
+        assert!(is_real_press(&real));
+        assert!(!is_real_press(&key(u16::from(b'A'), false)), "key-up");
+        let injected = KeyEvent {
+            injected: true,
+            ..real
+        };
+        assert!(!is_real_press(&injected), "SendInput, remote desktop");
+        let probe = KeyEvent {
+            vk: PROBE_VK,
+            extra_info: SELF_INPUT_TAG,
+            injected: true,
+            ..real
+        };
+        assert!(!is_real_press(&probe), "our own probe");
     }
 
     #[test]

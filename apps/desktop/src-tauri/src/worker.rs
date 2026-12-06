@@ -34,7 +34,8 @@ use paste_warden_core::{Context, Engine, Level, Message, Platform, Report, Sourc
 use paste_warden_platform::clipboard::{ClipEvent, ClipText};
 use paste_warden_platform::gate::Decision;
 use paste_warden_platform::host::{
-    ForegroundInfo, HookCheck, Host, HostEvent, HostOptions, HostSnapshot, SwallowReason, WindowId,
+    ForegroundInfo, HookCheck, Host, HostError, HostEvent, HostOptions, HostSnapshot,
+    SwallowReason, WindowId,
 };
 use paste_warden_platform::nmh::{Verdict, VerdictAction};
 use paste_warden_platform::probe::{ElevatedToastGate, PauseConditions, ProbeScheduler, ProbeStep};
@@ -538,6 +539,11 @@ impl Worker {
             HostEvent::Foreground(f) => self.on_foreground(f, now),
             HostEvent::PasteSwallowed { target, reason } => self.on_swallowed(target, reason, now),
             HostEvent::ProbeAnswered => {
+                if !self.probe.awaiting() {
+                    // Past the deadline (already judged) or a stray tagged
+                    // key: tells "never arrived" from "the worker was late".
+                    dg::event("hook.probe", &[("result", "late")]);
+                }
                 // `true` = this cleared a HookLost; `refresh_status` shows it.
                 let _ = self.probe.on_answer();
             }
@@ -1293,7 +1299,8 @@ impl Worker {
             session_locked: self.session_locked,
             secure_desktop: self.host.secure_desktop_active(),
         };
-        match self.probe.tick(now, pause) {
+        let input = self.host.real_key_count();
+        match self.probe.tick_with_input(now, pause, input) {
             ProbeStep::Wait | ProbeStep::Skipped => {}
             ProbeStep::Send => match self.host.check_hook() {
                 // The answer arrives as `HostEvent::ProbeAnswered`.
@@ -1307,10 +1314,48 @@ impl Worker {
                 HookCheck::NotApplicable => self.probe.cancel(),
             },
             ProbeStep::Failed { failures, lost } => {
-                crate::diag!("hook probe failed ({failures}, lost={lost}), reinstalling");
-                let _ = self.host.reinstall_hook();
+                let reinstall = self.host.reinstall_hook();
+                crate::diag!(
+                    "hook probe failed ({failures}, lost={lost}), reinstall {}",
+                    reinstall_id(&reinstall)
+                );
+                // By definition no real keys arrived since the probe was
+                // sent; "unknown" when the host cannot count them.
+                let real_keys = if input.is_some() { "0" } else { "unknown" };
+                self.diag_probe(
+                    "failed",
+                    &[
+                        ("failures", &failures.to_string()),
+                        ("lost", bool_id(lost)),
+                        ("real_keys", real_keys),
+                        ("reinstall", &reinstall_id(&reinstall)),
+                    ],
+                );
+            }
+            ProbeStep::AliveByInput { real_keys, cleared } => {
+                // Something ahead of our hook swallowed the probe, but real
+                // keys reached the callback: alive (§4.4). Reinstalling puts
+                // the hook back at the head of the chain.
+                let reinstall = self.host.reinstall_hook();
+                self.diag_probe(
+                    "alive-by-input",
+                    &[
+                        ("real_keys", &real_keys.to_string()),
+                        ("cleared", bool_id(cleared)),
+                        ("reinstall", &reinstall_id(&reinstall)),
+                    ],
+                );
             }
         }
+    }
+
+    /// One `hook.probe` diagnostics event with the foreground executable name
+    /// (never the window title, P3).
+    fn diag_probe(&self, result: &str, fields: &[(&'static str, &str)]) {
+        let fg = self.fg.process.as_deref().unwrap_or("-");
+        let mut all: Vec<(&'static str, &str)> = vec![("result", result), ("fg", fg)];
+        all.extend_from_slice(fields);
+        dg::event("hook.probe", &all);
     }
 
     // -----------------------------------------------------------------------
@@ -1832,6 +1877,13 @@ impl Worker {
 
 // ---------------------------------------------------------------------------
 // Diagnostics ids
+
+fn reinstall_id(r: &Result<(), HostError>) -> String {
+    match r {
+        Ok(()) => "ok".to_owned(),
+        Err(e) => format!("err:{e:?}"),
+    }
+}
 
 fn bool_id(b: bool) -> &'static str {
     if b { "1" } else { "0" }
