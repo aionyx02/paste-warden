@@ -76,11 +76,15 @@ fn each_window_gets_only_its_commands() {
                 assert!(!has("allow-export-diagnostics") && !has("allow-save-diagnostics"));
                 assert!(!has("allow-open-link") && !has("allow-set-update-check"));
             }
-            "onboarding" => assert!(!has("allow-paste-choice") && !has("allow-register-secret")),
+            "onboarding" => {
+                assert!(!has("allow-paste-choice") && !has("allow-register-secret"));
+                assert!(has("allow-request-notification-permission"));
+            }
             _ => {
                 assert!(!has("allow-paste-choice"));
-                assert!(has("allow-forget-secrets"));
+                assert!(has("allow-forget-secrets") && has("allow-unlock-keychain"));
                 assert!(has("allow-quit") && has("allow-restart"));
+                assert!(has("allow-send-test-notification"));
                 assert!(has("allow-export-diagnostics") && has("allow-open-issue-page"));
                 assert!(has("allow-open-link") && has("allow-check-update-now"));
             }

@@ -1,4 +1,5 @@
 import { useT } from '@paste-warden/ui';
+import { useState } from 'react';
 import {
   AREAS,
   type Capability,
@@ -9,6 +10,7 @@ import {
   type Reason,
 } from '../lib/ipc';
 import { Button, cx } from './controls';
+import { useSettings } from './DesktopRoot';
 import { useNotificationState } from './useNotificationState';
 
 const ACCESSIBILITY_REASONS: readonly string[] = [
@@ -116,34 +118,107 @@ function CapabilityRow({ area, cap }: { area: string; cap: Capability }) {
   );
 }
 
+/** Asks macOS for permission; opens the notification settings if there is nothing to ask. */
+export function AllowNotificationsButton() {
+  const t = useT();
+  return (
+    <Button
+      variant="primary"
+      className="mt-2"
+      onClick={() => {
+        ipc
+          .requestNotificationPermission()
+          .then((asked) => (asked ? undefined : ipc.openNotificationSettings()))
+          .catch(() => {});
+      }}
+    >
+      {t('ui-desktop-allow-notifications')}
+    </Button>
+  );
+}
+
+export function OpenNotificationSettingsButton() {
+  const t = useT();
+  return (
+    <Button
+      variant="primary"
+      className="mt-2"
+      onClick={() => {
+        ipc.openNotificationSettings().catch(() => {});
+      }}
+    >
+      {t('ui-desktop-open-notifications')}
+    </Button>
+  );
+}
+
 /**
- * §4.8.5: Windows has our notifications off, so a blocked command would go unnoticed. Says so,
- * with a button to the Windows settings (an administrator's policy cannot be changed from there).
+ * §4.8.5: the OS will not show our notifications, so a blocked command would go unnoticed. Says
+ * so, with a way to fix it: macOS asks for permission first (`not-asked`); a switched-off setting
+ * opens the system settings (an administrator's policy cannot be changed from there).
  */
 export function NotificationNotice({ state }: { state: NotificationState | null }) {
   const t = useT();
+  const { settings } = useSettings();
+  const mac = settings.platform === 'macos';
+  if (state === 'not-asked') {
+    return (
+      <div
+        role="alert"
+        data-notifications={state}
+        className="mb-3 rounded-lg border border-warn-line bg-warn-bg px-3 py-2.5"
+      >
+        <p className="text-sm font-semibold text-warn">{t('ui-desktop-notify-not-asked-title')}</p>
+        <p className="mt-1 text-xs leading-relaxed text-fg">{t('ui-desktop-notify-not-asked')}</p>
+        <AllowNotificationsButton />
+      </div>
+    );
+  }
   if (state !== 'disabled-app' && state !== 'disabled-user' && state !== 'disabled-policy') {
     return null;
   }
+  const suffix = mac ? '-macos' : '';
   return (
     <div
       role="alert"
       data-notifications={state}
       className="mb-3 rounded-lg border border-warn-line bg-warn-bg px-3 py-2.5"
     >
-      <p className="text-sm font-semibold text-warn">{t('ui-desktop-notify-off-title')}</p>
-      <p className="mt-1 text-xs leading-relaxed text-fg">{t(`ui-desktop-notify-${state}`)}</p>
-      {state === 'disabled-policy' ? null : (
-        <Button
-          variant="primary"
-          className="mt-2"
-          onClick={() => {
-            ipc.openNotificationSettings().catch(() => {});
-          }}
-        >
-          {t('ui-desktop-open-notifications')}
-        </Button>
-      )}
+      <p className="text-sm font-semibold text-warn">{t(`ui-desktop-notify-off-title${suffix}`)}</p>
+      <p className="mt-1 text-xs leading-relaxed text-fg">
+        {t(mac ? 'ui-desktop-notify-disabled-app-macos' : `ui-desktop-notify-${state}`)}
+      </p>
+      {state === 'disabled-policy' ? null : <OpenNotificationSettingsButton />}
+    </div>
+  );
+}
+
+/**
+ * §4.8.5: Do Not Disturb, Focus and banner settings cannot be queried, so the user checks for
+ * themselves: send one, and say what to look at if it does not appear (Windows and macOS).
+ */
+export function TestNotification() {
+  const t = useT();
+  const { settings } = useSettings();
+  const [sent, setSent] = useState(false);
+  if (settings.platform !== 'windows' && settings.platform !== 'macos') return null;
+  return (
+    <div className="mt-3" data-test-notification="">
+      <Button
+        onClick={() => {
+          ipc
+            .sendTestNotification()
+            .then(() => setSent(true))
+            .catch(() => {});
+        }}
+      >
+        {t('ui-desktop-test-notification')}
+      </Button>
+      {sent ? (
+        <p role="status" className="mt-2 text-xs leading-relaxed text-fg-muted">
+          {t(`ui-desktop-test-notification-sent-${settings.platform}`)}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -179,6 +254,7 @@ export function StatusCard({ status }: { status: ProtectionStatus | null }) {
         ))}
       </ul>
       {needsRestart(status) ? <RestartButton /> : null}
+      <TestNotification />
     </div>
   );
 }

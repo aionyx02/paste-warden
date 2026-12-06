@@ -1,6 +1,6 @@
 //! Whether the OS will show PasteWarden's notifications (docs/plan/phase-4.md
-//! §4.8.5). Platform-independent, pure logic; the Windows query lives in
-//! `windows::notify`.
+//! §4.8.5). Platform-independent, pure logic; the queries live in
+//! `windows::notify` and `macos::notify`.
 //!
 //! A blocked command is cleared from the clipboard whatever this says, but the
 //! user only learns about it from the notification. Windows can turn an app's
@@ -23,15 +23,20 @@ pub enum NotificationState {
     DisabledByPolicy,
     /// The platform could not be asked (no app id registered, API error).
     Unknown,
+    /// macOS: the user has not been asked yet. The first notification would
+    /// only bring up the system's "allow notifications?" prompt, so the app
+    /// asks up front (onboarding, settings).
+    NotAsked,
 }
 
 /// Every state, for tests and the UI's message table.
-pub const ALL_STATES: [NotificationState; 5] = [
+pub const ALL_STATES: [NotificationState; 6] = [
     NotificationState::Enabled,
     NotificationState::DisabledForApp,
     NotificationState::DisabledForUser,
     NotificationState::DisabledByPolicy,
     NotificationState::Unknown,
+    NotificationState::NotAsked,
 ];
 
 /// How often the desktop app asks again (the user may fix it at any time).
@@ -46,6 +51,7 @@ impl NotificationState {
             NotificationState::DisabledForUser => "disabled-user",
             NotificationState::DisabledByPolicy => "disabled-policy",
             NotificationState::Unknown => "unknown",
+            NotificationState::NotAsked => "not-asked",
         }
     }
 
@@ -58,6 +64,24 @@ impl NotificationState {
                 | NotificationState::DisabledForUser
                 | NotificationState::DisabledByPolicy
         )
+    }
+
+    /// A notification sent now would not be seen: off, or (macOS) not
+    /// allowed yet, where it only triggers the permission prompt. The desktop
+    /// app then shows its text in its own window.
+    pub fn hides_notices(self) -> bool {
+        self.is_disabled() || self == NotificationState::NotAsked
+    }
+
+    /// Maps `UNAuthorizationStatus` (NotDetermined 0, Denied 1, Authorized 2,
+    /// Provisional 3, Ephemeral 4).
+    pub fn from_macos_status(value: isize) -> Self {
+        match value {
+            0 => NotificationState::NotAsked,
+            1 => NotificationState::DisabledForApp,
+            2..=4 => NotificationState::Enabled,
+            _ => NotificationState::Unknown,
+        }
     }
 
     /// Maps WinRT `NotificationSetting` (Enabled 0, DisabledForApplication 1,
@@ -75,17 +99,52 @@ impl NotificationState {
 }
 
 /// Asks the OS. `app_id` is the Windows AppUserModelID the installer puts on
-/// our Start menu shortcut (the Tauri identifier). Other platforms report
-/// [`NotificationState::Unknown`] for now.
+/// our Start menu shortcut (the Tauri identifier); macOS asks for the running
+/// app bundle. Linux reports [`NotificationState::Unknown`].
 pub fn notification_state(app_id: &str) -> NotificationState {
     #[cfg(windows)]
     {
         crate::windows::notify::toast_setting(app_id)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        let _ = app_id;
+        crate::macos::notify::authorization_state()
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = app_id;
         NotificationState::Unknown
+    }
+}
+
+/// Brings up the OS prompt "allow notifications from PasteWarden?" if the
+/// user has not been asked yet (macOS). Returns whether a request was made;
+/// the answer shows up in [`notification_state`].
+pub fn request_permission() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        crate::macos::notify::request_authorization()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        false
+    }
+}
+
+/// Posts a notification through the OS's modern API where the app must not
+/// use another one (macOS: see `macos::notify`). Returns `false` when the
+/// caller should post it itself (other platforms, or macOS outside an app
+/// bundle).
+pub fn post(title: &str, body: &str) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        crate::macos::notify::post(title, body)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (title, body);
+        false
     }
 }
 
@@ -146,5 +205,36 @@ mod tests {
             notification_state("org.pastewarden.app"),
             NotificationState::Unknown
         );
+    }
+
+    #[test]
+    fn macos_statuses_map_to_states() {
+        use NotificationState::*;
+        for (v, want) in [
+            (0, NotAsked),
+            (1, DisabledForApp),
+            (2, Enabled),
+            (3, Enabled),
+            (4, Enabled),
+            (5, Unknown),
+            (-1, Unknown),
+        ] {
+            assert_eq!(NotificationState::from_macos_status(v), want, "{v}");
+        }
+    }
+
+    #[test]
+    fn not_asked_hides_notices_but_is_not_off() {
+        use NotificationState::*;
+        assert!(!NotAsked.is_disabled());
+        assert!(NotAsked.hides_notices());
+        assert!(!Enabled.hides_notices() && !Unknown.hides_notices());
+        for s in ALL_STATES {
+            assert_eq!(s.is_disabled(), s.is_disabled() && s.hides_notices());
+        }
+        let mut ids: Vec<_> = ALL_STATES.iter().map(|s| s.id()).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), ALL_STATES.len());
     }
 }

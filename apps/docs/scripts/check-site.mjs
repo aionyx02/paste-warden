@@ -13,6 +13,7 @@ const pages = [
   'user/install/userscript/',
   'user/install/desktop/',
   'user/features/',
+  'user/detection/',
   'user/privacy/',
   'user/report/',
   'dev/',

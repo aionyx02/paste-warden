@@ -294,7 +294,13 @@ fn setup<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn std::error::Error
     let system_locale = system_locale();
     let (mut persist, store_problem) = open_persistence();
     diag!("store opened");
-    let mut boot = Boot::load(&mut *persist, env!("CARGO_PKG_VERSION"));
+    // §4.9.1: macOS asks once per build of our self-signed app before it
+    // may read the keychain; read quietly and explain first.
+    let mut boot = Boot::load(
+        &mut *persist,
+        env!("CARGO_PKG_VERSION"),
+        cfg!(target_os = "macos"),
+    );
     boot.problems.extend(store_problem);
     diag!("settings loaded");
     // Windows only (`legacy_data_dir` is None elsewhere): delete the C#

@@ -41,3 +41,9 @@ __pycache__/
 # `cargo tauri icon` also writes mobile icons; only the desktop app is built
 /apps/desktop/src-tauri/icons/android/
 /apps/desktop/src-tauri/icons/ios/
+
+# macOS signing material (docs/ops/macos-signing.md): never commit
+*.p12
+*.keychain-db
+key.pem
+p12pass

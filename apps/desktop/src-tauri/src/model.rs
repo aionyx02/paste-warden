@@ -337,6 +337,9 @@ pub trait UiSink: Send {
     fn restore_available(&mut self, available: bool);
     /// A newer release exists (the tray gets "Download version …").
     fn update_available(&mut self, version: &str);
+    /// Shows the settings window at `section` (the macOS keychain notice
+    /// at start, phase-4.md §4.9.1).
+    fn open_settings(&mut self, section: Section);
 }
 
 #[cfg(test)]
