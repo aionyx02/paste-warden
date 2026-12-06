@@ -150,7 +150,7 @@ roadmap 的完成條件是「完整 Demo 腳本能連續成功跑三次」。發
 ## 6.4 Release CI
 
 - **觸發**：推送 `v*` tag。產生 **draft** Release，人工檢查後才發布。
-- **桌面**：沿用 `desktop.yml` 的矩陣（Windows msi／nsis、macOS dmg（ad-hoc）、Linux AppImage／deb），改用 `tauri-action` 上傳到 Release。
+- **桌面**：沿用 `desktop.yml` 的矩陣（Windows msi／nsis、macOS dmg（固定自簽憑證，見 `docs/ops/macos-signing.md`）、Linux AppImage／deb），改用 `tauri-action` 上傳到 Release。
 - **擴充功能**：`apps/extension` 打包 Chrome／Edge zip；`apps/userscript` 的 `.user.js`。
 - **供應鏈**：所有檔案算 `SHA256SUMS` 一起上傳；每個檔案用 `actions/attest-build-provenance` 產生 attestation，下載頁教使用者用 `gh attestation verify` 驗證（圖形介面使用者只看 SHA256）。
 - macOS 的安裝說明照 roadmap §8：只教圖形介面的「強制打開」，**不教 `xattr`**（`check-content.mjs` 已經會檢查）。

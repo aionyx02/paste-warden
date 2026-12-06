@@ -26,25 +26,13 @@ macOS 的「輔助使用」等權限（TCC）認的是程式的 **designated req
 
 ## 產生憑證
 
-在 Mac 上做。`cert.cnf`：
-
-```ini
-[req]
-distinguished_name = dn
-x509_extensions = ext
-prompt = no
-[dn]
-CN = PasteWarden Self-Signed Code Signing
-O = PasteWarden
-[ext]
-basicConstraints = critical,CA:false
-keyUsage = critical,digitalSignature
-extendedKeyUsage = critical,codeSigning
-subjectKeyIdentifier = hash
-```
+在 Mac 上做。設定檔是 `docs/ops/macos-signing-cert.cnf`（沒有機密，進版控）。**CN 不能改**：CI 用這個名稱在 keychain 找簽章身分。
 
 ```sh
-openssl req -x509 -newkey rsa:3072 -nodes -keyout key.pem -out cert.pem -days 3650 -config cert.cnf
+# 在 repo 根目錄執行；私鑰產生在暫存資料夾，不要落在 repo 裡
+CNF=$PWD/docs/ops/macos-signing-cert.cnf
+cd "$(mktemp -d)"
+openssl req -x509 -newkey rsa:3072 -nodes -keyout key.pem -out cert.pem -days 3650 -config "$CNF"
 PW=$(openssl rand -hex 24); printf %s "$PW" > p12pass
 # -legacy：OpenSSL 3 預設的加密格式 macOS 的 security import 讀不了
 openssl pkcs12 -export -legacy -inkey key.pem -in cert.pem \

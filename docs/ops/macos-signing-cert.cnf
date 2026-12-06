@@ -1,0 +1,16 @@
+# OpenSSL config for the PasteWarden macOS self-signed code signing
+# certificate. See docs/ops/macos-signing.md.
+# Contains no secret. Keep CN unchanged when replacing the certificate:
+# CI finds the signing identity in the keychain by this name.
+[req]
+distinguished_name = dn
+x509_extensions = ext
+prompt = no
+[dn]
+CN = PasteWarden Self-Signed Code Signing
+O = PasteWarden
+[ext]
+basicConstraints = critical,CA:false
+keyUsage = critical,digitalSignature
+extendedKeyUsage = critical,codeSigning
+subjectKeyIdentifier = hash
