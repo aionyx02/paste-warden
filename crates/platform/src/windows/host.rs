@@ -260,6 +260,10 @@ impl Host for WindowsHost {
         }
     }
 
+    fn real_key_count(&self) -> Option<u64> {
+        self.slot().hook.as_ref().map(PasteHook::real_key_count)
+    }
+
     fn secure_desktop_active(&self) -> bool {
         session::secure_desktop_active()
     }

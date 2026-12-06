@@ -28,6 +28,8 @@ struct FakeState {
     reinstalls: u32,
     status: ProtectionStatus,
     probe_reply: Option<HookCheck>,
+    /// `Host::real_key_count`; `None` like a host that cannot count.
+    real_keys: Option<u64>,
 }
 
 struct FakeHost {
@@ -120,6 +122,9 @@ impl Host for FakeHost {
     fn reinstall_hook(&self) -> Result<(), HostError> {
         self.st().reinstalls += 1;
         Ok(())
+    }
+    fn real_key_count(&self) -> Option<u64> {
+        self.st().real_keys
     }
 }
 
@@ -557,6 +562,57 @@ fn lose_hook(r: &mut Rig, t: u64) {
     r.at(t + 1_000);
     r.at(t + 31_000);
     r.at(t + 32_000);
+}
+
+/// 2026-12-06 (phase-4.md §4.4): another hook ahead of ours swallows every
+/// probe, but the user keeps typing and the keys reach our callback. No
+/// HookLost, no notice; the hook is still reinstalled each time.
+#[test]
+fn swallowed_probes_with_real_typing_are_not_hook_lost() {
+    let mut r = rig();
+    r.register(FAKE_SECRET).unwrap();
+    r.host.st().real_keys = Some(0);
+    let mut t = 30_000;
+    for round in 1..=4u64 {
+        r.at(t); // probe sent
+        r.host.st().real_keys = Some(round * 5); // typing, probe never answered
+        r.at(t + 1_000);
+        t += 31_000;
+    }
+    assert!(
+        r.ui.r()
+            .statuses
+            .iter()
+            .all(|s| s.intercept.reason() != Some(Reason::HookLost))
+    );
+    assert!(r.ui.r().statuses.last().unwrap().intercept.is_active());
+    assert_eq!(hook_lost_notices(&r), 0);
+    assert_eq!(r.host.st().reinstalls, 4);
+}
+
+/// The hook is really gone: no probe answers and no key reaches the
+/// callback, however much the user typed before. Detected as before.
+#[test]
+fn really_lost_hook_still_detected_with_key_count() {
+    let mut r = rig();
+    r.register(FAKE_SECRET).unwrap();
+    r.host.st().real_keys = Some(1_000);
+    lose_hook(&mut r, 30_000);
+    assert_eq!(
+        r.ui.r().statuses.last().unwrap().intercept,
+        Capability::Degraded(Reason::HookLost)
+    );
+    assert_eq!(hook_lost_notices(&r), 1);
+    // Real keys arrive again (reinstall worked): cleared by the next probe.
+    let sent = r.host.st().checks;
+    let mut t = 32_000;
+    while r.host.st().checks == sent {
+        t += 1_000;
+        r.at(t);
+    }
+    r.host.st().real_keys = Some(1_001);
+    r.at(t + 1_000);
+    assert!(r.ui.r().statuses.last().unwrap().intercept.is_active());
 }
 
 #[test]

@@ -4,7 +4,9 @@
 //!
 //! - [`ProbeScheduler`]: when `pw-work` sends the tagged probe key (Windows
 //!   `VK_F24`), when a missing answer counts as a failure, and when the
-//!   failures become `intercept = Degraded(HookLost)`.
+//!   failures become `intercept = Degraded(HookLost)`. Real key presses that
+//!   reached the hook after the probe was sent also prove it alive (§4.4,
+//!   2026-12-06: another hook that swallows the tagged probe).
 //! - [`ElevatedToastGate`] lets the elevated-window notification
 //!   (`ui-desktop-toast-elevated-unprotected`) fire at most once per
 //!   `(window, clipboard sequence)`.
@@ -57,6 +59,13 @@ pub enum ProbeStep {
     /// (`Host::reinstall_hook`). `lost` is true once the failures reach
     /// [`HOOK_PROBE_FAIL_THRESHOLD`] (the status may have changed).
     Failed { failures: u32, lost: bool },
+    /// The probe was not answered in time, but `real_keys` real (not
+    /// injected) key presses reached the hook callback after it was sent:
+    /// the hook is alive and something ahead of it swallowed the probe.
+    /// Not a failure; the count is reset. `cleared` is true when this clears
+    /// a [`Reason::HookLost`]. The worker still reinstalls the hook, which
+    /// puts it back at the head of the hook chain.
+    AliveByInput { real_keys: u64, cleared: bool },
 }
 
 /// The probe schedule of §4.4. One instance per installed hook.
@@ -65,6 +74,8 @@ pub struct ProbeScheduler {
     next_at: u64,
     /// Deadline of the probe in flight.
     outstanding: Option<u64>,
+    /// The hook's real key count when the probe in flight was sent.
+    input_at_send: Option<u64>,
     failures: u32,
     skipped: u64,
 }
@@ -75,6 +86,7 @@ impl ProbeScheduler {
         ProbeScheduler {
             next_at: now.saturating_add(HOOK_PROBE_INTERVAL_MS),
             outstanding: None,
+            input_at_send: None,
             failures: 0,
             skipped: 0,
         }
@@ -86,20 +98,45 @@ impl ProbeScheduler {
         *self = ProbeScheduler::new(now);
     }
 
-    /// Advances the schedule. Call at [`Self::next_wake`] (calling more
-    /// often is harmless).
+    /// [`Self::tick_with_input`] for a hook that cannot count real key
+    /// presses (no [`ProbeStep::AliveByInput`]).
     pub fn tick(&mut self, now: u64, pause: PauseConditions) -> ProbeStep {
+        self.tick_with_input(now, pause, None)
+    }
+
+    /// Advances the schedule. Call at [`Self::next_wake`] (calling more
+    /// often is harmless). `input` is the hook's running count of real (not
+    /// injected) key presses (`Host::real_key_count`), `None` when unknown.
+    /// Only presses after the probe was sent count, so typing before a hook
+    /// is lost never hides the loss.
+    pub fn tick_with_input(
+        &mut self,
+        now: u64,
+        pause: PauseConditions,
+        input: Option<u64>,
+    ) -> ProbeStep {
         if let Some(deadline) = self.outstanding {
             if now < deadline {
                 return ProbeStep::Wait;
             }
             self.outstanding = None;
+            let at_send = self.input_at_send.take();
             self.next_at = now.saturating_add(HOOK_PROBE_INTERVAL_MS);
             if pause.any() {
                 // The window turned elevated / locked while the probe was in
                 // flight: the missing answer says nothing about the hook.
                 self.skipped = self.skipped.saturating_add(1);
                 return ProbeStep::Skipped;
+            }
+            if let (Some(before), Some(after)) = (at_send, input)
+                && after > before
+            {
+                let cleared = self.is_lost();
+                self.failures = 0;
+                return ProbeStep::AliveByInput {
+                    real_keys: after - before,
+                    cleared,
+                };
             }
             self.failures = self.failures.saturating_add(1);
             return ProbeStep::Failed {
@@ -116,6 +153,7 @@ impl ProbeScheduler {
             return ProbeStep::Skipped;
         }
         self.outstanding = Some(now.saturating_add(HOOK_PROBE_DEADLINE_MS));
+        self.input_at_send = input;
         ProbeStep::Send
     }
 
@@ -123,6 +161,13 @@ impl ProbeScheduler {
     /// sending failed): drop the probe in flight without counting it.
     pub fn cancel(&mut self) {
         self.outstanding = None;
+        self.input_at_send = None;
+    }
+
+    /// A probe is in flight. An answer that arrives while this is false came
+    /// after the deadline (diagnostics: `late`).
+    pub fn awaiting(&self) -> bool {
+        self.outstanding.is_some()
     }
 
     /// The hook saw the probe (`HostEvent::ProbeAnswered`). Returns true when
@@ -132,6 +177,7 @@ impl ProbeScheduler {
         if self.outstanding.take().is_none() {
             return false;
         }
+        self.input_at_send = None;
         let was_lost = self.is_lost();
         self.failures = 0;
         was_lost
@@ -370,6 +416,123 @@ mod tests {
             s.tick(u64::MAX, NONE),
             ProbeStep::Failed { failures: 1, .. }
         ));
+    }
+
+    /// 2026-12-06: another hook ahead of ours swallows the tagged probe, but
+    /// the user's real keys still reach our callback. Not a failure.
+    #[test]
+    fn swallowed_probe_with_real_keys_is_alive() {
+        let mut s = ProbeScheduler::new(0);
+        for _ in 0..5 {
+            let t = s.next_wake();
+            assert_eq!(s.tick_with_input(t, NONE, Some(10)), ProbeStep::Send);
+            // Typing during the deadline; the probe itself never arrives.
+            assert_eq!(
+                s.tick_with_input(t + HOOK_PROBE_DEADLINE_MS, NONE, Some(13)),
+                ProbeStep::AliveByInput {
+                    real_keys: 3,
+                    cleared: false
+                }
+            );
+            assert_eq!(s.failures(), 0);
+            assert_eq!(s.capability(), Capability::Active);
+            // The next round starts from the new count.
+            let t = s.next_wake();
+            assert_eq!(s.tick_with_input(t, NONE, Some(13)), ProbeStep::Send);
+            assert_eq!(
+                s.tick_with_input(t + HOOK_PROBE_DEADLINE_MS, NONE, Some(14)),
+                ProbeStep::AliveByInput {
+                    real_keys: 1,
+                    cleared: false
+                }
+            );
+        }
+    }
+
+    #[test]
+    fn real_keys_clear_hook_lost() {
+        let mut s = ProbeScheduler::new(0);
+        for _ in 0..HOOK_PROBE_FAIL_THRESHOLD {
+            let t = s.next_wake();
+            s.tick_with_input(t, NONE, Some(0));
+            s.tick_with_input(t + HOOK_PROBE_DEADLINE_MS, NONE, Some(0));
+        }
+        assert_eq!(s.capability(), Capability::Degraded(Reason::HookLost));
+        let t = s.next_wake();
+        s.tick_with_input(t, NONE, Some(0));
+        assert_eq!(
+            s.tick_with_input(t + HOOK_PROBE_DEADLINE_MS, NONE, Some(1)),
+            ProbeStep::AliveByInput {
+                real_keys: 1,
+                cleared: true
+            }
+        );
+        assert_eq!(s.capability(), Capability::Active);
+    }
+
+    /// The hook is really gone: its callback never runs, so the count does
+    /// not move. Detection is exactly as without the count.
+    #[test]
+    fn really_lost_hook_is_still_detected() {
+        let mut with = ProbeScheduler::new(0);
+        let mut without = ProbeScheduler::new(0);
+        // Lots of typing *before* the hook went away.
+        let count = Some(500);
+        for round in 1..=4u32 {
+            let t = with.next_wake();
+            assert_eq!(with.tick_with_input(t, NONE, count), ProbeStep::Send);
+            assert_eq!(without.tick(t, NONE), ProbeStep::Send);
+            let expect = ProbeStep::Failed {
+                failures: round,
+                lost: round >= HOOK_PROBE_FAIL_THRESHOLD,
+            };
+            assert_eq!(
+                with.tick_with_input(t + HOOK_PROBE_DEADLINE_MS, NONE, count),
+                expect
+            );
+            assert_eq!(without.tick(t + HOOK_PROBE_DEADLINE_MS, NONE), expect);
+            assert_eq!(with.capability(), without.capability());
+        }
+        assert_eq!(with.capability(), Capability::Degraded(Reason::HookLost));
+    }
+
+    #[test]
+    fn input_evidence_needs_a_count_at_both_ends() {
+        // Count unknown when sent (no hook yet), or a new hook whose count
+        // restarted lower: no evidence, a plain failure.
+        for (at_send, at_deadline) in [(None, Some(5)), (Some(5), None), (Some(9), Some(2))] {
+            let mut s = ProbeScheduler::new(0);
+            let t = s.next_wake();
+            s.tick_with_input(t, NONE, at_send);
+            assert!(
+                matches!(
+                    s.tick_with_input(t + HOOK_PROBE_DEADLINE_MS, NONE, at_deadline),
+                    ProbeStep::Failed { failures: 1, .. }
+                ),
+                "{at_send:?} → {at_deadline:?}"
+            );
+        }
+        // A cancelled probe forgets its baseline.
+        let mut s = ProbeScheduler::new(0);
+        let t = s.next_wake();
+        s.tick_with_input(t, NONE, Some(1));
+        s.cancel();
+        assert!(!s.awaiting());
+        assert_eq!(
+            s.tick_with_input(t + HOOK_PROBE_DEADLINE_MS, NONE, Some(2)),
+            ProbeStep::Wait
+        );
+    }
+
+    #[test]
+    fn late_answer_is_visible() {
+        let mut s = ProbeScheduler::new(0);
+        let t = s.next_wake();
+        s.tick(t, NONE);
+        assert!(s.awaiting());
+        s.tick(t + HOOK_PROBE_DEADLINE_MS, NONE);
+        assert!(!s.awaiting(), "an answer now is late");
+        assert!(!s.on_answer());
     }
 
     #[test]
