@@ -291,6 +291,7 @@ impl<K: KeyBackend + Send> Persistence for StorePersistence<K> {
             theme: theme_from(s.theme),
             onboarding_done: s.onboarding_done,
             last_version: s.last_version,
+            autostart_default_applied: s.autostart_default_applied,
             engine: paste_warden_core::Settings::default(),
         };
         (app, e.map(PersistError::from))
@@ -302,6 +303,7 @@ impl<K: KeyBackend + Send> Persistence for StorePersistence<K> {
             theme: theme_to(settings.theme),
             onboarding_done: settings.onboarding_done,
             last_version: settings.last_version.clone(),
+            autostart_default_applied: settings.autostart_default_applied,
         };
         Ok(self.store.save_settings(&s)?)
     }

@@ -503,3 +503,29 @@ hook 只看得到 §4.3 `PASTE_COMBOS` 列的按鍵。右鍵選單、App 的「�
 8. **Chromium 擴充功能 ID 的私鑰**：manifest 的 `key` 是一次性產生的，私鑰沒有保存。載入未封裝的擴充功能或用 zip 安裝都不需要它；如果之後要自己打包 CRX 並維持同一個 ID，要重新產生 key 並更新 `ALLOWED_CHROMIUM_EXTENSION_IDS`。
 9. **Linux 的最後輸入時間**：沒有不需要權限的 API（X11 要 XScreenSaver extension，Wayland 要 `ext-idle-notify`），目前 `idle_ms` 回傳「不知道」，錢包掉包只套用快速替換的時間窗。
 10. ~~**Windows 解除安裝不會清掉 Native Messaging 註冊**~~ 已解決（2026-11-28）：手動測試 H5 發現解除安裝後四個 key 和 manifest 都還在，改成由安裝程式呼叫 `--unregister-nmh`，見 S9 實測結果那段。另外，NSIS per-user 的預設安裝位置 `%LOCALAPPDATA%\PasteWarden` 和資料夾是同一個；解除安裝不會刪設定（實測三個設定檔不變），但介面上的「刪除應用程式資料」勾選框刪的是 `%LOCALAPPDATA%\org.pastewarden.app`，碰不到我們的資料。資料夾要不要和安裝位置分開，留到 Phase 6 打包時再決定。
+
+## 4.11 背景執行與開機自啟動（2026-12-06 新增）
+
+使用者要求：macOS 按 X 關閉視窗後不出現在 Dock，程式繼續在背景執行並常駐選單列；桌面版預設開機自啟動，可以關閉；佔用要小，長期執行不能有記憶體洩漏。
+
+**關閉視窗**
+- 設定、導覽視窗按 X 會**銷毀**，不是隱藏：隱藏的 WebView 會一直佔著記憶體（macOS 每個 WebView 有自己的 WebContent 行程）。`show_window` 下次再從設定建立，`PendingNavigation` 照舊處理建立前送來的導覽。
+- 確認視窗維持隱藏：攔截貼上時要立刻出現，重建太慢。按 X 一樣等於取消貼上。
+- 最後一個視窗關閉不會結束程式（`RunEvent::ExitRequested` 照舊擋下），只有選單列／系統匣的「結束」會。
+
+**macOS Dock**：沒有設定或導覽視窗時是 `ActivationPolicy::Accessory`（只有選單列圖示，不在 Dock、不在 Cmd-Tab）；打開設定或導覽時切成 `Regular`，關閉後切回。確認視窗不影響 Dock。啟動時先設成 `Accessory`，所以開機自啟動不會出現 Dock 圖示。
+
+**開機自啟動**（`crates/platform/src/autostart.rs`，`auto-launch` crate，不經過 tauri-plugin-autostart，所以 WebView 沒有額外的外掛權限）：
+
+| 平台 | 方式 |
+|---|---|
+| Windows | `HKCU\…\CurrentVersion\Run`（只有目前使用者，不需要系統管理員） |
+| macOS 13 以上 | `SMAppService.mainApp`，出現在「系統設定 → 一般 → 登入項目」的「登入時打開」 |
+| macOS 11–12 | `~/Library/LaunchAgents` 的 LaunchAgent |
+| Linux | `~/.config/autostart` 的 XDG `.desktop` |
+
+- **預設開啟**：release 版第一次啟動時開啟一次，記在 `settings.json` 的 `autostart_default_applied`；之後只由使用者改（設定頁或作業系統）。舊版升級上來的使用者也會開啟一次。debug 版不註冊自己。失敗時不記錄，下次啟動再試。
+- **狀態以作業系統為準**：設定頁「開機與背景執行」的開關每次都向作業系統讀取，使用者在系統設定裡關掉也會反映。指令 `get_autostart`／`set_autostart` 只開給設定視窗。
+- 同一段說明告訴使用者關閉視窗後程式在哪裡、怎麼完全結束（依平台）。
+
+**佔用與長時間執行**：背景時只剩 Rust 行程和確認視窗的 WebView。長時間執行的記憶體在實機量測（大量剪貼簿變動、反覆開關設定視窗），結果記在 PR。

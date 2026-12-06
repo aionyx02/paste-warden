@@ -158,6 +158,9 @@ export const ipc = {
   removeSecret: (id: string) => invoke<void>('remove_secret', { id }),
   forgetSecrets: () => invoke<void>('forget_secrets'),
   /** `null`, or why the registration that waited for the keychain failed. */
+  getAutostart: () => invoke<boolean>('get_autostart'),
+  /** Returns the state the OS reports after the change. */
+  setAutostart: (enabled: boolean) => invoke<boolean>('set_autostart', { enabled }),
   unlockKeychain: () => invoke<CommandError | null>('unlock_keychain'),
   pasteChoice: (choice: PasteChoice) => invoke<void>('paste_choice', { choice }),
   quit: () => invoke<void>('quit'),

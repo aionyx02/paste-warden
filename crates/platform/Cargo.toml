@@ -18,6 +18,8 @@ zeroize.workspace = true
 keyring.workspace = true
 # CSPRNG for the HMAC key (already in Cargo.lock through other crates)
 getrandom.workspace = true
+# autostart.rs: launch at login
+auto-launch.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows.workspace = true

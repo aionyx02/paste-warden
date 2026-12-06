@@ -170,6 +170,16 @@ ui-desktop-limits-linux-3 = GNOME 不允許程式在背景讀剪貼簿，建議�
 ui-desktop-limits-linux-4 = Wayland 下如果拿不到前景視窗，入口警告和允許清單會停用。
 ui-desktop-section-appearance = 外觀與語言
 ui-desktop-section-appearance-desc = 預設跟隨系統，也可以手動指定。
+ui-desktop-section-startup = 開機與背景執行
+ui-desktop-section-startup-desc = PasteWarden 要一直在背景執行才能保護剪貼簿。
+ui-desktop-autostart = 開機時自動啟動
+ui-desktop-autostart-desc = 登入電腦後自動在背景啟動，不會打開視窗。預設開啟。
+# $platform：windows、macos、linux
+ui-desktop-background = { $platform ->
+    [macos] 關閉視窗後，PasteWarden 會繼續在背景保護你：圖示在畫面上方的選單列，Dock 裡不會有圖示。要完全結束，請按選單列圖示，再按「結束」。
+    [windows] 關閉視窗後，PasteWarden 會繼續在背景保護你：圖示在工作列右側的系統匣（可能收在「^」裡）。要完全結束，請對圖示按右鍵，再按「結束」。
+   *[other] 關閉視窗後，PasteWarden 會繼續在背景保護你：圖示在系統匣。要完全結束，請從圖示的選單按「結束」。
+}
 ui-desktop-section-diagnostics = 診斷與回報問題
 ui-desktop-section-diagnostics-desc = 遇到問題時，把診斷資訊附在 GitHub issue 裡，我們比較容易找到原因。
 ui-desktop-diag-privacy = 診斷資訊只有版本、保護狀態、設定和最近的事件代碼（例如「攔截了一次貼上，使用者選了遮罩版」），不含剪貼簿內容、機密、視窗標題或完整網址。只存在記憶體裡，不會自動送出；先看過內容，再自己決定要不要附上。

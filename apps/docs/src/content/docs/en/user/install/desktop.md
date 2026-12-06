@@ -72,3 +72,10 @@ The Linux app is done but still being checked on real hardware. Please report pr
 - **deb** (Debian, Ubuntu and derivatives): double-click the `.deb` and install it with your software center.
 
 Wayland and X11 differ in what can be protected; see [What is protected, and platform limits](../../limits/).
+
+## Running in the background and at login
+
+PasteWarden has to keep running in the background to protect your clipboard:
+
+- **Closing the window doesn't quit it.** On macOS its icon is in the menu bar at the top of the screen (not in the Dock); on Windows and Linux it's in the system tray (on Windows maybe under "^" at the right of the taskbar). To quit completely, choose Quit from the icon's menu.
+- **It starts at login by default**, in the background, without opening a window. To stop that, turn off "Start at login" under "Startup and background" in Settings. On macOS you can also manage it in System Settings → General → Login Items.

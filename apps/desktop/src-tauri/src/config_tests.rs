@@ -78,10 +78,12 @@ fn each_window_gets_only_its_commands() {
             "onboarding" => {
                 assert!(!has("allow-paste-choice") && !has("allow-register-secret"));
                 assert!(has("allow-request-notification-permission"));
+                assert!(!has("allow-set-autostart"));
             }
             _ => {
                 assert!(!has("allow-paste-choice"));
                 assert!(has("allow-forget-secrets") && has("allow-unlock-keychain"));
+                assert!(has("allow-get-autostart") && has("allow-set-autostart"));
                 assert!(has("allow-quit") && has("allow-restart"));
                 assert!(has("allow-send-test-notification"));
                 assert!(has("allow-export-diagnostics") && has("allow-open-issue-page"));

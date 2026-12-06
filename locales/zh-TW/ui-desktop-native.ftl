@@ -118,6 +118,7 @@ store-error-key-needs-consent = 要先經過你同意，PasteWarden 才能讀取
 # macOS 鑰匙圈說明（phase-4.md §4.9.1）：設定頁看到這個 ID 就顯示說明卡
 ui-desktop-keychain-needed = 要先經過你同意，PasteWarden 才能讀取鑰匙圈裡已登記機密的金鑰。請到設定的「登記的機密」看說明。
 ui-desktop-secrets-not-loaded = 還沒有登記任何機密。
+ui-desktop-error-autostart = 無法變更開機自動啟動的設定。
 store-error-random = 系統無法產生隨機金鑰，請再試一次。
 store-error-too-many-secrets = 最多只能登記 { $max } 筆機密。
 store-error-registration = 無法登記這筆機密。

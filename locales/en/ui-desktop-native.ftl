@@ -118,6 +118,7 @@ store-error-key-needs-consent = PasteWarden needs your OK before it reads the ke
 # macOS keychain notice (phase-4.md §4.9.1): the settings page shows the notice for this id
 ui-desktop-keychain-needed = PasteWarden needs your OK before it reads the key for your registered secrets from the keychain. See "Registered secrets" in Settings.
 ui-desktop-secrets-not-loaded = No secrets registered yet.
+ui-desktop-error-autostart = Couldn't change the start-at-login setting.
 store-error-random = The system couldn't create a random key. Please try again.
 store-error-too-many-secrets = You can register at most { $max } secrets.
 store-error-registration = This secret can't be registered.

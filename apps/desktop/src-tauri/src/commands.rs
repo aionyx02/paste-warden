@@ -121,8 +121,9 @@ pub async fn complete_onboarding<R: Runtime>(
     tx: State<'_, WorkerTx>,
 ) -> CmdResult<()> {
     ask(&tx, UiCommand::CompleteOnboarding).await??;
+    // Destroyed, not hidden: it never comes back (§4.11, memory).
     if let Some(w) = app.get_webview_window(WINDOW_ONBOARDING) {
-        let _ = w.hide();
+        let _ = w.destroy();
     }
     // Open the settings next: going straight to the tray left new users
     // thinking there was nothing to set up.
@@ -175,6 +176,20 @@ pub async fn remove_secret(tx: State<'_, WorkerTx>, id: String) -> CmdResult<()>
 #[tauri::command]
 pub async fn forget_secrets(tx: State<'_, WorkerTx>) -> CmdResult<()> {
     ask(&tx, UiCommand::ForgetSecrets).await?
+}
+
+/// Launch at login, as the OS has it now (§4.11).
+#[tauri::command]
+pub async fn get_autostart() -> CmdResult<bool> {
+    paste_warden_platform::autostart::is_enabled().map_err(|e| CommandError::new(e.message_id()))
+}
+
+/// Turns launch at login on or off; returns the state the OS reports after.
+#[tauri::command]
+pub async fn set_autostart(enabled: bool) -> CmdResult<bool> {
+    use paste_warden_platform::autostart;
+    autostart::set_enabled(enabled).map_err(|e| CommandError::new(e.message_id()))?;
+    autostart::is_enabled().map_err(|e| CommandError::new(e.message_id()))
 }
 
 /// macOS keychain notice (phase-4.md §4.9.1): the user read why PasteWarden
@@ -437,6 +452,8 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         remove_secret,
         forget_secrets,
         unlock_keychain,
+        get_autostart,
+        set_autostart,
         get_pending_paste,
         paste_choice,
         restore,
@@ -475,6 +492,8 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         remove_secret,
         forget_secrets,
         unlock_keychain,
+        get_autostart,
+        set_autostart,
         get_pending_paste,
         paste_choice,
         restore,
