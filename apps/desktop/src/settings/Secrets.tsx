@@ -11,7 +11,17 @@ type Field = 'secret' | 'confirm' | 'label';
 const INPUT =
   'w-full rounded-lg border border-line bg-surface-2 px-3 py-1.5 text-sm aria-[invalid=true]:border-quarantine';
 
-export function RegisterSecretForm({ onRegistered }: { onRegistered: () => void }) {
+/** Rust's answer while macOS would ask before PasteWarden may read its key (§4.9.1). */
+const KEYCHAIN_NEEDED = 'ui-desktop-keychain-needed';
+
+export function RegisterSecretForm({
+  onRegistered,
+  onKeychainNeeded,
+}: {
+  onRegistered: () => void;
+  /** Registering needs the key and this build may not read it yet: show the keychain notice. */
+  onKeychainNeeded?: () => void;
+}) {
   const t = useT();
   const id = useId();
   const secretRef = useRef<HTMLInputElement>(null);
@@ -42,6 +52,10 @@ export function RegisterSecretForm({ onRegistered }: { onRegistered: () => void 
       onRegistered();
     } catch (err) {
       const next = toCommandError(err);
+      if (next.messageId === KEYCHAIN_NEEDED && onKeychainNeeded) {
+        onKeychainNeeded();
+        return;
+      }
       setError(next);
       (next.field === 'label' ? labelEl : secretEl).focus();
     } finally {
@@ -129,6 +143,9 @@ export function RegisterSecretForm({ onRegistered }: { onRegistered: () => void 
         ) : null}
       </div>
       <p className="text-xs leading-relaxed text-fg-muted">{t('ui-desktop-secrets-privacy')}</p>
+      <p className="text-xs leading-relaxed text-fg-muted">
+        {t('ui-desktop-secrets-keychain-note')}
+      </p>
     </form>
   );
 }
@@ -225,10 +242,89 @@ function ForgetSecrets({ onForgotten }: { onForgotten: () => void }) {
   );
 }
 
+/**
+ * macOS (phase-4.md §4.9.1): a self-signed app is asked once per build before it may read its
+ * keychain item. Rust reads quietly and, when macOS would ask, waits here: why the key is needed,
+ * exactly which item, and what the macOS window will look like. Only Continue makes macOS ask.
+ */
+export function KeychainNotice({
+  pending,
+  onUnlocked,
+  onFailed,
+}: {
+  /** A registration waits for this (Rust keeps the secret, zeroized; nothing to type again). */
+  pending: boolean;
+  /** Unlocked; `registerError` is why the waiting registration failed, if it did. */
+  onUnlocked: (registerError: CommandError | null) => void;
+  onFailed: () => void;
+}) {
+  const t = useT();
+  const id = useId();
+  const [busy, setBusy] = useState(false);
+  const [denied, setDenied] = useState(false);
+  const parts = [
+    ['ui-desktop-keychain-why-title', 'ui-desktop-keychain-why'],
+    ['ui-desktop-keychain-scope-title', 'ui-desktop-keychain-scope'],
+    ['ui-desktop-keychain-prompt-title', 'ui-desktop-keychain-prompt'],
+    ['ui-desktop-keychain-update-title', 'ui-desktop-keychain-update'],
+  ] as const;
+  return (
+    <section
+      aria-labelledby={`${id}-title`}
+      className="grid gap-3 rounded-lg border border-warn-line bg-warn-bg p-4"
+    >
+      <h3 id={`${id}-title`} className="text-sm font-semibold">
+        {t('ui-desktop-keychain-title')}
+      </h3>
+      <p className="text-sm">{t('ui-desktop-keychain-paused')}</p>
+      {pending ? <p className="text-sm">{t('ui-desktop-keychain-pending')}</p> : null}
+      <dl className="grid gap-2">
+        {parts.map(([title, body]) => (
+          <div key={title}>
+            <dt className="text-xs font-semibold">{t(title)}</dt>
+            <dd className="text-xs leading-relaxed text-fg-muted">{t(body)}</dd>
+          </div>
+        ))}
+      </dl>
+      {denied ? (
+        <p role="alert" className="text-xs text-quarantine">
+          {t('ui-desktop-keychain-denied')}
+        </p>
+      ) : null}
+      <div>
+        <Button
+          variant="primary"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            ipc
+              .unlockKeychain()
+              .then((registerError) => {
+                setDenied(false);
+                onUnlocked(registerError ? toCommandError(registerError) : null);
+              })
+              .catch(() => {
+                setDenied(true);
+                // A key that turned out missing or corrupt is a different state: reload it.
+                onFailed();
+              })
+              .finally(() => setBusy(false));
+          }}
+        >
+          {t('ui-desktop-keychain-continue')}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 export function SecretsManager() {
   const t = useT();
   const [secrets, setSecrets] = useState<RegisteredSecret[] | null>(null);
   const [loadError, setLoadError] = useState<CommandError | null>(null);
+  // A registration submitted while the keychain needed consent, and how it ended.
+  const [pending, setPending] = useState(false);
+  const [pendingOutcome, setPendingOutcome] = useState<'done' | CommandError | null>(null);
 
   const refresh = useCallback(() => {
     ipc
@@ -242,9 +338,55 @@ export function SecretsManager() {
 
   useEffect(refresh, [refresh]);
 
+  if (loadError?.messageId === KEYCHAIN_NEEDED) {
+    return (
+      <div id="secrets-list" className="grid scroll-mt-6 gap-5">
+        <KeychainNotice
+          pending={pending}
+          onUnlocked={(registerError) => {
+            if (pending) setPendingOutcome(registerError ?? 'done');
+            setPending(false);
+            refresh();
+          }}
+          onFailed={refresh}
+        />
+        <div className="grid gap-2">
+          <p className="text-xs leading-relaxed text-fg-muted">
+            {t('ui-desktop-keychain-forget-hint')}
+          </p>
+          <ForgetSecrets
+            onForgotten={() => {
+              setPending(false);
+              refresh();
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="grid gap-5">
-      <RegisterSecretForm onRegistered={refresh} />
+      {pendingOutcome === 'done' ? (
+        <p role="status" className="text-sm text-allow">
+          {t('ui-desktop-keychain-pending-done')}
+        </p>
+      ) : pendingOutcome ? (
+        <p role="alert" className="text-sm text-quarantine">
+          {t(pendingOutcome.messageId, pendingOutcome.args)}
+        </p>
+      ) : null}
+      <RegisterSecretForm
+        onRegistered={() => {
+          setPendingOutcome(null);
+          refresh();
+        }}
+        onKeychainNeeded={() => {
+          setPending(true);
+          setPendingOutcome(null);
+          refresh();
+        }}
+      />
       <div id="secrets-list" className="scroll-mt-6">
         <h3 className="text-sm font-semibold">{t('ui-desktop-secrets-list')}</h3>
         {loadError ? (

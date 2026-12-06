@@ -86,6 +86,23 @@ objc2-app-kit = "0.3"
 objc2-core-foundation = "0.3"
 objc2-core-graphics = "0.3"
 objc2-application-services = "0.3"
+# Keychain reads without the prompt (phase-4.md §4.9.1). Already in Cargo.lock
+# through keyring's apple-native store; same major so its errors downcast.
+security-framework = { version = "3", default-features = false }
+# Notifications and their permission (phase-4.md §4.8.5). Default features
+# pull in CoreLocation; only what posting and the permission need.
+objc2-user-notifications = { version = "0.3", default-features = false, features = [
+    "std",
+    "block2",
+    "UNUserNotificationCenter",
+    "UNNotificationSettings",
+    "UNNotification",
+    "UNNotificationContent",
+    "UNNotificationRequest",
+    "UNNotificationSound",
+    "UNNotificationTrigger",
+] }
+block2 = "0.6"
 # Linux (phase-4.md §4.9.2, S5). Pure-Rust protocol clients: no libwayland /
 # libxcb at build or run time.
 x11rb = { version = "0.14", default-features = false, features = ["xfixes", "res"] }

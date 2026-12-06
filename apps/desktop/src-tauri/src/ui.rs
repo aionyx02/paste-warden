@@ -425,20 +425,25 @@ impl<R: Runtime> UiSink for TauriUi<R> {
 
     fn notify(&mut self, notice: &Notice) {
         let (title, body) = render_notice(self.loc(), notice);
-        let _ = self
-            .app
-            .notification()
-            .builder()
-            .title(title.clone())
-            .body(body.clone())
-            .show();
+        // macOS: the plugin's legacy API is rejected once the modern one was
+        // used for the permission, so the platform posts it (§4.8.5).
+        if !paste_warden_platform::notify::post(&title, &body) {
+            let _ = self
+                .app
+                .notification()
+                .builder()
+                .title(title.clone())
+                .body(body.clone())
+                .show();
+        }
         // §4.8.5: Windows drops the toast without an error when our
-        // notifications are off. Show its text in our own window instead,
-        // so the user sees what happened.
+        // notifications are off, and macOS only asks for permission the
+        // first time. Show its text in our own window instead, so the user
+        // sees what happened.
         if self
             .app
             .try_state::<NotifyWatch>()
-            .is_some_and(|w| w.get().is_disabled())
+            .is_some_and(|w| w.get().hides_notices())
         {
             let missed = MissedNotice {
                 title,
@@ -495,6 +500,10 @@ impl<R: Runtime> UiSink for TauriUi<R> {
             self.restore = available;
             self.refresh_tray();
         }
+    }
+
+    fn open_settings(&mut self, section: Section) {
+        open_settings(&self.app, Some(section));
     }
 }
 

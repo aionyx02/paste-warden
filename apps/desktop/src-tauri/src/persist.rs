@@ -31,6 +31,15 @@ pub enum PersistError {
     /// The keyring lost the HMAC key while `secrets.json` has entries. The
     /// way out is the `forget_secrets` command (then register again).
     KeyMissing,
+    /// macOS (phase-4.md §4.9.1): `secrets.json` has entries, but this build
+    /// may only read the key after macOS asks the user. Registered secrets
+    /// wait until the user has read our notice and pressed continue
+    /// (`UiCommand::UnlockKeychain`). Not a problem to report at start.
+    NeedsConsent,
+    /// macOS: nothing registered, so the keyring was not touched at start;
+    /// the key is read or created by the first registration. Not an error
+    /// the user sees (`list_secrets` is an empty list).
+    NotLoaded,
     /// Anything else the platform store reported (message id + arguments).
     Store(StoreError),
 }
@@ -41,6 +50,8 @@ impl From<StoreError> for PersistError {
             PersistError::NoSecretService
         } else if e == StoreError::KeyMissing {
             PersistError::KeyMissing
+        } else if e == StoreError::KeyNeedsConsent {
+            PersistError::NeedsConsent
         } else {
             PersistError::Store(e)
         }
@@ -57,6 +68,9 @@ impl PersistError {
             // Shared with the status reason (frontend `ui-desktop-status-*`).
             PersistError::NoSecretService => "ui-desktop-status-no-secret-service",
             PersistError::KeyMissing => StoreError::KeyMissing.message_id(),
+            // The settings page shows the keychain notice for this id.
+            PersistError::NeedsConsent => "ui-desktop-keychain-needed",
+            PersistError::NotLoaded => "ui-desktop-secrets-not-loaded",
             PersistError::Store(e) => e.message_id(),
         }
     }
@@ -87,6 +101,14 @@ pub trait Persistence: Send {
     /// first time is the implementation's job; a key that exists but cannot be
     /// read is an error.
     fn load_registered(&mut self) -> Result<RegisteredSecretStore, PersistError>;
+    /// The macOS way to load (phase-4.md §4.9.1): never lets the OS ask.
+    /// `Ok(None)`: nothing registered and `need_key` false, so the keyring
+    /// was not touched. [`PersistError::NeedsConsent`]: the key is there but
+    /// macOS would ask first.
+    fn load_registered_quiet(
+        &mut self,
+        need_key: bool,
+    ) -> Result<Option<RegisteredSecretStore>, PersistError>;
     fn save_registered(&mut self, entries: &[RegisteredSecret]) -> Result<(), PersistError>;
     /// Deletes every registered secret (the key stays, or is created on the
     /// next [`Self::load_registered`]): the way out of
@@ -104,6 +126,15 @@ pub struct MemoryPersistence {
     pub fail_saves: bool,
     /// `load_registered` fails with this (tests).
     pub registered_error: Option<PersistError>,
+    /// `load_registered_quiet` reads the key only after the user agreed
+    /// (tests of the macOS keychain notice): `NeedsConsent` while this is
+    /// set and the key is needed.
+    pub needs_consent: bool,
+    /// How often the key was read or created (tests: start must not).
+    pub key_reads: usize,
+    /// `registered_error` is returned once, then cleared (tests: the user
+    /// refuses macOS once, then allows).
+    pub registered_error_once: bool,
 }
 
 impl MemoryPersistence {
@@ -116,6 +147,9 @@ impl MemoryPersistence {
             registered: Vec::new(),
             fail_saves: false,
             registered_error: None,
+            needs_consent: false,
+            key_reads: 0,
+            registered_error_once: false,
         }
     }
 
@@ -151,10 +185,30 @@ impl Persistence for MemoryPersistence {
 
     fn load_registered(&mut self) -> Result<RegisteredSecretStore, PersistError> {
         if let Some(e) = &self.registered_error {
-            return Err(e.clone());
+            let e = e.clone();
+            if self.registered_error_once {
+                self.registered_error = None;
+                // Asked once: from now on macOS lets this build read.
+                self.needs_consent = false;
+            }
+            return Err(e);
         }
+        self.key_reads += 1;
         RegisteredSecretStore::with_entries(&self.key[..], self.registered.clone())
             .map_err(|_| PersistError::KeyUnavailable)
+    }
+
+    fn load_registered_quiet(
+        &mut self,
+        need_key: bool,
+    ) -> Result<Option<RegisteredSecretStore>, PersistError> {
+        if self.registered.is_empty() && !need_key {
+            return Ok(None);
+        }
+        if self.needs_consent {
+            return Err(PersistError::NeedsConsent);
+        }
+        self.load_registered().map(Some)
     }
 
     fn save_registered(&mut self, entries: &[RegisteredSecret]) -> Result<(), PersistError> {
@@ -263,6 +317,13 @@ impl<K: KeyBackend + Send> Persistence for StorePersistence<K> {
 
     fn load_registered(&mut self) -> Result<RegisteredSecretStore, PersistError> {
         Ok(self.store.load_secrets()?)
+    }
+
+    fn load_registered_quiet(
+        &mut self,
+        need_key: bool,
+    ) -> Result<Option<RegisteredSecretStore>, PersistError> {
+        Ok(self.store.load_secrets_quiet(need_key)?)
     }
 
     fn save_registered(&mut self, entries: &[RegisteredSecret]) -> Result<(), PersistError> {

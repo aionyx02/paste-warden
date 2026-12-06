@@ -52,6 +52,7 @@ export const NOTIFICATION_STATES = [
   'disabled-user',
   'disabled-policy',
   'unknown',
+  'not-asked',
 ] as const;
 export type NotificationState = (typeof NOTIFICATION_STATES)[number];
 
@@ -142,6 +143,8 @@ export const ipc = {
   openAccessibilitySettings: () => invoke<void>('open_accessibility_settings'),
   getNotificationState: () => invoke<string>('get_notification_state'),
   openNotificationSettings: () => invoke<void>('open_notification_settings'),
+  requestNotificationPermission: () => invoke<boolean>('request_notification_permission'),
+  sendTestNotification: () => invoke<boolean>('send_test_notification'),
   takeNavigation: () => invoke<string | null>('take_navigation'),
   getMissedNotice: () => invoke<MissedNotice | null>('get_missed_notice'),
   dismissMissedNotice: () => invoke<void>('dismiss_missed_notice'),
@@ -154,6 +157,8 @@ export const ipc = {
   listSecrets: () => invoke<RegisteredSecret[]>('list_secrets'),
   removeSecret: (id: string) => invoke<void>('remove_secret', { id }),
   forgetSecrets: () => invoke<void>('forget_secrets'),
+  /** `null`, or why the registration that waited for the keychain failed. */
+  unlockKeychain: () => invoke<CommandError | null>('unlock_keychain'),
   pasteChoice: (choice: PasteChoice) => invoke<void>('paste_choice', { choice }),
   quit: () => invoke<void>('quit'),
   restart: () => invoke<void>('restart'),

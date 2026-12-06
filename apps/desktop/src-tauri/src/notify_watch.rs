@@ -1,5 +1,10 @@
-//! Watches whether Windows shows our notifications (docs/plan/phase-4.md
-//! §4.8.5).
+//! Watches whether Windows and macOS show our notifications
+//! (docs/plan/phase-4.md §4.8.5).
+//!
+//! macOS has no permission until the user answers its prompt, which it only
+//! shows when the first notification is posted: the first blocked command
+//! would go unseen. The onboarding and the settings page ask up front
+//! ([`request_permission`]), and until then notices go to our own window.
 //!
 //! Windows can have an app's notifications off (new installs on some
 //! machines, school or company policy): toasts then vanish without an error,
@@ -11,7 +16,9 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use paste_warden_platform::notify::{NOTIFICATION_POLL_MS, NotificationState, notification_state};
+use paste_warden_platform::notify::{
+    NOTIFICATION_POLL_MS, NotificationState, notification_state, request_permission as os_request,
+};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Runtime};
 
@@ -87,9 +94,35 @@ impl NotifyWatch {
     }
 }
 
-/// Starts `pw-notify` (Windows only: elsewhere the state stays `Enabled`).
+/// After asking for permission, how often and how long to look for the
+/// user's answer (the regular poll is every [`NOTIFICATION_POLL_MS`]).
+pub const PERMISSION_ANSWER_POLL_MS: u64 = 500;
+pub const PERMISSION_ANSWER_WAIT_MS: u64 = 120_000;
+
+/// Whether this platform reports the state (elsewhere it stays `Enabled`).
+pub const WATCHED: bool = cfg!(any(windows, target_os = "macos"));
+
+/// Asks the OS once and tells the windows if the state changed.
+fn poll_once<R: Runtime>(
+    app: &AppHandle<R>,
+    watch: &NotifyWatch,
+    app_id: &str,
+) -> NotificationState {
+    let next = notification_state(app_id);
+    let change = watch.update(next);
+    if change.changed {
+        diag!("notifications: {}", next.id());
+        let _ = app.emit(EVENT_NOTIFICATIONS, next.id());
+    }
+    if change.became_disabled {
+        crate::ui::open_settings(app, None);
+    }
+    next
+}
+
+/// Starts `pw-notify` (Windows and macOS).
 pub fn start<R: Runtime>(app: &AppHandle<R>, watch: NotifyWatch, app_id: &'static str) {
-    if !cfg!(windows) {
+    if !WATCHED {
         return;
     }
     let app = app.clone();
@@ -97,21 +130,39 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, watch: NotifyWatch, app_id: &'stati
         .name("pw-notify".into())
         .spawn(move || {
             loop {
-                let next = notification_state(app_id);
-                let change = watch.update(next);
-                if change.changed {
-                    diag!("notifications: {}", next.id());
-                    let _ = app.emit(EVENT_NOTIFICATIONS, next.id());
-                }
-                if change.became_disabled {
-                    crate::ui::open_settings(&app, None);
-                }
+                poll_once(&app, &watch, app_id);
                 std::thread::sleep(Duration::from_millis(NOTIFICATION_POLL_MS));
             }
         });
     if spawned.is_err() {
         diag!("notification watcher not started");
     }
+}
+
+/// Brings up the OS permission prompt (macOS, if not answered yet), then
+/// follows the answer closely so the windows update as soon as the user
+/// clicks. Returns whether a prompt could be requested.
+pub fn request_permission<R: Runtime>(
+    app: &AppHandle<R>,
+    watch: NotifyWatch,
+    app_id: &'static str,
+) -> bool {
+    if !os_request() {
+        return false;
+    }
+    let app = app.clone();
+    let _ = std::thread::Builder::new()
+        .name("pw-notify-ask".into())
+        .spawn(move || {
+            let polls = PERMISSION_ANSWER_WAIT_MS / PERMISSION_ANSWER_POLL_MS;
+            for _ in 0..polls {
+                std::thread::sleep(Duration::from_millis(PERMISSION_ANSWER_POLL_MS));
+                if poll_once(&app, &watch, app_id) != NotificationState::NotAsked {
+                    break;
+                }
+            }
+        });
+    true
 }
 
 #[cfg(test)]
@@ -132,6 +183,16 @@ mod tests {
         assert!(!transition(DisabledForApp, DisabledForApp).became_disabled);
         assert!(!transition(DisabledForApp, DisabledForUser).became_disabled);
         assert!(transition(DisabledForApp, DisabledForUser).changed);
+    }
+
+    #[test]
+    fn not_asked_never_opens_the_window_by_itself() {
+        // The onboarding and the status card ask; no window pops up at start.
+        assert!(!transition(Enabled, NotAsked).became_disabled);
+        assert!(transition(Enabled, NotAsked).changed);
+        // Answering "Don't Allow" is turning them off.
+        assert!(transition(NotAsked, DisabledForApp).became_disabled);
+        assert!(!transition(NotAsked, Enabled).became_disabled);
     }
 
     #[test]
