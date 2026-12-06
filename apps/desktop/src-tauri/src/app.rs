@@ -338,6 +338,10 @@ fn setup<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn std::error::Error
     app.manage(notify_watch.clone());
     app.manage(crate::notify_watch::MissedNotices::default());
     crate::notify_watch::start(app, notify_watch, BUNDLE_ID);
+    // docs/spec/update-check.md: the thread asks only while the setting is on.
+    let update_watch = crate::update_watch::UpdateWatch::new(boot.settings.update_check);
+    app.manage(update_watch.clone());
+    crate::update_watch::start(app, update_watch);
 
     // §4.4: warnings the extension leaves to us go through the worker, so
     // throttling and missed-notice capture apply as for our own.

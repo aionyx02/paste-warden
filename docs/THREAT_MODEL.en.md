@@ -56,6 +56,7 @@
 | T16 | The channel between the extension and the desktop app is impersonated | Spoofing | Native Messaging accepts only known extension IDs; messages never contain secrets in clear | 4 |
 | T19 | A page stacks a top-layer element (popover, `pointer-events:none`) over the blocking dialog and draws fake buttons to trick the user into pressing "Allow once" or "Paste original" (clickjacking) | Elevation | On Chromium these two buttons accept a mouse click only when IntersectionObserver v2 reports them as not covered; browsers without it accept only the keyboard (Tab, then Space) and show a hint. The userscript also offers "release what was just blocked" in the manager menu: the menu is browser UI, so a page can neither cover nor click it; it releases only the last item the dialog showed, within 1 minute, and the original text stays in memory only (v0.1.2). Blocking flows a page can trigger without a user gesture are rate-limited per tab (records and relays to the desktop app 10 per minute, dialogs 3 per 10 seconds) (2026-12-03 security review) | 3 |
 | T20 | The userscript meets a strict CSP set on purpose by the page (`script-src 'self'`, no nonce) and the MAIN-world hook fails to inject; or, with delayed injection, the page hears the channel name first and forges replies | Evasion / Spoofing | When MAIN gets two replies it takes the stricter one (block wins), so a forged allow cannot override a real block. **Known gap**: when the CSP makes injection fail entirely, the userscript cannot intercept `navigator.clipboard.writeText`; `@inject-into page` in Violentmonkey / Tampermonkey is more reliable, and the extension is not affected. The desktop app and run-entry warnings are the second line of defense | 3 ⚠️ |
+| T21 | The update check is abused: a forged GitHub answer (MITM, DNS) leads the user to a malicious installer, or the request is used to track users | Spoofing / Info disclosure | Fixed URL over HTTPS only, no redirects, no proxy environment variables, 10 s timeout, 256 KiB body cap; `tag_name` must be semver and the release page and download URLs must sit under `github.com/aionyx02/paste-warden/releases/…/<tag>/`, otherwise there is no update; the app never downloads or runs a file, it only opens the URL in the browser, and the page can only pass a link id to `open_link(id)`. The request carries only the version, no cookie or identifier; it can be turned off, and then no request is made (tested); the CLI checks only when run by hand ([spec](https://github.com/aionyx02/paste-warden/blob/dev/docs/spec/update-check.md)) | All |
 
 ## 4. Out of scope
 
@@ -78,7 +79,7 @@ Stated plainly so users don't get a false sense of security:
 - **P3 Never retain clipboard content**, **P4 notifications never show a full secret**.
 - **Rules are data**: a fix doesn't need an engine change, and rules can be reviewed and signed.
 - **Guardrails live in code**: permissions, privacy and LLM limits are enforced by the program, not by prompts.
-- **Secure by default**: strict mode, AI features off, zero telemetry.
+- **Secure by default**: strict mode, AI features off, zero telemetry. The only default network request is the update check (see T21), and it can be turned off.
 
 ## 6. To verify (update after the Phase 0 spikes)
 

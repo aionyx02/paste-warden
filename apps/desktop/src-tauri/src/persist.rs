@@ -291,8 +291,10 @@ impl<K: KeyBackend + Send> Persistence for StorePersistence<K> {
             theme: theme_from(s.theme),
             onboarding_done: s.onboarding_done,
             last_version: s.last_version,
-            autostart_default_applied: s.autostart_default_applied,
             engine: paste_warden_core::Settings::default(),
+            update_check: s.update_check,
+            update_notified: s.update_notified,
+            autostart_default_applied: s.autostart_default_applied,
         };
         (app, e.map(PersistError::from))
     }
@@ -303,6 +305,8 @@ impl<K: KeyBackend + Send> Persistence for StorePersistence<K> {
             theme: theme_to(settings.theme),
             onboarding_done: settings.onboarding_done,
             last_version: settings.last_version.clone(),
+            update_check: settings.update_check,
+            update_notified: settings.update_notified.clone(),
             autostart_default_applied: settings.autostart_default_applied,
         };
         Ok(self.store.save_settings(&s)?)
@@ -363,6 +367,8 @@ mod tests {
             theme: ThemePref::Dark,
             onboarding_done: true,
             last_version: Some("1.2.3".into()),
+            update_check: false,
+            update_notified: Some("1.3.0".into()),
             ..Default::default()
         };
         p.save_settings(&next).unwrap();

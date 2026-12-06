@@ -1,47 +1,17 @@
 import { LocaleSwitcher, ShieldMark, ThemeSwitcher, useT } from '@paste-warden/ui';
-import { getVersion } from '@tauri-apps/api/app';
-import { useEffect, useState } from 'react';
-import { ipc } from '../lib/ipc';
-import { Button, Section } from '../ui/controls';
+import { useEffect } from 'react';
+import { Section } from '../ui/controls';
 import { useSettings } from '../ui/DesktopRoot';
 import { MissedNoticeBanner } from '../ui/MissedNotice';
 import { PlatformLimits, ScopeTable } from '../ui/ScopeTable';
 import { StatusCard } from '../ui/StatusCard';
 import { useProtectionStatus } from '../ui/useProtectionStatus';
+import { About } from './About';
 import { Diagnostics } from './Diagnostics';
 import { type PageSection, SideNav, useTrayNavigation } from './Nav';
 import { Allowlist, PasteGuardSwitches } from './PasteGuard';
 import { SecretsManager } from './Secrets';
 import { StartupSettings } from './Startup';
-
-function About() {
-  const t = useT();
-  const [version, setVersion] = useState<string | null>(null);
-  useEffect(() => {
-    getVersion()
-      .then(setVersion)
-      .catch(() => {});
-  }, []);
-  return (
-    <div className="grid gap-3 text-sm">
-      <p>
-        {t('ui-desktop-about-version', { version: version ?? '—' })}
-        <br />
-        <span className="text-fg-muted">{t('ui-desktop-about-privacy')}</span>
-      </p>
-      <div>
-        <Button
-          variant="danger"
-          onClick={() => {
-            ipc.quit().catch(() => {});
-          }}
-        >
-          {t('ui-desktop-quit')}
-        </Button>
-      </div>
-    </div>
-  );
-}
 
 export function App() {
   const t = useT();

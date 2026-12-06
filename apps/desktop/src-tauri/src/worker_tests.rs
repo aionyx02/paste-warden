@@ -131,6 +131,7 @@ struct Recorded {
     confirms: Vec<ConfirmPayload>,
     closes: u32,
     restore_available: Vec<bool>,
+    updates: Vec<String>,
     opened: Vec<Section>,
 }
 
@@ -171,6 +172,9 @@ impl UiSink for FakeUi {
     }
     fn restore_available(&mut self, a: bool) {
         self.r().restore_available.push(a);
+    }
+    fn update_available(&mut self, v: &str) {
+        self.r().updates.push(v.to_owned());
     }
     fn open_settings(&mut self, section: Section) {
         self.r().opened.push(section);
@@ -1010,6 +1014,43 @@ fn diagnostics_export_has_events_but_no_content() {
         assert!(!text.contains(leak), "{leak:?} leaked into\n{text}");
     }
 }
+
+#[test]
+fn a_new_version_is_announced_once_and_offered_in_the_tray() {
+    let mut r = rig();
+    r.cmd(|reply| UiCommand::SetUpdateCheck(false, reply))
+        .unwrap();
+    assert!(!r.ui.r().settings.last().unwrap().update_check);
+    r.w.handle(
+        WorkerMsg::Ui(UiCommand::UpdateFound {
+            version: "9.0.0".into(),
+        }),
+        0,
+    );
+    assert_eq!(r.ui.titles(), vec!["ui-desktop-toast-update-title"]);
+    assert_eq!(r.ui.r().updates, vec!["9.0.0"]);
+    // The next daily check, or a restart (persisted): no second notification.
+    r.at(UPDATE_RENOTIFY_TEST_GAP_MS);
+    r.w.handle(
+        WorkerMsg::Ui(UiCommand::UpdateFound {
+            version: "9.0.0".into(),
+        }),
+        UPDATE_RENOTIFY_TEST_GAP_MS,
+    );
+    assert_eq!(r.ui.titles().len(), 1);
+    assert_eq!(r.ui.r().updates.len(), 2, "the tray still offers it");
+    // A newer one is announced again.
+    r.w.handle(
+        WorkerMsg::Ui(UiCommand::UpdateFound {
+            version: "9.1.0".into(),
+        }),
+        UPDATE_RENOTIFY_TEST_GAP_MS * 2,
+    );
+    assert_eq!(r.ui.titles().len(), 2);
+}
+
+/// Far enough apart that the notification throttle (§2.1) does not merge them.
+const UPDATE_RENOTIFY_TEST_GAP_MS: u64 = 10 * 60 * 1000;
 
 // ---------------------------------------------------------------------------
 // macOS keychain notice (phase-4.md §4.9.1)

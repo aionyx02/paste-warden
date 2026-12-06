@@ -22,6 +22,7 @@ paste-warden-i18n.workspace = true
 paste-warden-report = { workspace = true, features = ["schema"] }
 # Tier 2 (phase-5.md §5.6); the HTTP client only exists in this crate's tree.
 paste-warden-llm = { path = "../llm", features = ["net"] }
+paste-warden-update = { workspace = true, features = ["net"] }
 anyhow.workspace = true
 clap.workspace = true
 rmcp.workspace = true

@@ -32,6 +32,10 @@
     "allow-save-diagnostics",
     "allow-clear-diagnostics",
     "allow-open-issue-page",
+    "allow-set-update-check",
+    "allow-get-update-status",
+    "allow-check-update-now",
+    "allow-open-link",
     "allow-debug-drop-hook",
     "allow-debug-restore-hook"
   ]

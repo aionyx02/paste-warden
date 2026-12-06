@@ -194,11 +194,27 @@ ui-desktop-diag-copied = 已複製，可以貼到 GitHub issue 的「診斷資�
 ui-desktop-diag-saved = 已存到 { $path }
 ui-desktop-diag-cleared = 已清除事件紀錄和崩潰紀錄。
 ui-desktop-diag-opened = 已在瀏覽器開啟回報表單。
+ui-desktop-update-none = 沒有可以下載的新版本。
 ui-desktop-diag-save-failed = 無法儲存診斷資訊。
 ui-desktop-diag-open-failed = 無法開啟瀏覽器，請自行前往 github.com/aionyx02/paste-warden/issues。
 ui-desktop-section-about = 關於
 ui-desktop-about-version = PasteWarden 剪貼簿守門員 { $version }
 ui-desktop-about-privacy = 不收集使用資料、不自動回報錯誤，也不會把剪貼簿內容送到網路上。
+ui-desktop-about-tagline = 把剪貼簿當成信任邊界：擋下假驗證指令、隱藏字元和地址掉包，也防止機密被貼出去。
+ui-desktop-about-repo = GitHub 專案
+ui-desktop-about-site = 文件與線上試玩
+ui-desktop-update-auto = 自動檢查新版本
+ui-desktop-update-auto-desc = 每天向 GitHub 查一次有沒有新版，只送出版本號，不送任何剪貼簿內容或個人資料。關掉後完全不連網。
+ui-desktop-update-check-now = 立即檢查
+ui-desktop-update-checking = 正在檢查…
+ui-desktop-update-latest = 已經是最新版。
+ui-desktop-update-failed = 現在無法連上 GitHub，稍後會再試。
+ui-desktop-update-last-checked = 上次檢查：{ $time }
+ui-desktop-update-available = 有新版本 { $latest }（目前是 { $current }）
+ui-desktop-update-how = 按下載後用瀏覽器下載安裝檔，執行它就會覆蓋舊版，設定和登記的機密都會保留。
+ui-desktop-update-download = 下載 { $version }
+ui-desktop-update-open-page = 打開下載頁
+ui-desktop-update-notes = 更新內容
 
 ## 機密種類（確認框）
 ui-desktop-kind-national-id = 身分證字號

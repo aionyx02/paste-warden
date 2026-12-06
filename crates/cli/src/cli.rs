@@ -81,6 +81,13 @@ pub enum Command {
     },
     /// Evaluate a JSONL file of {"id", "text"} lines; prints one JSON result per
     /// line and a final {"summary": …} line.
+    /// Check GitHub for a newer release (the only time the CLI asks: it never
+    /// checks by itself). Exit code: 0 up to date, 10 update available, 3 error.
+    UpdateCheck {
+        /// Print JSON: {current, latest, update_available, release_url, download_url}.
+        #[arg(long)]
+        json: bool,
+    },
     Bench {
         file: PathBuf,
         #[arg(long, value_delimiter = ',')]
@@ -284,6 +291,22 @@ pub fn run(cli: Cli) -> u8 {
             }
             out(&lines.join("\n"));
             0
+        }
+        Command::UpdateCheck { json } => {
+            let current = env!("CARGO_PKG_VERSION");
+            let target = paste_warden_update::current_desktop_target()
+                .unwrap_or(paste_warden_update::Target::LinuxDeb);
+            match paste_warden_update::net::fetch_latest(current, target) {
+                Ok(outcome) => {
+                    let (text, code) = crate::update::render(current, &outcome, json, &l10n);
+                    out(&text);
+                    code
+                }
+                Err(e) => {
+                    err(&crate::update::render_error(e, &l10n));
+                    EXIT_ERROR
+                }
+            }
         }
         Command::Llm {
             command: LlmCommand::Check { llm_config },

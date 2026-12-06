@@ -194,11 +194,27 @@ ui-desktop-diag-copied = Copied. Paste it into the "Diagnostics" field of the Gi
 ui-desktop-diag-saved = Saved to { $path }
 ui-desktop-diag-cleared = Event history and crash records cleared.
 ui-desktop-diag-opened = The bug report form is open in your browser.
+ui-desktop-update-none = There is no new version to download.
 ui-desktop-diag-save-failed = Couldn't save the diagnostics.
 ui-desktop-diag-open-failed = Couldn't open the browser. Go to github.com/aionyx02/paste-warden/issues.
 ui-desktop-section-about = About
 ui-desktop-about-version = PasteWarden { $version }
 ui-desktop-about-privacy = No usage data, no automatic crash reports, and clipboard content never goes online.
+ui-desktop-about-tagline = Treats the clipboard as a trust boundary: blocks fake verification commands, hidden characters and swapped addresses, and keeps secrets from being pasted out.
+ui-desktop-about-repo = GitHub project
+ui-desktop-about-site = Docs and live demo
+ui-desktop-update-auto = Check for new versions automatically
+ui-desktop-update-auto-desc = Asks GitHub once a day whether there is a new version. Only the version number is sent, never clipboard content or personal data. Turned off, nothing goes online.
+ui-desktop-update-check-now = Check now
+ui-desktop-update-checking = Checking…
+ui-desktop-update-latest = You have the latest version.
+ui-desktop-update-failed = Couldn't reach GitHub. It will try again later.
+ui-desktop-update-last-checked = Last checked: { $time }
+ui-desktop-update-available = Version { $latest } is available (you have { $current })
+ui-desktop-update-how = Download opens the installer in your browser. Run it to replace the old version; your settings and registered secrets are kept.
+ui-desktop-update-download = Download { $version }
+ui-desktop-update-open-page = Open the download page
+ui-desktop-update-notes = What's new
 
 ## Secret kinds (confirmation)
 ui-desktop-kind-national-id = National ID number

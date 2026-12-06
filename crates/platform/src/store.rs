@@ -299,16 +299,36 @@ impl Theme {
 }
 
 /// App settings (`settings.json`). Holds no secret and no clipboard content.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
     pub locale: Locale,
     pub theme: Theme,
     pub onboarding_done: bool,
     /// App version that last ran (for "what's new" / re-grant prompts).
     pub last_version: Option<String>,
+    /// Check GitHub for a newer release (docs/spec/update-check.md). On by
+    /// default; off means no request at all.
+    pub update_check: bool,
+    /// The newest version the user was already notified about (one
+    /// notification per version).
+    pub update_notified: Option<String>,
     /// Launch at login was turned on once by default (phase-4.md §4.11).
     /// After that only the user changes it (settings page or the OS).
     pub autostart_default_applied: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            locale: Locale::default(),
+            theme: Theme::default(),
+            onboarding_done: false,
+            last_version: None,
+            update_check: true,
+            update_notified: None,
+            autostart_default_applied: false,
+        }
+    }
 }
 
 impl Settings {
@@ -347,22 +367,33 @@ impl Settings {
                 None => err = err.or(corrupt(Some("onboarding_done"))),
             }
         }
-        if let Some(v) = obj.get("autostart_default_applied") {
-            match v.as_bool() {
-                Some(b) => s.autostart_default_applied = b,
-                None => err = err.or(corrupt(Some("autostart_default_applied"))),
-            }
-        }
-        match obj.get("last_version") {
-            None | Some(Value::Null) => {}
+        let version = |field: &'static str, err: &mut Option<StoreError>| match obj.get(field) {
+            None | Some(Value::Null) => None,
             Some(Value::String(v))
                 if !v.is_empty()
                     && v.chars().count() <= LAST_VERSION_MAX_CHARS
                     && !v.chars().any(char::is_control) =>
             {
-                s.last_version = Some(v.clone());
+                Some(v.clone())
             }
-            Some(_) => err = err.or(corrupt(Some("last_version"))),
+            Some(_) => {
+                *err = err.take().or(corrupt(Some(field)));
+                None
+            }
+        };
+        s.last_version = version("last_version", &mut err);
+        if let Some(v) = obj.get("update_check") {
+            match v.as_bool() {
+                Some(b) => s.update_check = b,
+                None => err = err.or(corrupt(Some("update_check"))),
+            }
+        }
+        s.update_notified = version("update_notified", &mut err);
+        if let Some(v) = obj.get("autostart_default_applied") {
+            match v.as_bool() {
+                Some(b) => s.autostart_default_applied = b,
+                None => err = err.or(corrupt(Some("autostart_default_applied"))),
+            }
         }
         (s, err)
     }
@@ -1054,6 +1085,8 @@ mod tests {
             theme: Theme::Dark,
             onboarding_done: true,
             last_version: Some("0.4.0".into()),
+            update_check: false,
+            update_notified: Some("0.5.0".into()),
             autostart_default_applied: true,
         };
         s.save_settings(&v).unwrap();
@@ -1063,6 +1096,25 @@ mod tests {
         // No temp file is left behind.
         let names: Vec<_> = fs::read_dir(s.dir()).unwrap().collect();
         assert_eq!(names.len(), 1);
+    }
+
+    #[test]
+    fn update_check_is_on_unless_turned_off() {
+        // Older settings files have no field: the check is on.
+        let (v, e) = Settings::from_json(r#"{"onboarding_done":true}"#);
+        assert!(v.update_check && e.is_none());
+        let (v, e) = Settings::from_json(r#"{"update_check":false,"update_notified":"0.2.0"}"#);
+        assert!(!v.update_check && e.is_none());
+        assert_eq!(v.update_notified.as_deref(), Some("0.2.0"));
+        let (v, e) = Settings::from_json(r#"{"update_check":"no"}"#);
+        assert!(v.update_check, "an invalid value takes the default");
+        assert_eq!(
+            e,
+            Some(StoreError::Corrupt {
+                file: StoreFile::Settings,
+                field: Some("update_check")
+            })
+        );
     }
 
     #[test]

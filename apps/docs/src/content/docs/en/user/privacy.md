@@ -12,6 +12,7 @@ PasteWarden handles the most sensitive things on your clipboard, so these rules 
 - **Secrets are always masked.** Any secret shown on screen or in history is masked. Secrets you register yourself are stored only as HMAC-SHA256 hashes.
 - **History is a summary.** The popup's "recent blocks" keeps the domain, time, kind and masked string only.
 - **No telemetry by default.** No usage statistics, no automatic crash reports. When you [report a bug](../report/), you export the diagnostics yourself and review them before attaching; they hold event codes only, never clipboard content.
+- **Only "check for new versions" goes online by default.** Once a day it asks GitHub for the latest version number. It sends only the app's version, never clipboard content, identifiers or personal data; GitHub sees what it sees when you open its website (IP address and time). A new version is only announced, never downloaded or installed for you. Turn it off under About in the settings and nothing goes online. The CLI never checks by itself, only when you run `paste-warden update-check`. Everything else that goes online must be turned on by you.
 - **AI features are off by default.** [LLM explanations](../../dev/llm/) must be turned on and configured by you. When personal data or keys are detected, the program refuses to send the content to a cloud model. AI can only raise a risk level, never lower the local engine's verdict.
 
 ## Extension permissions

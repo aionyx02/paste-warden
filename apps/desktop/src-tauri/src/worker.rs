@@ -146,6 +146,12 @@ pub enum UiCommand {
     Shutdown(Reply<()>),
     /// The browser extension left this warning to the desktop (§4.4).
     BrowserVerdict(Verdict),
+    /// "Check for new versions automatically" (docs/spec/update-check.md).
+    SetUpdateCheck(bool, Reply<CmdResult<()>>),
+    /// `pw-update` found a newer release.
+    UpdateFound {
+        version: String,
+    },
     /// "Send a test notification" on the settings page: `true` when sent,
     /// `false` when the last one was less than
     /// [`TEST_NOTIFICATION_MIN_INTERVAL_MS`] ago.
@@ -1187,6 +1193,10 @@ impl Worker {
             ),
             ("packs", dg::list(&e.packs)),
             ("system_locale", self.cfg.system_locale.to_owned()),
+            (
+                "update_check",
+                bool_id(self.settings.update_check).to_owned(),
+            ),
         ];
         Snapshot {
             status: st,
@@ -1305,6 +1315,29 @@ impl Worker {
 
     // -----------------------------------------------------------------------
     // Notifications
+
+    /// The tray offers the download; the user hears about each version once,
+    /// even across restarts.
+    fn update_found(&mut self, version: String, now: u64) {
+        self.ui.update_available(&version);
+        if self.settings.update_notified.as_deref() == Some(version.as_str()) {
+            return;
+        }
+        dg::event("update.found", &[("version", &version)]);
+        let mut next = self.settings.clone();
+        next.update_notified = Some(version.clone());
+        let _ = self.save_settings(next);
+        self.notify(
+            Notice {
+                level: NotificationLevel::Warning,
+                title: Line::Msg(
+                    Message::new("ui-desktop-toast-update-title").arg("version", version),
+                ),
+                body: vec![Line::Msg(Message::new("ui-desktop-toast-update-body"))],
+            },
+            now,
+        );
+    }
 
     /// Sent straight to the UI, outside the throttle: the user asked for it
     /// and wants to see it now. Like any notification, it goes to our own
@@ -1568,6 +1601,12 @@ impl Worker {
             UiCommand::DiagSnapshot(r) => {
                 let _ = r.send(self.diag_snapshot());
             }
+            UiCommand::SetUpdateCheck(on, r) => {
+                let mut next = self.settings.clone();
+                next.update_check = on;
+                let _ = r.send(self.save_settings(next));
+            }
+            UiCommand::UpdateFound { version } => self.update_found(version, now),
             UiCommand::BrowserVerdict(v) => {
                 dg::event(
                     "browser.verdict",

@@ -56,6 +56,7 @@
 | T16 | 擴充功能和桌面程式的互通管道被冒用 | Spoofing | Native Messaging 只接受已知的 extension ID；訊息不含機密原文 | 4 |
 | T19 | 網頁在攔截對話框上方疊一層 top-layer 元素（popover，`pointer-events:none`），畫假按鈕騙使用者按下「允許一次」或「貼上原文」（點擊劫持） | Elevation | 這兩顆按鈕在 Chromium 只有 IntersectionObserver v2 回報「沒被遮住」時才接受滑鼠點擊；不支援的瀏覽器只接受鍵盤（Tab 再按空白鍵），並顯示提示。userscript 另外在管理器選單提供「放行剛剛攔下的內容」：選單是瀏覽器介面，網頁蓋不住也按不到；只能放行對話框顯示過的最後一筆、1 分鐘內有效，原文只留在記憶體（v0.1.2）。網頁不需使用者手勢就能觸發的攔截流程依分頁限速（紀錄和轉送給桌面版每分鐘 10 次，對話框每 10 秒 3 次）（2026-12-03 安全檢查） | 3 |
 | T20 | userscript 遇到網頁刻意設定的嚴格 CSP（`script-src 'self'`、沒有 nonce），MAIN world 的 hook 注入失敗；或延遲注入時，網頁先聽到頻道名稱並偽造回覆 | Evasion / Spoofing | MAIN 端收到兩個回覆時取較嚴格的（block 優先），偽造的 allow 蓋不掉真正的 block。**已知缺口**：CSP 讓注入完全失敗時，userscript 攔不到 `navigator.clipboard.writeText`；Violentmonkey／Tampermonkey 的 `@inject-into page` 較可靠，擴充功能不受影響。桌面版和執行入口警告是第二道防線 | 3 ⚠️ |
+| T21 | 「檢查新版本」被冒用：假的 GitHub 回應（中間人、DNS）引導使用者下載惡意安裝檔，或藉這個請求追蹤使用者 | Spoofing / Info disclosure | 網址寫死、只走 HTTPS，不跟隨轉址、不用 proxy 環境變數，逾時 10 秒、回應上限 256 KiB；`tag_name` 必須是 semver，更新說明和下載網址必須在 `github.com/aionyx02/paste-warden/releases/…/<tag>/` 底下，不符就當作沒有新版；程式不下載、不執行任何檔案，只用瀏覽器打開網址，前端只能傳連結代號 `open_link(id)`。請求只帶版本號，不帶 cookie 或識別碼；可以關閉，關閉時不發出請求（有測試）；CLI 只在手動執行時查（[規格](https://github.com/aionyx02/paste-warden/blob/dev/docs/spec/update-check.md)） | 全部 |
 
 ## 4. 不在防護範圍內
 
@@ -78,7 +79,7 @@
 - **P3 不留存剪貼簿內容**、**P4 通知不顯示完整機密**。
 - **規則是資料**：修補不需要改引擎，可以審核、可以簽章。
 - **護欄寫在程式碼裡**：權限、隱私、LLM 的限制都由程式強制，不靠 prompt。
-- **預設安全**：嚴格模式、AI 功能關閉、零遙測。
+- **預設安全**：嚴格模式、AI 功能關閉、零遙測。預設會連網的只有「檢查新版本」（見 T21），可以關閉。
 
 ## 6. 待驗證（Phase 0 spike 之後更新）
 
