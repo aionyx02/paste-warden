@@ -310,6 +310,10 @@ fn setup<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn std::error::Error
     }
 
     diag!("legacy data checked");
+    apply_autostart_default(&mut *persist, &mut boot);
+    // macOS (§4.11): no Dock icon while no window is open; the menu bar icon
+    // is the app. A settings or onboarding window brings the icon back.
+    crate::ui::update_dock(app, None);
     register_foreground_observer();
 
     let (tx, rx) = mpsc::channel::<WorkerMsg>();
@@ -381,19 +385,45 @@ fn setup<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn std::error::Error
     Ok(())
 }
 
-/// Closing a window hides it (the app lives in the tray); closing the
-/// confirmation cancels the paste.
+/// Launch at login is on by default (§4.11): turned on once, the first time
+/// this (release) build runs; after that only the user changes it, in the
+/// settings or in the OS. Debug builds never register themselves.
+fn apply_autostart_default(persist: &mut dyn Persistence, boot: &mut Boot) {
+    if cfg!(debug_assertions) || boot.settings.autostart_default_applied {
+        return;
+    }
+    match paste_warden_platform::autostart::set_enabled(true) {
+        Ok(()) => {
+            diag!("autostart enabled by default");
+            boot.settings.autostart_default_applied = true;
+            if let Err(e) = persist.save_settings(&boot.settings) {
+                boot.problems.push(e);
+            }
+        }
+        // Tried again next start.
+        Err(e) => diag!("autostart default failed ({e:?})"),
+    }
+}
+
+/// Closing the settings or onboarding window destroys it: the app lives in
+/// the tray / menu bar, and a hidden webview would keep its memory for
+/// nothing (§4.11; `show_window` builds it again). The confirmation is only
+/// hidden (it must appear fast) and closing it cancels the paste.
 fn on_window_event<R: Runtime>(window: &tauri::Window<R>, event: &WindowEvent) {
+    if let WindowEvent::Destroyed = event {
+        crate::ui::update_dock(window.app_handle(), Some(window.label()));
+    }
     if let WindowEvent::CloseRequested { api, .. } = event {
+        if window.label() != WINDOW_CONFIRM {
+            return;
+        }
         api.prevent_close();
         let _ = window.hide();
-        if window.label() == WINDOW_CONFIRM {
-            let (reply, _rx) = sync_channel(1);
-            window
-                .app_handle()
-                .state::<WorkerTx>()
-                .send(UiCommand::PasteChoice(PasteChoice::Cancel, reply));
-        }
+        let (reply, _rx) = sync_channel(1);
+        window
+            .app_handle()
+            .state::<WorkerTx>()
+            .send(UiCommand::PasteChoice(PasteChoice::Cancel, reply));
     }
 }
 

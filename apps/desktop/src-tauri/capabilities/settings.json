@@ -20,6 +20,8 @@
     "allow-remove-secret",
     "allow-forget-secrets",
     "allow-unlock-keychain",
+    "allow-get-autostart",
+    "allow-set-autostart",
     "allow-restore",
     "allow-quit",
     "allow-restart",

@@ -170,6 +170,16 @@ ui-desktop-limits-linux-3 = GNOME doesn't let apps read the clipboard in the bac
 ui-desktop-limits-linux-4 = On Wayland, when the foreground window isn't available, entry warnings and the allowlist are off.
 ui-desktop-section-appearance = Appearance and language
 ui-desktop-section-appearance-desc = Follows your system by default; you can pick one yourself.
+ui-desktop-section-startup = Startup and background
+ui-desktop-section-startup-desc = PasteWarden has to keep running in the background to protect your clipboard.
+ui-desktop-autostart = Start at login
+ui-desktop-autostart-desc = Starts in the background when you sign in, without opening a window. On by default.
+# $platform: windows, macos, linux
+ui-desktop-background = { $platform ->
+    [macos] Closing the window keeps PasteWarden protecting you in the background: its icon is in the menu bar at the top of the screen, not in the Dock. To quit completely, click the menu bar icon, then Quit.
+    [windows] Closing the window keeps PasteWarden protecting you in the background: its icon is in the notification area at the right of the taskbar (maybe under "^"). To quit completely, right-click the icon, then Quit.
+   *[other] Closing the window keeps PasteWarden protecting you in the background: its icon is in the system tray. To quit completely, choose Quit from the icon's menu.
+}
 ui-desktop-section-diagnostics = Diagnostics and bug reports
 ui-desktop-section-diagnostics-desc = If something goes wrong, attach the diagnostics to a GitHub issue so we can find the cause.
 ui-desktop-diag-privacy = Diagnostics contain only the version, protection status, settings and recent event codes (such as "a paste was intercepted and the masked version was chosen"). No clipboard content, secrets, window titles or full URLs. They stay in memory and are never sent automatically: review them first, then decide whether to attach them.

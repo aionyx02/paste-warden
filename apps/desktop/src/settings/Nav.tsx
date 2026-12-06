@@ -13,6 +13,7 @@ export const PAGE_SECTIONS = [
   'secrets',
   'scope',
   'limits',
+  'startup',
   'appearance',
   'diagnostics',
   'about',

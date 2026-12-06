@@ -312,6 +312,9 @@ pub struct Settings {
     /// The newest version the user was already notified about (one
     /// notification per version).
     pub update_notified: Option<String>,
+    /// Launch at login was turned on once by default (phase-4.md §4.11).
+    /// After that only the user changes it (settings page or the OS).
+    pub autostart_default_applied: bool,
 }
 
 impl Default for Settings {
@@ -323,6 +326,7 @@ impl Default for Settings {
             last_version: None,
             update_check: true,
             update_notified: None,
+            autostart_default_applied: false,
         }
     }
 }
@@ -385,6 +389,12 @@ impl Settings {
             }
         }
         s.update_notified = version("update_notified", &mut err);
+        if let Some(v) = obj.get("autostart_default_applied") {
+            match v.as_bool() {
+                Some(b) => s.autostart_default_applied = b,
+                None => err = err.or(corrupt(Some("autostart_default_applied"))),
+            }
+        }
         (s, err)
     }
 
@@ -1077,6 +1087,7 @@ mod tests {
             last_version: Some("0.4.0".into()),
             update_check: false,
             update_notified: Some("0.5.0".into()),
+            autostart_default_applied: true,
         };
         s.save_settings(&v).unwrap();
         assert_eq!(s.load_settings(), (v.clone(), None));
@@ -1102,6 +1113,22 @@ mod tests {
             Some(StoreError::Corrupt {
                 file: StoreFile::Settings,
                 field: Some("update_check")
+            })
+        );
+    }
+
+    #[test]
+    fn autostart_default_is_applied_once_and_validated() {
+        // Older settings files have no field: the default is still to apply.
+        let (v, e) = Settings::from_json(r#"{"onboarding_done":true}"#);
+        assert!(!v.autostart_default_applied && e.is_none());
+        let (v, e) = Settings::from_json(r#"{"autostart_default_applied":"yes"}"#);
+        assert!(!v.autostart_default_applied);
+        assert_eq!(
+            e,
+            Some(StoreError::Corrupt {
+                file: StoreFile::Settings,
+                field: Some("autostart_default_applied")
             })
         );
     }
