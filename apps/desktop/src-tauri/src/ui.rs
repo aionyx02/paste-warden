@@ -57,6 +57,7 @@ mod item {
     pub const SETTINGS: &str = "settings";
     pub const RESTART: &str = "restart";
     pub const QUIT: &str = "quit";
+    pub const UPDATE: &str = "update-download";
 }
 
 /// The worker's sender, managed by Tauri.
@@ -139,6 +140,7 @@ fn build_menu<R: Runtime>(
     state: TrayState,
     restore: bool,
     settings: Option<&SettingsPayload>,
+    update: Option<&str>,
 ) -> tauri::Result<Menu<R>> {
     let (registered, detected) = settings.map_or((true, false), |s| {
         (s.paste_guard.registered, s.paste_guard.detected)
@@ -226,7 +228,7 @@ fn build_menu<R: Runtime>(
         true,
         None::<&str>,
     )?;
-    Menu::with_items(
+    let menu = Menu::with_items(
         app,
         &[
             &status,
@@ -240,12 +242,21 @@ fn build_menu<R: Runtime>(
             &restart,
             &quit,
         ],
-    )
+    )?;
+    // docs/spec/update-check.md: right under the status line.
+    if let Some(version) = update {
+        let label = loc.format(
+            &paste_warden_core::Message::new("ui-desktop-tray-update").arg("version", version),
+        );
+        let item = MenuItem::with_id(app, item::UPDATE, label, true, None::<&str>)?;
+        menu.insert(&item, 1)?;
+    }
+    Ok(menu)
 }
 
 /// Creates the tray icon and wires its menu to the worker.
 pub fn create_tray<R: Runtime>(app: &AppHandle<R>, loc: &Localizer) -> tauri::Result<TrayIcon<R>> {
-    let menu = build_menu(app, loc, TrayState::Normal, false, None)?;
+    let menu = build_menu(app, loc, TrayState::Normal, false, None, None)?;
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(tray_icon(TrayState::Normal))
         .tooltip(t(loc, "ui-app-name"))
@@ -284,6 +295,14 @@ fn on_menu<R: Runtime>(app: &AppHandle<R>, id: &str) {
         }
         item::RESTART => crate::app::restart(app),
         item::QUIT => crate::app::quit(app),
+        item::UPDATE => {
+            if let Some(url) = app
+                .try_state::<crate::update_watch::UpdateWatch>()
+                .and_then(|w| w.download_url())
+            {
+                let _ = crate::commands::open_in_browser(&url);
+            }
+        }
         _ => {}
     }
 }
@@ -368,6 +387,7 @@ pub struct TauriUi<R: Runtime> {
     status: ProtectionStatus,
     restore: bool,
     settings: Option<SettingsPayload>,
+    update: Option<String>,
 }
 
 impl<R: Runtime> TauriUi<R> {
@@ -379,6 +399,7 @@ impl<R: Runtime> TauriUi<R> {
             status: ProtectionStatus::default(),
             restore: false,
             settings: None,
+            update: None,
         }
     }
 
@@ -395,7 +416,14 @@ impl<R: Runtime> TauriUi<R> {
         let _ = tray.set_icon(Some(tray_icon(state)));
         // Not supported on Linux; the status line in the menu covers it.
         let _ = tray.set_tooltip(Some(tooltip(loc, &self.status)));
-        if let Ok(menu) = build_menu(&self.app, loc, state, self.restore, self.settings.as_ref()) {
+        if let Ok(menu) = build_menu(
+            &self.app,
+            loc,
+            state,
+            self.restore,
+            self.settings.as_ref(),
+            self.update.as_deref(),
+        ) {
             let _ = tray.set_menu(Some(menu));
         }
     }
@@ -498,6 +526,13 @@ impl<R: Runtime> UiSink for TauriUi<R> {
     fn restore_available(&mut self, available: bool) {
         if self.restore != available {
             self.restore = available;
+            self.refresh_tray();
+        }
+    }
+
+    fn update_available(&mut self, version: &str) {
+        if self.update.as_deref() != Some(version) {
+            self.update = Some(version.to_owned());
             self.refresh_tray();
         }
     }

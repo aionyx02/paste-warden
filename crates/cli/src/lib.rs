@@ -19,6 +19,7 @@ pub mod llm;
 pub mod mcp;
 pub mod mcp_redteam;
 pub mod scan;
+pub mod update;
 
 /// Replaces the default panic message (which could quote data) with a fixed
 /// one. Hooks additionally turn panics into a deny.

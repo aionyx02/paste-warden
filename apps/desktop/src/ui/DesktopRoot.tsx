@@ -129,6 +129,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   onboardingDone: true,
   platform: 'windows',
   versionChanged: false,
+  updateCheck: true,
 };
 
 /** Renders `app` into #root once the settings are loaded. */

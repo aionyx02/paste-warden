@@ -5,6 +5,7 @@ import type { TabStatus, ToContent } from '../../lib/messages';
 import { type BlockRecord, isAllowlisted, isBlockRecord, RECENT_KEY } from '../../lib/settings';
 import { Switch } from '../../ui/Switch';
 import { useSettings } from '../../ui/settings-store';
+import { UpdateBanner, useUpdateStatus } from '../../ui/update';
 
 type Status = TabStatus | 'unavailable' | 'loading';
 
@@ -52,6 +53,7 @@ export function App() {
   const { settings, update } = useSettings();
   const [status, setStatus] = useState<Status>('loading');
   const [recent, clearRecent] = useRecent();
+  const { status: updateStatus } = useUpdateStatus();
 
   useEffect(() => {
     void activeTabStatus().then(setStatus);
@@ -91,6 +93,8 @@ export function App() {
           Paste<span className="text-accent">Warden</span>
         </h1>
       </header>
+
+      {updateStatus?.update ? <UpdateBanner update={updateStatus.update} className="mt-3" /> : null}
 
       <section
         aria-live="polite"

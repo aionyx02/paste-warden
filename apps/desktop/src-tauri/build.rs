@@ -28,6 +28,10 @@ const COMMANDS: &[&str] = &[
     "save_diagnostics",
     "clear_diagnostics",
     "open_issue_page",
+    "set_update_check",
+    "get_update_status",
+    "check_update_now",
+    "open_link",
     // Registered only in debug builds (§4.8.4 item 6).
     "debug_drop_hook",
     "debug_restore_hook",

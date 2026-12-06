@@ -16,6 +16,7 @@ use crate::model::{
 };
 use crate::notify_watch::{MissedNotice, MissedNotices, NotifyWatch};
 use crate::ui::{PendingNavigation, WINDOW_ONBOARDING, WorkerTx};
+use crate::update_watch::{UpdateStatus, UpdateWatch};
 use crate::worker::{PasteChoice, Reply, UiCommand};
 
 /// How long a command waits for `pw-work`.
@@ -380,6 +381,60 @@ pub fn clear_diagnostics() {
     }
 }
 
+/// "Check for new versions automatically" (docs/spec/update-check.md).
+#[tauri::command]
+pub async fn set_update_check(
+    tx: State<'_, WorkerTx>,
+    watch: State<'_, UpdateWatch>,
+    enabled: bool,
+) -> CmdResult<()> {
+    ask(&tx, |r| UiCommand::SetUpdateCheck(enabled, r)).await??;
+    watch.set_enabled(enabled);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_update_status(watch: State<'_, UpdateWatch>) -> UpdateStatus {
+    watch.status()
+}
+
+/// "Check now": asks once, whatever the setting. The answer arrives as an
+/// `update-state` event.
+#[tauri::command]
+pub fn check_update_now(watch: State<'_, UpdateWatch>) -> bool {
+    watch.check_now()
+}
+
+/// Opens one of the fixed links in the browser: `repo`, `site`, `issue`, or
+/// `release` / `download` of the newer version that `pw-update` checked
+/// (docs/spec/update-check.md). The page cannot pass a URL.
+#[tauri::command]
+pub fn open_link(watch: State<'_, UpdateWatch>, id: String) -> CmdResult<()> {
+    let url = match id.as_str() {
+        "repo" => Some(paste_warden_update::REPO_URL.to_owned()),
+        "site" => Some(paste_warden_update::SITE_URL.to_owned()),
+        "issue" => Some(diagnostics::ISSUE_URL.to_owned()),
+        "release" => watch.release_url(),
+        "download" => watch.download_url(),
+        _ => return Err(invalid("id")),
+    }
+    .ok_or_else(|| CommandError::new("ui-desktop-update-none"))?;
+    open_in_browser(&url)
+}
+
+pub(crate) fn open_in_browser(url: &str) -> CmdResult<()> {
+    let (program, args) = browser_command(
+        url,
+        std::env::consts::OS,
+        std::env::var_os("SystemRoot").or_else(|| std::env::var_os("WINDIR")),
+    );
+    std::process::Command::new(program)
+        .args(args)
+        .spawn()
+        .map(|_| ())
+        .map_err(|_| CommandError::new("ui-desktop-diag-open-failed"))
+}
+
 /// Opens the GitHub issue form ([`diagnostics::ISSUE_URL`], fixed) in the
 /// default browser.
 #[tauri::command]
@@ -402,7 +457,7 @@ pub fn open_issue_page() -> CmdResult<()> {
 /// (`?template=…`) as a URL and opens the Documents folder instead, so the
 /// URL goes to the shell's protocol handler (`url.dll`) like a click on a
 /// link would.
-fn browser_command(
+pub(crate) fn browser_command(
     url: &str,
     os: &str,
     system_root: Option<std::ffi::OsString>,
@@ -454,6 +509,10 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         save_diagnostics,
         clear_diagnostics,
         open_issue_page,
+        set_update_check,
+        get_update_status,
+        check_update_now,
+        open_link,
         debug_drop_hook,
         debug_restore_hook,
     ]
@@ -492,6 +551,10 @@ pub fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + 
         save_diagnostics,
         clear_diagnostics,
         open_issue_page,
+        set_update_check,
+        get_update_status,
+        check_update_now,
+        open_link,
     ]
 }
 

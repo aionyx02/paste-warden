@@ -56,3 +56,11 @@ cli-uninstall-none = 沒有找到 PasteWarden 的設定：{ $path }
 ## MCP
 
 cli-mcp-too-long = 輸入太長：上限是 1,048,576 個字元。
+
+## update-check
+
+cli-update-latest = 已經是最新版（{ $current }）。
+cli-update-available = 有新版本 { $latest }（目前是 { $current }）。
+    更新內容：{ $page }
+cli-update-download = 下載：{ $url }
+cli-update-failed = 無法檢查新版本（{ $code }），請稍後再試。

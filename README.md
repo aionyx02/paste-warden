@@ -83,7 +83,7 @@
 可以。裝好之後不需要任何設定。跳出警告時，會用白話說明發生什麼事，以及你可以按哪個按鈕。
 
 **會不會把我的剪貼簿傳到網路上？**
-不會。判斷全部在你的電腦上完成，不上傳、不記錄原文，也沒有使用統計。AI 解說功能預設關閉，要你自己打開。詳見[隱私承諾](https://aionyx02.github.io/paste-warden/docs/user/privacy/)。
+不會。判斷全部在你的電腦上完成，不上傳、不記錄原文，也沒有使用統計。預設唯一會連網的是「檢查新版本」：每天問 GitHub 一次最新版本號，不送任何資料，可以在設定裡關掉。AI 解說功能預設關閉，要你自己打開。詳見[隱私承諾](https://aionyx02.github.io/paste-warden/docs/user/privacy/)。
 
 **Windows 說「Windows 已保護您的電腦」，不讓我安裝？**
 PasteWarden 還沒有程式碼簽章，所以 SmartScreen 會擋下，這表示 Windows 不認識發行者，不是找到病毒。按「其他資訊」，確認檔名是 `PasteWarden_` 開頭，再按「仍要執行」。詳見[安裝說明](https://aionyx02.github.io/paste-warden/docs/user/install/desktop/#windows)。

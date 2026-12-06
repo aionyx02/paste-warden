@@ -3171,6 +3171,7 @@ dependencies = [
  "paste-warden-i18n",
  "paste-warden-llm",
  "paste-warden-report",
+ "paste-warden-update",
  "predicates",
  "rmcp",
  "schemars 1.2.3",
@@ -3232,6 +3233,7 @@ dependencies = [
  "paste-warden-i18n",
  "paste-warden-platform",
  "paste-warden-report",
+ "paste-warden-update",
  "serde",
  "serde_json",
  "sys-locale",
@@ -3322,6 +3324,16 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "paste-warden-update"
+version = "0.1.4"
+dependencies = [
+ "semver",
+ "serde",
+ "serde_json",
+ "ureq",
 ]
 
 [[package]]
