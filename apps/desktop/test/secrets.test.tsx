@@ -160,21 +160,58 @@ describe('macOS keychain notice (phase-4.md §4.9.1)', () => {
     expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
   });
 
-  it('turns a registration that needs the key into the notice', async () => {
+  it('finishes a registration that waited for the keychain without typing it again', async () => {
+    let needsKey = false;
+    let list: Array<{ id: string; label: string; length: number; createdAtMs: number }> = [];
+    handlers.set('list_secrets', () => (needsKey ? needed() : list));
+    handlers.set('register_secret', () => {
+      needsKey = true;
+      throw { messageId: 'ui-desktop-keychain-needed' };
+    });
+    handlers.set('unlock_keychain', () => {
+      needsKey = false;
+      list = [{ id: 'k1', label: 'VPN', length: SECRET.length, createdAtMs: 0 }];
+      return null;
+    });
+    renderDesktop(<SecretsManager />);
+    const { secret, confirm, label } = inputs();
+    await userEvent.type(secret, SECRET);
+    await userEvent.type(confirm, SECRET);
+    await userEvent.type(label, 'VPN');
+    await userEvent.click(screen.getByRole('button', { name: 'Register' }));
+
+    const notice = await screen.findByRole('region', {
+      name: 'Before PasteWarden reads the keychain',
+    });
+    expect(notice).toHaveTextContent('registered without typing it again');
+    expectSecretGone();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(calls('register_secret')).toHaveLength(1);
+    expect(await screen.findByText('VPN')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'The secret you just entered is now registered.',
+    );
+  });
+
+  it('says why a waiting registration failed after the keychain opened', async () => {
     let needsKey = false;
     handlers.set('list_secrets', () => (needsKey ? needed() : []));
     handlers.set('register_secret', () => {
       needsKey = true;
       throw { messageId: 'ui-desktop-keychain-needed' };
     });
+    handlers.set('unlock_keychain', () => {
+      needsKey = false;
+      return { messageId: 'ui-desktop-error-save-failed' };
+    });
     renderDesktop(<SecretsManager />);
     const { secret, confirm } = inputs();
     await userEvent.type(secret, SECRET);
     await userEvent.type(confirm, SECRET);
     await userEvent.click(screen.getByRole('button', { name: 'Register' }));
-    expect(
-      await screen.findByRole('region', { name: 'Before PasteWarden reads the keychain' }),
-    ).toBeInTheDocument();
-    expectSecretGone();
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });

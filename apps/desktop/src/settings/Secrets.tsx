@@ -247,7 +247,17 @@ function ForgetSecrets({ onForgotten }: { onForgotten: () => void }) {
  * keychain item. Rust reads quietly and, when macOS would ask, waits here: why the key is needed,
  * exactly which item, and what the macOS window will look like. Only Continue makes macOS ask.
  */
-export function KeychainNotice({ onUnlocked }: { onUnlocked: () => void }) {
+export function KeychainNotice({
+  pending,
+  onUnlocked,
+  onFailed,
+}: {
+  /** A registration waits for this (Rust keeps the secret, zeroized; nothing to type again). */
+  pending: boolean;
+  /** Unlocked; `registerError` is why the waiting registration failed, if it did. */
+  onUnlocked: (registerError: CommandError | null) => void;
+  onFailed: () => void;
+}) {
   const t = useT();
   const id = useId();
   const [busy, setBusy] = useState(false);
@@ -267,6 +277,7 @@ export function KeychainNotice({ onUnlocked }: { onUnlocked: () => void }) {
         {t('ui-desktop-keychain-title')}
       </h3>
       <p className="text-sm">{t('ui-desktop-keychain-paused')}</p>
+      {pending ? <p className="text-sm">{t('ui-desktop-keychain-pending')}</p> : null}
       <dl className="grid gap-2">
         {parts.map(([title, body]) => (
           <div key={title}>
@@ -288,14 +299,14 @@ export function KeychainNotice({ onUnlocked }: { onUnlocked: () => void }) {
             setBusy(true);
             ipc
               .unlockKeychain()
-              .then(() => {
+              .then((registerError) => {
                 setDenied(false);
-                onUnlocked();
+                onUnlocked(registerError ? toCommandError(registerError) : null);
               })
               .catch(() => {
                 setDenied(true);
                 // A key that turned out missing or corrupt is a different state: reload it.
-                onUnlocked();
+                onFailed();
               })
               .finally(() => setBusy(false));
           }}
@@ -311,6 +322,9 @@ export function SecretsManager() {
   const t = useT();
   const [secrets, setSecrets] = useState<RegisteredSecret[] | null>(null);
   const [loadError, setLoadError] = useState<CommandError | null>(null);
+  // A registration submitted while the keychain needed consent, and how it ended.
+  const [pending, setPending] = useState(false);
+  const [pendingOutcome, setPendingOutcome] = useState<'done' | CommandError | null>(null);
 
   const refresh = useCallback(() => {
     ipc
@@ -327,12 +341,25 @@ export function SecretsManager() {
   if (loadError?.messageId === KEYCHAIN_NEEDED) {
     return (
       <div id="secrets-list" className="grid scroll-mt-6 gap-5">
-        <KeychainNotice onUnlocked={refresh} />
+        <KeychainNotice
+          pending={pending}
+          onUnlocked={(registerError) => {
+            if (pending) setPendingOutcome(registerError ?? 'done');
+            setPending(false);
+            refresh();
+          }}
+          onFailed={refresh}
+        />
         <div className="grid gap-2">
           <p className="text-xs leading-relaxed text-fg-muted">
             {t('ui-desktop-keychain-forget-hint')}
           </p>
-          <ForgetSecrets onForgotten={refresh} />
+          <ForgetSecrets
+            onForgotten={() => {
+              setPending(false);
+              refresh();
+            }}
+          />
         </div>
       </div>
     );
@@ -340,7 +367,26 @@ export function SecretsManager() {
 
   return (
     <div className="grid gap-5">
-      <RegisterSecretForm onRegistered={refresh} onKeychainNeeded={refresh} />
+      {pendingOutcome === 'done' ? (
+        <p role="status" className="text-sm text-allow">
+          {t('ui-desktop-keychain-pending-done')}
+        </p>
+      ) : pendingOutcome ? (
+        <p role="alert" className="text-sm text-quarantine">
+          {t(pendingOutcome.messageId, pendingOutcome.args)}
+        </p>
+      ) : null}
+      <RegisterSecretForm
+        onRegistered={() => {
+          setPendingOutcome(null);
+          refresh();
+        }}
+        onKeychainNeeded={() => {
+          setPending(true);
+          setPendingOutcome(null);
+          refresh();
+        }}
+      />
       <div id="secrets-list" className="scroll-mt-6">
         <h3 className="text-sm font-semibold">{t('ui-desktop-secrets-list')}</h3>
         {loadError ? (

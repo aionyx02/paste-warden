@@ -157,7 +157,8 @@ export const ipc = {
   listSecrets: () => invoke<RegisteredSecret[]>('list_secrets'),
   removeSecret: (id: string) => invoke<void>('remove_secret', { id }),
   forgetSecrets: () => invoke<void>('forget_secrets'),
-  unlockKeychain: () => invoke<void>('unlock_keychain'),
+  /** `null`, or why the registration that waited for the keychain failed. */
+  unlockKeychain: () => invoke<CommandError | null>('unlock_keychain'),
   pasteChoice: (choice: PasteChoice) => invoke<void>('paste_choice', { choice }),
   quit: () => invoke<void>('quit'),
   restart: () => invoke<void>('restart'),

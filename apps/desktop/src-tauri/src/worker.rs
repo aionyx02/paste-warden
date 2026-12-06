@@ -59,6 +59,9 @@ pub const PENDING_ANALYSIS_TIMEOUT_MS: u64 = 2_000;
 pub const MASKED_PASTE_RESTORE_DELAY_MS: u64 = 600;
 /// The worker wakes at least this often (host status, probe schedule).
 pub const TICK_MS: u64 = 1_000;
+/// How long a registration that waits for the macOS keychain notice keeps
+/// the typed secret (zeroized) before it is dropped (§4.9.1).
+pub const PENDING_REGISTRATION_MAX_MS: u64 = 10 * 60_000;
 /// Longest masked preview sent to the confirm window.
 pub const CONFIRM_PREVIEW_MAX_CHARS: usize = 400;
 /// Secrets listed in one notification (legacy `SecretGuard.MaxListed`).
@@ -136,7 +139,7 @@ pub enum UiCommand {
     ForgetSecrets(Reply<CmdResult<()>>),
     /// macOS keychain notice (phase-4.md §4.9.1): the user read why we need
     /// the key and pressed continue, so read it now (macOS asks here).
-    UnlockKeychain(Reply<CmdResult<()>>),
+    UnlockKeychain(Reply<CmdResult<Option<CommandError>>>),
     PasteChoice(PasteChoice, Reply<CmdResult<()>>),
     Restore(Reply<CmdResult<()>>),
     /// Removes the hook, then stops the worker (legacy: unhook before exit).
@@ -242,6 +245,16 @@ impl Boot {
     }
 }
 
+/// A registration the user submitted while macOS would have asked for the
+/// keychain (§4.9.1): already validated, finished by `UnlockKeychain` so the
+/// user does not type the secret again. Memory only, zeroized on drop.
+struct PendingRegistration {
+    secret: Zeroizing<String>,
+    label: String,
+    now_wall_ms: u64,
+    since: u64,
+}
+
 /// [`Persistence::load_registered_quiet`] as the worker keeps it: nothing
 /// registered and no key needed is [`PersistError::NotLoaded`].
 fn quiet_registered(
@@ -291,6 +304,7 @@ pub struct Worker {
     registered: Result<RegisteredSecretStore, PersistError>,
     /// [`Boot::quiet_keychain`].
     quiet_keychain: bool,
+    pending_registration: Option<PendingRegistration>,
     version_changed: bool,
     engine: Engine,
 
@@ -342,6 +356,7 @@ impl Worker {
             paste: boot.paste,
             registered: boot.registered,
             quiet_keychain: boot.quiet_keychain,
+            pending_registration: None,
             version_changed: boot.version_changed,
             engine,
             guard: ClipboardGuardState::new(),
@@ -458,6 +473,13 @@ impl Worker {
     /// Timers: throttle, stale paste, confirmation timeout, masked restore,
     /// hook probe, host status.
     pub fn tick(&mut self, now: u64) {
+        if self
+            .pending_registration
+            .as_ref()
+            .is_some_and(|p| now.saturating_sub(p.since) >= PENDING_REGISTRATION_MAX_MS)
+        {
+            self.pending_registration = None;
+        }
         if self.throttle_due.is_some_and(|t| t <= now) {
             self.throttle_due = None;
             let d = self.throttle.flush(now);
@@ -1626,6 +1648,15 @@ impl Worker {
         // may not read yet turns into the keychain notice, not a dialog.
         if matches!(self.registered, Err(PersistError::NotLoaded)) {
             self.registered = quiet_registered(&mut *self.persist, true);
+            if matches!(self.registered, Err(PersistError::NeedsConsent)) {
+                // Keep what the user typed: Continue on the notice finishes it.
+                self.pending_registration = Some(PendingRegistration {
+                    secret: Zeroizing::new(secret.to_owned()),
+                    label: label.to_owned(),
+                    now_wall_ms,
+                    since: now,
+                });
+            }
         }
         let store = self.registered.as_mut().map_err(|e| e.to_command_error())?;
         if store.entries().len() >= MAX_REGISTERED_SECRETS {
@@ -1652,6 +1683,7 @@ impl Worker {
         self.persist
             .forget_registered()
             .map_err(|e| e.to_command_error())?;
+        self.pending_registration = None;
         self.registered = if self.quiet_keychain {
             quiet_registered(&mut *self.persist, false)
         } else {
@@ -1668,9 +1700,14 @@ impl Worker {
     /// key the way that may ask. When macOS refuses (denied, cancelled) the
     /// notice stays so the user can try again; a key that turned out to be
     /// missing or corrupt becomes that error (the forget way out).
-    fn unlock_keychain(&mut self, now: u64) -> CmdResult<()> {
+    ///
+    /// A registration waiting for this ([`PendingRegistration`]) is finished
+    /// right after: `Ok(None)` when it worked or there was none,
+    /// `Ok(Some(error))` when the keychain opened but that registration
+    /// failed (e.g. the list is full).
+    fn unlock_keychain(&mut self, now: u64) -> CmdResult<Option<CommandError>> {
         match &self.registered {
-            Ok(_) => return Ok(()),
+            Ok(_) => return Ok(None),
             Err(PersistError::NeedsConsent) => {}
             Err(e) => return Err(e.to_command_error()),
         }
@@ -1678,7 +1715,12 @@ impl Worker {
             Ok(store) => {
                 self.registered = Ok(store);
                 self.after_policy_change(now);
-                Ok(())
+                let Some(p) = self.pending_registration.take() else {
+                    return Ok(None);
+                };
+                Ok(self
+                    .register(&p.secret, &p.secret, &p.label, p.now_wall_ms, now)
+                    .err())
             }
             Err(e) => {
                 if matches!(
@@ -1688,6 +1730,7 @@ impl Worker {
                         | PersistError::Store(StoreError::KeyCorrupt | StoreError::Corrupt { .. })
                 ) {
                     self.registered = Err(e.clone());
+                    self.pending_registration = None;
                     self.after_policy_change(now);
                 }
                 Err(e.to_command_error())

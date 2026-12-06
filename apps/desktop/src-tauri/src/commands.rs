@@ -180,7 +180,9 @@ pub async fn forget_secrets(tx: State<'_, WorkerTx>) -> CmdResult<()> {
 /// macOS keychain notice (phase-4.md §4.9.1): the user read why PasteWarden
 /// needs its key and pressed continue; macOS asks now.
 #[tauri::command]
-pub async fn unlock_keychain(tx: State<'_, WorkerTx>) -> CmdResult<()> {
+/// `Some(error)`: the keychain opened, but the registration that waited for
+/// it failed.
+pub async fn unlock_keychain(tx: State<'_, WorkerTx>) -> CmdResult<Option<CommandError>> {
     ask(&tx, UiCommand::UnlockKeychain).await?
 }
 

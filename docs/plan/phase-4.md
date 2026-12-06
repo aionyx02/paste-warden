@@ -401,7 +401,7 @@ hook 只看得到 §4.3 `PASTE_COMBOS` 列的按鍵。右鍵選單、App 的「�
 - **沒登記機密就不碰鑰匙圈**：macOS 啟動時只讀 `secrets.json`；沒有項目就不讀也不建金鑰（`PersistError::NotLoaded`），第一次登記時才建立。原本啟動就會建金鑰，所以每個使用者更新後都會被問。
 - **安靜讀取**：有登記機密時，用 `SecKeychainSetUserInteractionAllowed(false)` 讀（`KeyBackend::get_quiet`，`security-framework` 的 `disable_user_interaction`，結束時自動恢復）。macOS 需要詢問時會立即回 `errSecAuthFailed`／`errSecInteractionNotAllowed`，不跳視窗（實測 0.01 秒），對應 `StoreError::KeyNeedsConsent` → `PersistError::NeedsConsent`。讀得到（這一版已按過「永遠允許」）就直接用。比記錄 cdhash 準確：只按「允許」的情況也接得住。
 - **說明卡**：`NeedsConsent` 時登記機密的偵測暫停（其他保護照常），啟動時打開設定頁的「登記的機密」，顯示 `KeychainNotice`：為什麼需要（HMAC 金鑰）、存取範圍（只有自己建立的那一筆 `PasteWarden`／`registered-secrets-hmac-key`）、接下來 macOS 視窗長什麼樣、為什麼更新後又問、要選「永遠允許」。按「繼續」才呼叫 `unlock_keychain`，用一般讀取讓 macOS 詢問。被拒絕或取消時說明卡留著可以重試；金鑰其實不見或損毀時改顯示原本的錯誤和「清除全部」。不想授權的人可以在同一頁清除登記的機密。
-- 登記時需要讀既有金鑰而 macOS 會詢問（例如清除後再登記）也一樣先顯示說明卡，不直接跳視窗。
+- 登記時需要讀既有金鑰而 macOS 會詢問（例如清除後再登記）也一樣先顯示說明卡，不直接跳視窗。**剛才輸入的機密不丟掉**（使用者實測回報要重新輸入）：已通過驗證的那筆由 worker 暫存（`PendingRegistration`，`Zeroizing`，只在記憶體），按「繼續」並允許後自動完成登記；被拒絕時保留可重試；清除全部機密或超過 `PENDING_REGISTRATION_MAX_MS`（10 分鐘）就丟棄。前端仍照原本做法，送出後立刻清空輸入框，機密不放進 React state。允許後登記失敗（例如存檔失敗）時，`unlock_keychain` 回傳該錯誤並顯示。
 - Windows、Linux 不變（啟動時照舊讀取，Linux 靠它判斷 `NoSecretService`）。
 - 實機測試：`crates/platform` 的 `real_keychain_quiet_read_does_not_ask`（ignored，macOS 手動執行）。
 

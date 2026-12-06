@@ -132,6 +132,9 @@ pub struct MemoryPersistence {
     pub needs_consent: bool,
     /// How often the key was read or created (tests: start must not).
     pub key_reads: usize,
+    /// `registered_error` is returned once, then cleared (tests: the user
+    /// refuses macOS once, then allows).
+    pub registered_error_once: bool,
 }
 
 impl MemoryPersistence {
@@ -146,6 +149,7 @@ impl MemoryPersistence {
             registered_error: None,
             needs_consent: false,
             key_reads: 0,
+            registered_error_once: false,
         }
     }
 
@@ -181,7 +185,13 @@ impl Persistence for MemoryPersistence {
 
     fn load_registered(&mut self) -> Result<RegisteredSecretStore, PersistError> {
         if let Some(e) = &self.registered_error {
-            return Err(e.clone());
+            let e = e.clone();
+            if self.registered_error_once {
+                self.registered_error = None;
+                // Asked once: from now on macOS lets this build read.
+                self.needs_consent = false;
+            }
+            return Err(e);
         }
         self.key_reads += 1;
         RegisteredSecretStore::with_entries(&self.key[..], self.registered.clone())

@@ -1119,4 +1119,55 @@ fn forget_while_waiting_does_not_touch_the_keychain() {
         r.register(KEYCHAIN_SECRET).unwrap_err().message_id,
         "ui-desktop-keychain-needed"
     );
+    // Continue finishes that registration: nothing to type again.
+    assert_eq!(r.cmd(UiCommand::UnlockKeychain), Ok(None));
+    assert_eq!(list(&mut r).unwrap().len(), 1);
+}
+
+/// Nothing registered, but an old key this build may not read yet.
+fn waiting_key(p: &mut MemoryPersistence) {
+    p.needs_consent = true;
+}
+
+#[test]
+fn registration_waiting_for_the_keychain_survives_a_refusal() {
+    let (mut r, _) = rig_mode(true, |p| {
+        waiting_key(p);
+        p.registered_error = Some(PersistError::Store(StoreError::KeyPlatform));
+        p.registered_error_once = true;
+    });
+    assert_eq!(
+        r.register(KEYCHAIN_SECRET).unwrap_err().message_id,
+        "ui-desktop-keychain-needed"
+    );
+    // Refused in the macOS window: the notice stays, the secret waits.
+    assert!(r.cmd(UiCommand::UnlockKeychain).is_err());
+    // Allowed on the second try: registered without typing it again.
+    assert_eq!(r.cmd(UiCommand::UnlockKeychain), Ok(None));
+    let listed = list(&mut r).unwrap();
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].label, "bank");
+    assert_eq!(listed[0].length, KEYCHAIN_SECRET.chars().count());
+}
+
+#[test]
+fn waiting_registration_expires() {
+    let (mut r, _) = rig_mode(true, waiting_key);
+    assert!(r.register(KEYCHAIN_SECRET).is_err());
+    r.at(PENDING_REGISTRATION_MAX_MS);
+    assert_eq!(r.cmd(UiCommand::UnlockKeychain), Ok(None));
+    assert!(list(&mut r).unwrap().is_empty());
+}
+
+#[test]
+fn waiting_registration_reports_its_own_failure() {
+    let (mut r, _) = rig_mode(true, |p| {
+        waiting_key(p);
+        p.fail_saves = true;
+    });
+    assert!(r.register(KEYCHAIN_SECRET).is_err());
+    // The keychain opened, but saving the waiting secret failed: say so.
+    let failed = r.cmd(UiCommand::UnlockKeychain).unwrap().unwrap();
+    assert_eq!(failed.message_id, "ui-desktop-error-save-failed");
+    assert!(list(&mut r).unwrap().is_empty());
 }
