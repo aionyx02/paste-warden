@@ -22,6 +22,8 @@ export const EXT_PROBE_RETRY_MS = 60_000;
 /** Longest retry interval (10 min); also how often a working link is re-checked. */
 export const EXT_PROBE_RETRY_MAX_MS = 600_000;
 export const NATIVE_KEY = 'native';
+/** How long "allow once" waits for the desktop to take `trust_once` before writing anyway. */
+export const TRUST_ONCE_WAIT_MS = 1_500;
 /** What the extension tells the host it can do. */
 export const EXT_CAPS = ['verdict'] as const;
 
@@ -148,6 +150,19 @@ export function verdictMessage(
   };
 }
 
+/**
+ * The `trust_once` digest: SHA-256 (standard base64) of the text with every CRLF as LF, because
+ * Chromium writes LF text to the Windows clipboard as CRLF. Must match `text_digest` in
+ * `crates/platform/src/nmh/protocol.rs`.
+ */
+export async function textDigest(text: string): Promise<string> {
+  const bytes = new TextEncoder().encode(text.replace(/\r\n/g, '\n'));
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  let bin = '';
+  for (const b of hash) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
 export interface NativeDeps {
   /** Whether linking is on (the user's setting, and `nativeMessaging` is granted). */
   enabled(): Promise<boolean>;
@@ -176,12 +191,17 @@ export class NativeLink {
 
   /** Probes if one is due (or `force`). Never throws. */
   probe(force = false): Promise<NativeRecord> {
-    if (!this.inflight) {
-      this.inflight = this.doProbe(force).finally(() => {
-        this.inflight = null;
+    if (this.inflight && !force) return this.inflight;
+    // Forced (the user just changed the setting or pressed "check"): the one in flight may have
+    // read the setting before the change, so run again after it rather than share its answer.
+    const before = this.inflight;
+    const run: Promise<NativeRecord> = (before ? before.catch(() => null) : Promise.resolve(null))
+      .then(() => this.doProbe(force))
+      .finally(() => {
+        if (this.inflight === run) this.inflight = null;
       });
-    }
-    return this.inflight;
+    this.inflight = run;
+    return run;
   }
 
   private async doProbe(force: boolean): Promise<NativeRecord> {
@@ -232,6 +252,29 @@ export class NativeLink {
       return false;
     } catch {
       await this.store(rec, 'absent');
+      return false;
+    }
+  }
+
+  /**
+   * "Allow once" (phase-4.md §4.4): before the extension puts `text` back on the clipboard, asks
+   * the desktop to let exactly that text through once, so it does not clear it again. Sends only
+   * the digest. Never throws; true only when the desktop took it (otherwise the desktop may clear
+   * the text, and its tray "restore" brings it back).
+   */
+  async trustOnce(text: string): Promise<boolean> {
+    const rec = await this.probe();
+    if (rec.state !== 'running') return false;
+    try {
+      const sha256 = await textDigest(text);
+      const reply = (await this.deps.send({
+        v: NMH_PROTOCOL_VERSION,
+        id: this.id(),
+        op: 'trust_once',
+        sha256,
+      })) as Record<string, unknown> | null;
+      return reply?.ok === true;
+    } catch {
       return false;
     }
   }

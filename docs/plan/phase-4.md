@@ -131,7 +131,7 @@ UWP 用 `EnumChildWindows` 找 PID 和 frame host 不同的子視窗，找不到
 | `NMH_PROTOCOL_VERSION` | `1` | S9 |
 | `NMH_MAX_MESSAGE_BYTES` | `65_536`，超過就結束、不先配置記憶體 | S9 |
 | `BROWSER_HOST_MESSAGE_LIMIT_BYTES` | `1_048_576`（文件常數） | S9 實測 |
-| `NMH_OPS` | `hello`、`policy.get`、`verdict`、`match_registered`；未知的 op 回 `unknown_op` | S9 |
+| `NMH_OPS` | `hello`、`policy.get`、`verdict`、`match_registered`、`trust_once`（2026-12-08 加）；未知的 op 回 `unknown_op` | S9 |
 | `IPC_PIPE_NAME` | `\\.\pipe\paste-warden-<使用者 SID>`，ACL 只給本人 | 自訂 |
 | `IPC_TIMEOUT_MS` | `500`；桌面 App 沒執行時回 `desktop: "not_running"`，不啟動 GUI | 自訂 |
 | `EXT_PROBE_RETRY_MS`／`EXT_PROBE_RETRY_MAX_MS` | `600_000`／`3_600_000` | 自訂 |
@@ -230,7 +230,8 @@ Ctrl+V 等（pw-hook callback，只讀 atomic）
   └─ 成功 → paste-warden-nmh 透過 named pipe 問桌面 App
               ├─ 沒在執行 → desktop:"not_running"
               └─ 執行中 → 交換版本與 caps；之後只送 verdict（規則 ID、
-                 嚴重度、host）和 match_registered（擴充功能先算好的 HMAC）
+                 嚴重度、host）、match_registered（擴充功能先算好的 HMAC）
+                 和 trust_once（放行文字的 SHA-256）
 ```
 
 ~~`nativeMessaging` 放在擴充功能的 `optional_permissions`，裝了桌面版才請求。~~
@@ -239,10 +240,11 @@ Ctrl+V 等（pw-hook callback，只讀 atomic）
 
 - `nativeMessaging` 改成必要權限，擴充功能啟動時就自動探測；選項頁只留「自動連結桌面版」開關（預設開，關掉就完全不探測、不送訊息）。探測失敗的重試改成 1 分鐘起、最長 10 分鐘（`EXT_PROBE_RETRY_MS`／`EXT_PROBE_RETRY_MAX_MS`），桌面版晚開也能很快連上。連上後順便送一次 `policy.get`，記下桌面版的貼上確認設定。
 - **連上桌面版時，只由桌面版跳提示**（外觀統一用桌面版）：
-  - 擴充功能仍在寫入時攔截（剪貼簿換成提示文字），但不顯示網頁內對話框，改送 `verdict`＋`"notify":true`，桌面版收到後跳通知。送不出去（桌面版剛關掉）就退回網頁內對話框，不會沒有提示。
+  - ~~擴充功能仍在寫入時攔截（剪貼簿換成提示文字），但不顯示網頁內對話框，改送 `verdict`＋`"notify":true`，桌面版收到後跳通知。送不出去（桌面版剛關掉）就退回網頁內對話框，不會沒有提示。~~ **2026-12-08 改**：攔截照樣在網頁內顯示對話框，`verdict` 不帶 `notify`（桌面版只記錄）。原因：剪貼簿已換成提示文字，原文只在那個分頁裡；交給桌面版後，網頁沒有「仍要寫入一次」、桌面版也沒有東西可以從系統匣還原，使用者完全還原不了（v0.1.4 使用者回報，兩個都裝的 Windows 11）。攔截跟貼上確認一樣是要使用者回應的事，不交出去。
+  - **2026-12-08 加 `trust_once`**：對抗測試發現網頁按「放行一次」寫回剪貼簿後，桌面版把這次寫入當成新的複製，一秒內又隔離掉。現在擴充功能寫回前先送 `{"op":"trust_once","sha256":"<base64>"}`：只有文字的 SHA-256（CRLF 先換成 LF，因為 Chromium 在 Windows 寫入時會轉成 CRLF），不送原文。桌面版在回覆前就把它排進 worker 佇列，所以一定比這次剪貼簿變更先處理；`TRUST_ONCE_MS` = 5000 內、內容完全相同的下一次變更放行一次，比照從系統匣還原。舊版桌面回 `unknown_op`，擴充功能最多等 1.5 秒（`TRUST_ONCE_WAIT_MS`）就照樣寫入，這時仍可用系統匣還原。只拿得到雜湊的網頁或程式無法用它放行別的內容；能送 NMH 訊息的只有擴充功能本身。
   - 可疑但沒攔的寫入：內容本來就會進剪貼簿，桌面版自己會分析並通知，擴充功能只記錄、不提示。**例外是 pastejack**（桌面版看不出內容被換過），一樣請桌面版通知。
   - 貼上機密：桌面版的貼上確認開著、而且這次貼上是 Ctrl/Cmd+V 觸發的（桌面版已經問過），擴充功能就不再問；右鍵選單貼上桌面版攔不到，擴充功能照問。
-  - 代價：連上時沒有網頁內的「仍要寫入一次」；要用的話從擴充功能選項關掉自動連結。
+  - ~~代價：連上時沒有網頁內的「仍要寫入一次」；要用的話從擴充功能選項關掉自動連結。~~ 2026-12-08 起攔截不再交給桌面版，這個代價不存在；只有警告由桌面版顯示。
 - 只裝其中一個時行為不變。
 
 ## 4.5 已決定的事項與偏離
@@ -252,7 +254,7 @@ Ctrl+V 等（pw-hook callback，只讀 atomic）
 | 通知 | 用 `tauri-plugin-notification`（Windows toast），throttle 照常執行。**偏離 §2.1**：做不到「撤掉已顯示的舊通知」和「點擊通知還原」，還原一律從系統匣選單 | 自己做通知視窗的成本留到之後；「一次複製最多一則」和「過期的不顯示」仍由 throttle 保證 |
 | 舊版資料 | 不遷移。啟動時只刪 `LEGACY_FILES` 列出的三個檔案，資料夾空了才刪資料夾，並跳一次通知請使用者重新登記 | 舊的 HMAC 金鑰由 DPAPI 保護，新版改用 keyring |
 | 擴充功能 ID | 用 manifest 的 `key` 固定 Chrome、Edge 的 ID，Firefox 用固定的 gecko id，三個都寫進 `allowed_origins`／`allowed_extensions` | roadmap 決定不上架 Chrome Web Store，沒有商店 ID |
-| 重複警告 | ~~瀏覽器內發生的事由擴充功能顯示；桌面版收到 `verdict` 只記錄、不跳通知~~ **2026-12-04 改**：連上時由桌面版顯示，擴充功能送 `"notify":true` 的 `verdict`（見 §4.4 Native Messaging）；沒有 `notify` 的 `verdict` 仍只記錄 | 使用者要的是同一種外觀、只跳一次；擴充功能沒連上時照舊在網頁內顯示 |
+| 重複警告 | ~~瀏覽器內發生的事由擴充功能顯示；桌面版收到 `verdict` 只記錄、不跳通知~~ **2026-12-04 改**：連上時由桌面版顯示，擴充功能送 `"notify":true` 的 `verdict`（見 §4.4 Native Messaging）；沒有 `notify` 的 `verdict` 仍只記錄。**2026-12-08**：攔截例外，一律在網頁內顯示（要能「仍要寫入一次」），只送記錄用的 `verdict` | 使用者要的是同一種外觀、只跳一次；擴充功能沒連上時照舊在網頁內顯示 |
 | CI | hook 相關測試標成 `#[ignore]`，只在本機和手動清單驗證；CI 只跑純邏輯測試和建置 | Windows runner 能不能裝低階 hook 未確認 |
 | 簽章 | 4a 不處理，留給 Phase 6；下載頁教使用者用圖形介面按「仍要執行」 | S3 待決問題 3 |
 | CLI 的 Report JSON | Phase 4 前已改成直接用 `crates/report`（phase-2.md 實作備註的要求）；`crates/cli/src/report_json.rs` 和 parity 測試刪除。JsonSchema 放在 `crates/report` 的 `schema` feature，只有 CLI 開啟 | 一份實作就不需要 parity 測試；WASM 不必帶 schemars |

@@ -27,8 +27,10 @@ export function ConfirmDialog({ request, onChoice, busy }: ConfirmDialogProps) {
   const t = useT();
   const cancelRef = useRef<HTMLButtonElement>(null);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: refocus Cancel for every new request
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset for every new request
   useEffect(() => {
+    // The window is reused: drop a selection left from the previous request.
+    window.getSelection()?.removeAllRanges();
     cancelRef.current?.focus();
   }, [request]);
 
@@ -53,7 +55,8 @@ export function ConfirmDialog({ request, onChoice, busy }: ConfirmDialogProps) {
       aria-modal="true"
       aria-labelledby="confirm-title"
       aria-describedby="confirm-desc"
-      className="flex min-h-screen flex-col gap-4 bg-canvas p-5 text-fg"
+      // A dialog, not a document: nothing to select or copy (Ctrl+A would select it all).
+      className="flex min-h-screen flex-col gap-4 bg-canvas p-5 text-fg select-none"
     >
       <div>
         <h1 id="confirm-title" className="text-lg font-semibold">

@@ -10,11 +10,15 @@ use paste_warden_core::policy::paste::PasteGuardSettings;
 use paste_warden_core::policy::registered::RegisteredSecretStore;
 use paste_warden_platform::nmh::protocol::HMAC_LEN;
 use paste_warden_platform::nmh::{
-    DesktopHandler, HOST_CAPS, Policy, RegisteredHmac, Request, Response, Verdict,
+    DesktopHandler, ErrorCode, HOST_CAPS, Policy, RegisteredHmac, Request, Response, TextDigest,
+    Verdict,
 };
 
 /// Where a `verdict` with `notify` goes (the worker shows the notification).
 pub type VerdictSink = Arc<dyn Fn(Verdict) + Send + Sync>;
+/// Where a `trust_once` digest goes (the worker). Returns whether it was
+/// handed over; queued before the answer, so before the extension writes.
+pub type TrustSink = Arc<dyn Fn(TextDigest) -> bool + Send + Sync>;
 
 /// HMACs of the registered secrets, by id. Never printed (`Debug` shows the
 /// count only).
@@ -73,6 +77,7 @@ pub struct SharedNmh {
     state: Arc<Mutex<Option<NmhState>>>,
     version: &'static str,
     notify: Option<VerdictSink>,
+    trust: Option<TrustSink>,
 }
 
 impl SharedNmh {
@@ -82,7 +87,14 @@ impl SharedNmh {
             state: Arc::new(Mutex::new(None)),
             version,
             notify: None,
+            trust: None,
         }
+    }
+
+    /// Hands `trust_once` digests to `sink`.
+    pub fn with_trust(mut self, sink: TrustSink) -> Self {
+        self.trust = Some(sink);
+        self
     }
 
     /// Hands `verdict`s the extension left to the desktop to `sink`.
@@ -146,6 +158,16 @@ impl DesktopHandler for SharedNmh {
                     sink(v);
                 }
                 Response::Logged
+            }
+            Request::TrustOnce(d) => {
+                crate::diag!("nmh trust_once");
+                if self.trust.as_ref().is_some_and(|sink| sink(d)) {
+                    Response::Trusted
+                } else {
+                    Response::Error {
+                        err: ErrorCode::Internal,
+                    }
+                }
             }
             Request::MatchRegistered(h) => match self.matches(&h) {
                 Some(id) => Response::Match {
@@ -267,5 +289,27 @@ mod tests {
         let dbg = format!("{st:?}");
         assert!(dbg.contains("RegisteredHmacs(2)"));
         assert!(!dbg.contains(&format!("{:?}", s.entries()[0].hmac)));
+    }
+
+    #[test]
+    fn trust_once_reaches_the_worker_before_the_answer() {
+        use paste_warden_platform::nmh::text_digest;
+        use std::sync::mpsc::channel;
+
+        // No sink (never wired): an error, so the extension writes as before.
+        let h = SharedNmh::new("1");
+        let d = TextDigest(text_digest("x"));
+        assert!(matches!(
+            h.handle(Request::TrustOnce(d)),
+            Response::Error { .. }
+        ));
+
+        let (tx, rx) = channel();
+        let h = SharedNmh::new("1").with_trust(Arc::new(move |d| tx.send(d).is_ok()));
+        let r = h.handle(Request::TrustOnce(d));
+        assert_eq!(r, Response::Trusted);
+        assert!(r.is_valid_for(Op::TrustOnce));
+        // Already queued when the answer goes out.
+        assert_eq!(rx.try_recv().map(|d| d.0), Ok(text_digest("x")));
     }
 }

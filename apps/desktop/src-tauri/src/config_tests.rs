@@ -222,3 +222,36 @@ fn release_config_bundles_the_nmh_host() {
     let before = v["build"]["beforeBuildCommand"].as_str().unwrap();
     assert!(before.contains("build-nmh"), "{before}");
 }
+
+/// Every command the handler registers has a generated permission and is
+/// granted to some window; one left out fails silently in the page (the tray
+/// "register a secret" jump did, because `take_navigation` was missing).
+#[test]
+fn every_registered_command_is_permitted_somewhere() {
+    const BUILD: &str = include_str!("../build.rs");
+    const COMMANDS_RS: &str = include_str!("commands.rs");
+    let listed: Vec<&str> = BUILD
+        .split("const COMMANDS")
+        .nth(1)
+        .and_then(|s| s.split("];").next())
+        .unwrap()
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix('"')?.split('"').next())
+        .collect();
+    let registered: Vec<&str> = COMMANDS_RS
+        .split("generate_handler![")
+        .skip(1)
+        .flat_map(|s| s.split(']').next().unwrap().split(','))
+        .map(|c| c.trim())
+        .filter(|c| !c.is_empty() && !c.starts_with("//"))
+        .collect();
+    assert!(registered.len() > 20, "{registered:?}");
+    for cmd in registered {
+        assert!(listed.contains(&cmd), "{cmd} is not in build.rs COMMANDS");
+        let perm = format!("\"allow-{}\"", cmd.replace('_', "-"));
+        assert!(
+            CAPS.iter().any(|(_, cap)| cap.contains(&perm)),
+            "no window may call {cmd}"
+        );
+    }
+}

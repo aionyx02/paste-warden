@@ -248,6 +248,9 @@ export default defineBackground(() => {
                 url: msg.url,
                 locale: msg.locale,
                 original: msg.original,
+                extraReasons: Array.isArray(msg.extraReasons)
+                  ? msg.extraReasons.filter((r) => typeof r === 'string').slice(0, 8)
+                  : [],
               }
             : { type: 'show-warning', locale: msg.locale, kind: msg.kind, reasons: msg.reasons };
         return browser.tabs.sendMessage(tabId, out, { frameId: 0 }).then(
@@ -258,6 +261,11 @@ export default defineBackground(() => {
       case 'clipboard-write':
         if (typeof msg.text !== 'string') return undefined;
         return writeClipboard(msg.text);
+      case 'trust-once':
+        if (typeof msg.text !== 'string') return undefined;
+        // Same budget as records: a page cannot send this, but keep native hosts bounded.
+        if (!records.allow(sender.tab?.id ?? -1, Date.now())) return Promise.resolve(false);
+        return native.trustOnce(msg.text);
       case 'diag': {
         const tab = sender.tab?.id ?? -1;
         const now = Date.now();

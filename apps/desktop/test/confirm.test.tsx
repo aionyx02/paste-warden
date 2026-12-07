@@ -27,6 +27,16 @@ describe('paste confirmation', () => {
     expect(screen.getByText(/notepad\.exe/)).toBeInTheDocument();
   });
 
+  it('text cannot be selected, and no selection carries over to the next request', async () => {
+    await open();
+    expect(screen.getByRole('alertdialog')).toHaveClass('select-none');
+    const sel = window.getSelection();
+    sel?.selectAllChildren(document.body);
+    expect(sel?.isCollapsed).toBe(false);
+    await emit('paste-confirm', { ...REQUEST, targetName: 'other.exe' });
+    await waitFor(() => expect(window.getSelection()?.isCollapsed ?? true).toBe(true));
+  });
+
   it('focuses Cancel by default', async () => {
     const cancel = await open();
     expect(cancel).toHaveFocus();

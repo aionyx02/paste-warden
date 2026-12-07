@@ -60,6 +60,8 @@ function fromKeyboard(event: Event): boolean {
 export interface BlockedOptions extends OverlayOptions {
   /** The page that tried to write to the clipboard. */
   url: string;
+  /** Listed before the report's reasons: what the engine cannot see (a swapped selection). */
+  extraReasons?: string[];
 }
 
 const HOST_TAG = 'paste-warden-overlay';
@@ -331,7 +333,14 @@ export function showClipboardBlocked(report: Report, opts: BlockedOptions): Prom
   const allowHint = f.risky(allow, () => f.settle('allow-once'));
   f.arm(allow);
 
-  const reasons = report.command.reasons;
+  // Hidden characters too: a look-alike letter is the reason a user would doubt the text.
+  const reasons = [
+    ...new Set([
+      ...(opts.extraReasons ?? []),
+      ...report.command.reasons.map((r) => r.text),
+      ...report.hidden.reasons.map((r) => r.text),
+    ]),
+  ];
   dialog.append(
     header(
       f,
@@ -353,7 +362,7 @@ export function showClipboardBlocked(report: Report, opts: BlockedOptions): Prom
         el(doc, 'code', {}, displayUrl(opts.url)),
       ),
       reasons.length > 0 && el(doc, 'h3', {}, t('ui-overlay-reasons')),
-      reasons.length > 0 && el(doc, 'ul', {}, ...reasons.map((r) => el(doc, 'li', {}, r.text))),
+      reasons.length > 0 && el(doc, 'ul', {}, ...reasons.map((r) => el(doc, 'li', {}, r))),
       onionView(f, report),
     ),
     el(

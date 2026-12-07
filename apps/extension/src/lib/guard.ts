@@ -25,6 +25,8 @@ export interface BlockedEvent {
   locale: Locale;
   /** Kept in memory only for "allow once"; never stored or logged. */
   original: string;
+  /** Shown first: what the engine cannot know, such as the selection having been swapped. */
+  extraReasons: string[];
 }
 
 export interface WarnEvent {
@@ -258,7 +260,6 @@ export class Guard {
         severity: 'high',
         action: 'blocked',
       };
-      const linked = this.linked();
       this.diag('verdict', {
         via: req.via,
         level: report.command.level,
@@ -267,17 +268,21 @@ export class Guard {
         rule: verdict.kind,
         kinds: [],
         domain: this.env.win.location.hostname,
-        shown: linked ? 'desktop' : 'page',
+        shown: 'page',
       });
-      // Linked: the desktop gets it as a warning to show, not as a log line too.
-      this.env.record(this.recordOf('command', ''), linked ? undefined : verdict);
+      // Always shown here, linked or not: the dialog's "allow once" needs the original text,
+      // which only this page has (the clipboard now holds the notice). Handed to the desktop, the
+      // block could not be undone anywhere. Like the paste confirmation, it is interactive, so
+      // the desktop only logs it (phase-4.md §4.4).
+      this.env.record(this.recordOf('command', ''), verdict);
       const event: BlockedEvent = {
         report,
         url: this.env.win.location.href,
         locale,
         original: text,
+        extraReasons: this.pastejackReasons(s, req.via, now, text, t),
       };
-      this.later(() => this.present(linked, verdict, () => this.env.presentBlocked(event)));
+      this.later(() => this.env.presentBlocked(event));
     } else {
       const reasons: string[] = [];
       let kind: WarnEvent['kind'] = 'warning';
@@ -287,15 +292,10 @@ export class Guard {
           ...report.hidden.reasons.map((r) => r.text),
         );
       }
-      if (s.pastejack) {
-        const selection = this.selectionFor(req.via, now);
-        if (selection !== null) {
-          const pj = compare(selection, text);
-          if (pj.warn) {
-            kind = 'pastejack';
-            reasons.unshift(...pj.reasons.map((r: PastejackReason) => pastejackReasonText(t, r)));
-          }
-        }
+      const swapped = this.pastejackReasons(s, req.via, now, text, t);
+      if (swapped.length > 0) {
+        kind = 'pastejack';
+        reasons.unshift(...swapped);
       }
       if (warn && reasons.length > 0) {
         this.stats.warned++;
@@ -370,6 +370,21 @@ export class Guard {
    * clipboard-event writes use the selection at the copy; async writes only count within
    * 2 s of a copy with no click or key in between (legacy content.js).
    */
+  /** Why this write looks like pastejacking (the selection was swapped), or none. */
+  private pastejackReasons(
+    s: ExtSettings,
+    via: WriteRequest['via'],
+    now: number,
+    text: string,
+    t: Translate,
+  ): string[] {
+    if (!s.pastejack) return [];
+    const selection = this.selectionFor(via, now);
+    if (selection === null) return [];
+    const pj = compare(selection, text);
+    return pj.warn ? pj.reasons.map((r: PastejackReason) => pastejackReasonText(t, r)) : [];
+  }
+
   private selectionFor(via: WriteRequest['via'], now: number): string | null {
     // execCommand('copy') without a handler copies the selection itself: nothing to compare.
     if (!this.lastCopy || via === 'execCommand') return null;

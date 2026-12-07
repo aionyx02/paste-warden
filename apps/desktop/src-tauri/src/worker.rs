@@ -147,6 +147,10 @@ pub enum UiCommand {
     Shutdown(Reply<()>),
     /// The browser extension left this warning to the desktop (§4.4).
     BrowserVerdict(Verdict),
+    /// The user pressed "allow once" in the extension, which writes the text
+    /// right after this: let the text with this digest through once, within
+    /// `TRUST_ONCE_MS` (§4.4, `trust_once`).
+    TrustOnce([u8; 32]),
     /// "Check for new versions automatically" (docs/spec/update-check.md).
     SetUpdateCheck(bool, Reply<CmdResult<()>>),
     /// `pw-update` found a newer release.
@@ -334,6 +338,8 @@ pub struct Worker {
     stale: Option<(WindowId, u64)>,
     confirm: Option<Confirm>,
     masked_restore: Option<MaskedRestore>,
+    /// `trust_once` digest and until when it holds.
+    trust_once: Option<([u8; 32], u64)>,
 
     intercept_installed: bool,
     status: ProtectionStatus,
@@ -382,6 +388,7 @@ impl Worker {
             stale: None,
             confirm: None,
             masked_restore: None,
+            trust_once: None,
             intercept_installed,
             status: ProtectionStatus::default(),
         };
@@ -617,7 +624,33 @@ impl Worker {
         self.resolve_stale(now);
     }
 
+    /// Uses up a pending `trust_once` if this change is its text.
+    fn take_trust_once(&mut self, t: &ClipText, now: u64) -> bool {
+        let Some((digest, until)) = self.trust_once else {
+            return false;
+        };
+        if now > until {
+            self.trust_once = None;
+            return false;
+        }
+        let full = if t.truncated {
+            self.host.read_full()
+        } else {
+            None
+        };
+        let text = full.as_deref().map_or(t.text.as_str(), String::as_str);
+        if paste_warden_platform::nmh::text_digest(text) != digest {
+            return false;
+        }
+        self.trust_once = None;
+        true
+    }
+
     fn on_text(&mut self, t: ClipText, now: u64) {
+        if self.take_trust_once(&t, now) {
+            dg::event("trust_once", &[("result", "used")]);
+            self.guard.trust(&t.text);
+        }
         if !t.self_write
             && let Some(m) = &mut self.masked_restore
             && m.masked_seq != t.sequence
@@ -1652,6 +1685,13 @@ impl Worker {
                 let _ = r.send(self.save_settings(next));
             }
             UiCommand::UpdateFound { version } => self.update_found(version, now),
+            UiCommand::TrustOnce(digest) => {
+                self.trust_once = Some((
+                    digest,
+                    now.saturating_add(paste_warden_platform::nmh::TRUST_ONCE_MS),
+                ));
+                dg::event("trust_once", &[("result", "armed")]);
+            }
             UiCommand::BrowserVerdict(v) => {
                 dg::event(
                     "browser.verdict",

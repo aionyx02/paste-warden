@@ -18,15 +18,31 @@ export type ToBackground =
   /** "Check now" for updates (user-initiated). Extension pages only. `UpdateStatus`. */
   | { type: 'update-check' }
   | { type: 'desktop-notify'; verdict: VerdictInfo; host: string }
-  | { type: 'present-blocked'; report: Report; url: string; locale: Locale; original: string }
+  | {
+      type: 'present-blocked';
+      report: Report;
+      url: string;
+      locale: Locale;
+      original: string;
+      extraReasons: string[];
+    }
   | { type: 'present-warning'; locale: Locale; kind: 'warning' | 'pastejack'; reasons: string[] }
   | { type: 'clipboard-write'; text: string }
+  /** "Allow once": ask the linked desktop to let `text` through (sent before writing it). */
+  | { type: 'trust-once'; text: string }
   /** Diagnostics event (docs/spec/diagnostics.md): codes only; the background sanitizes again. */
   | { type: 'diag'; event: DiagEventName; fields: DiagFields };
 
 /** background / popup → content (top frame) */
 export type ToContent =
-  | { type: 'show-blocked'; report: Report; url: string; locale: Locale; original: string }
+  | {
+      type: 'show-blocked';
+      report: Report;
+      url: string;
+      locale: Locale;
+      original: string;
+      extraReasons: string[];
+    }
   | { type: 'show-warning'; locale: Locale; kind: 'warning' | 'pastejack'; reasons: string[] }
   | { type: 'status' };
 

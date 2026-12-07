@@ -405,6 +405,35 @@ pub fn open_settings<R: Runtime>(app: &AppHandle<R>, section: Option<Section>) {
     });
 }
 
+/// Top-left that centers `size` in `area` (x, y, width, height), all physical px.
+fn centered(area: (i32, i32, u32, u32), size: (u32, u32)) -> (i32, i32) {
+    let half = |space: u32, len: u32| i32::try_from(space.saturating_sub(len) / 2).unwrap_or(0);
+    (area.0 + half(area.2, size.0), area.1 + half(area.3, size.1))
+}
+
+/// Centers `w` on the monitor under the cursor (where the user is pasting),
+/// not the primary one; falls back to `center()`.
+fn place_on_cursor_monitor<R: Runtime>(app: &AppHandle<R>, w: &WebviewWindow<R>) {
+    let monitor = app
+        .cursor_position()
+        .ok()
+        .and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten());
+    let Some(m) = monitor else {
+        let _ = w.center();
+        return;
+    };
+    let wa = m.work_area();
+    let area = (wa.position.x, wa.position.y, wa.size.width, wa.size.height);
+    // Move onto that monitor first: its scale may differ, which changes our size.
+    let _ = w.set_position(tauri::PhysicalPosition::new(area.0, area.1));
+    let Ok(size) = w.outer_size() else {
+        let _ = w.center();
+        return;
+    };
+    let (x, y) = centered(area, (size.width, size.height));
+    let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
+}
+
 fn theme_of(id: &str) -> Option<Theme> {
     match id {
         "light" => Some(Theme::Light),
@@ -526,7 +555,7 @@ impl<R: Runtime> UiSink for TauriUi<R> {
         let _ = self.app.run_on_main_thread(move || {
             if let Some(w) = show_window(&app, WINDOW_CONFIRM) {
                 let _ = w.set_always_on_top(true);
-                let _ = w.center();
+                place_on_cursor_monitor(&app, &w);
             }
             let _ = app.emit_to(WINDOW_CONFIRM, EVENT_CONFIRM, payload);
         });
@@ -633,5 +662,14 @@ mod tests {
         let tip = tooltip(&loc, &s);
         assert_eq!(tip.lines().count(), 2);
         assert!(tip.chars().count() <= TRAY_TOOLTIP_MAX_CHARS);
+    }
+
+    #[test]
+    fn centered_works_on_any_monitor() {
+        // A secondary monitor left of the primary one.
+        assert_eq!(centered((-2560, 0, 2560, 1400), (460, 340)), (-1510, 530));
+        assert_eq!(centered((0, 0, 1920, 1040), (460, 340)), (730, 350));
+        // Larger than the area: pinned to its corner.
+        assert_eq!(centered((100, 50, 300, 200), (460, 340)), (100, 50));
     }
 }

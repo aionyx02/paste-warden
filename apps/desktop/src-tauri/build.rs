@@ -34,6 +34,11 @@ const COMMANDS: &[&str] = &[
     "get_update_status",
     "check_update_now",
     "open_link",
+    "get_notification_state",
+    "take_navigation",
+    "open_notification_settings",
+    "get_missed_notice",
+    "dismiss_missed_notice",
     // Registered only in debug builds (§4.8.4 item 6).
     "debug_drop_hook",
     "debug_restore_hook",

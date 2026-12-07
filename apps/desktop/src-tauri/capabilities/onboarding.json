@@ -13,6 +13,8 @@
     "allow-set-theme",
     "allow-complete-onboarding",
     "allow-open-accessibility-settings",
-    "allow-request-notification-permission"
+    "allow-request-notification-permission",
+    "allow-get-notification-state",
+    "allow-open-notification-settings"
   ]
 }

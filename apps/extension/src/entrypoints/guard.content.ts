@@ -8,7 +8,13 @@ import type { DiagEventName, DiagFields } from '../lib/diagnostics';
 import { loadEngine } from '../lib/engine';
 import { type BlockedEvent, type EngineApi, Guard, type WarnEvent } from '../lib/guard';
 import type { TabStatus, ToBackground, ToContent } from '../lib/messages';
-import { INITIAL_RECORD, NATIVE_KEY, type NativeRecord, normalizeRecord } from '../lib/native';
+import {
+  INITIAL_RECORD,
+  NATIVE_KEY,
+  type NativeRecord,
+  normalizeRecord,
+  TRUST_ONCE_WAIT_MS,
+} from '../lib/native';
 import {
   DEFAULT_SETTINGS,
   type ExtSettings,
@@ -60,9 +66,17 @@ export default defineContentScript({
     };
 
     const showBlocked = (e: BlockedEvent) => {
-      void showClipboardBlocked(e.report, { url: e.url, locale: e.locale }).then((choice) => {
+      void showClipboardBlocked(e.report, {
+        url: e.url,
+        locale: e.locale,
+        extraReasons: e.extraReasons,
+      }).then((choice) => {
         diag('dialog', { kind: 'blocked', choice });
-        if (choice === 'allow-once') void writeClipboard(e.original);
+        if (choice !== 'allow-once') return;
+        // Linked desktop (§4.4): it must not clear the text again. Bounded wait, then write anyway.
+        const trusted = send({ type: 'trust-once', text: e.original }).catch(() => false);
+        const timeout = new Promise((r) => setTimeout(r, TRUST_ONCE_WAIT_MS));
+        void Promise.race([trusted, timeout]).then(() => writeClipboard(e.original));
       });
     };
     const showWarning = (e: WarnEvent) => {
