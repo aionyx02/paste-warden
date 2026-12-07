@@ -345,3 +345,31 @@ describe('trust_once (phase-4.md §4.4 "allow once")', () => {
     expect(await h.link.trustOnce(cmd)).toBe(false);
   });
 });
+
+describe('NativeLink.probe while one is in flight', () => {
+  it('a forced probe runs again with the setting as it is now (options page lag)', async () => {
+    const h = harness();
+    let second: Promise<NativeRecord> | null = null;
+    h.host.reply = async () => {
+      // The user turns linking off while the first probe waits for the host.
+      if (!second) {
+        h.perm.enabled = false;
+        second = h.link.probe(true);
+      }
+      return { v: 1, ok: true, desktop: 'running' };
+    };
+    const first = h.link.probe(true);
+    expect((await first).state).toBe('running');
+    expect(second).not.toBeNull();
+    expect((await (second as unknown as Promise<NativeRecord>)).state).toBe('off');
+  });
+
+  it('an unforced probe still shares the one in flight', async () => {
+    const h = harness();
+    h.host.reply = async () => ({ v: 1, ok: true, desktop: 'running' });
+    const a = h.link.probe(true);
+    const b = h.link.probe();
+    await Promise.all([a, b]);
+    expect(h.sent.filter((m) => m.op === 'hello')).toHaveLength(1);
+  });
+});

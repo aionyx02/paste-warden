@@ -191,12 +191,17 @@ export class NativeLink {
 
   /** Probes if one is due (or `force`). Never throws. */
   probe(force = false): Promise<NativeRecord> {
-    if (!this.inflight) {
-      this.inflight = this.doProbe(force).finally(() => {
-        this.inflight = null;
+    if (this.inflight && !force) return this.inflight;
+    // Forced (the user just changed the setting or pressed "check"): the one in flight may have
+    // read the setting before the change, so run again after it rather than share its answer.
+    const before = this.inflight;
+    const run: Promise<NativeRecord> = (before ? before.catch(() => null) : Promise.resolve(null))
+      .then(() => this.doProbe(force))
+      .finally(() => {
+        if (this.inflight === run) this.inflight = null;
       });
-    }
-    return this.inflight;
+    this.inflight = run;
+    return run;
   }
 
   private async doProbe(force: boolean): Promise<NativeRecord> {

@@ -10,7 +10,7 @@ import {
   platformOf,
 } from '../../lib/diagnostics';
 import type { ToBackground } from '../../lib/messages';
-import { type DesktopState, INITIAL_RECORD, normalizeRecord } from '../../lib/native';
+import { type DesktopState, INITIAL_RECORD, NATIVE_KEY, normalizeRecord } from '../../lib/native';
 import {
   type ExtSettings,
   effectivePacks,
@@ -212,6 +212,16 @@ function DesktopLink() {
       live = false;
     };
   }, [on]);
+  // The stored record is the truth: the probe above can start before the new switch value is
+  // saved and answer for the old one, so follow what the background stores last.
+  useEffect(() => {
+    const onChange = (changes: Record<string, { newValue?: unknown }>, area: string) => {
+      const c = area === 'local' ? changes[NATIVE_KEY] : undefined;
+      if (c) setState(normalizeRecord(c.newValue).state);
+    };
+    browser.storage.onChanged.addListener(onChange);
+    return () => browser.storage.onChanged.removeListener(onChange);
+  }, []);
   const check = async () => {
     setBusy(true);
     try {
