@@ -1,6 +1,6 @@
 {
   "name": "@paste-warden/userscript",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "description": "PasteWarden userscript (Violentmonkey / Tampermonkey / iOS Userscripts), built with vite-plugin-monkey.",
   "type": "module",
