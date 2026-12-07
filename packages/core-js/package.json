@@ -1,6 +1,6 @@
 {
   "name": "@paste-warden/core",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "PasteWarden detection engine (WASM, with a wasm2js fallback) for browsers, extensions, userscripts and Node.",
   "license": "MIT",
   "type": "module",
