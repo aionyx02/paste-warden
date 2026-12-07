@@ -375,29 +375,21 @@ describe('linked to the desktop app (phase-4.md §4.4)', () => {
     expect(h.verdicts[0]?.action).toBe('blocked');
   });
 
-  it('a blocked write is still blocked, but the desktop shows it instead of the page', async () => {
+  // A block is interactive ("allow once" needs the original text, which only this page has):
+  // like the paste confirmation it is never handed over, or nothing could restore it.
+  it('a blocked write shows in the page, with "allow once", and is only logged on the desktop', async () => {
     const h = harness({ locale: 'en' });
     h.link = { pasteGuard: false };
     expect(h.guard.onWrite({ via: 'writeText', text: clickfix() }).v).toBe('block');
     await flush();
-    expect(h.blocked).toHaveLength(0);
-    expect(h.notified).toEqual([expect.objectContaining({ action: 'blocked', severity: 'high' })]);
-    // Not also sent as a log-only verdict.
-    expect(h.verdicts).toEqual([undefined]);
+    expect(h.blocked).toHaveLength(1);
+    expect(h.blocked[0]?.original).toBe(clickfix());
+    expect(h.notified).toHaveLength(0);
+    expect(h.verdicts[0]).toEqual(expect.objectContaining({ action: 'blocked', severity: 'high' }));
     expect(h.records).toHaveLength(1);
   });
 
-  it('falls back to the page when the desktop cannot take it', async () => {
-    const h = harness({ locale: 'en' });
-    h.link = { pasteGuard: false };
-    h.desktopTakes = false;
-    h.guard.onWrite({ via: 'writeText', text: clickfix() });
-    await flush();
-    expect(h.notified).toHaveLength(1);
-    expect(h.blocked).toHaveLength(1);
-  });
-
-  it("the user's own copy of a command: same hand-over", async () => {
+  it('the user\'s own copy of a command: same, the page keeps "allow once"', async () => {
     const h = harness({ locale: 'en' });
     h.link = { pasteGuard: false };
     const sel = window.getSelection();
@@ -415,8 +407,9 @@ describe('linked to the desktop app (phase-4.md §4.4)', () => {
     h.guard.onUserCopy(ev as unknown as ClipboardEvent);
     div.remove();
     await flush();
-    expect(h.blocked).toHaveLength(0);
-    expect(h.notified.map((v) => v.action)).toEqual(['blocked']);
+    expect(h.blocked).toHaveLength(1);
+    expect(h.blocked[0]?.original).toBe(clickfix());
+    expect(h.notified).toHaveLength(0);
   });
 
   it('a suspicious write: the desktop sees the text itself, so no warning from here', async () => {

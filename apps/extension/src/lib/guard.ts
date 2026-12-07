@@ -258,7 +258,6 @@ export class Guard {
         severity: 'high',
         action: 'blocked',
       };
-      const linked = this.linked();
       this.diag('verdict', {
         via: req.via,
         level: report.command.level,
@@ -267,17 +266,20 @@ export class Guard {
         rule: verdict.kind,
         kinds: [],
         domain: this.env.win.location.hostname,
-        shown: linked ? 'desktop' : 'page',
+        shown: 'page',
       });
-      // Linked: the desktop gets it as a warning to show, not as a log line too.
-      this.env.record(this.recordOf('command', ''), linked ? undefined : verdict);
+      // Always shown here, linked or not: the dialog's "allow once" needs the original text,
+      // which only this page has (the clipboard now holds the notice). Handed to the desktop, the
+      // block could not be undone anywhere. Like the paste confirmation, it is interactive, so
+      // the desktop only logs it (phase-4.md §4.4).
+      this.env.record(this.recordOf('command', ''), verdict);
       const event: BlockedEvent = {
         report,
         url: this.env.win.location.href,
         locale,
         original: text,
       };
-      this.later(() => this.present(linked, verdict, () => this.env.presentBlocked(event)));
+      this.later(() => this.env.presentBlocked(event));
     } else {
       const reasons: string[] = [];
       let kind: WarnEvent['kind'] = 'warning';
