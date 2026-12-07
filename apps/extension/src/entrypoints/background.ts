@@ -248,6 +248,9 @@ export default defineBackground(() => {
                 url: msg.url,
                 locale: msg.locale,
                 original: msg.original,
+                extraReasons: Array.isArray(msg.extraReasons)
+                  ? msg.extraReasons.filter((r) => typeof r === 'string').slice(0, 8)
+                  : [],
               }
             : { type: 'show-warning', locale: msg.locale, kind: msg.kind, reasons: msg.reasons };
         return browser.tabs.sendMessage(tabId, out, { frameId: 0 }).then(

@@ -66,7 +66,11 @@ export default defineContentScript({
     };
 
     const showBlocked = (e: BlockedEvent) => {
-      void showClipboardBlocked(e.report, { url: e.url, locale: e.locale }).then((choice) => {
+      void showClipboardBlocked(e.report, {
+        url: e.url,
+        locale: e.locale,
+        extraReasons: e.extraReasons,
+      }).then((choice) => {
         diag('dialog', { kind: 'blocked', choice });
         if (choice !== 'allow-once') return;
         // Linked desktop (§4.4): it must not clear the text again. Bounded wait, then write anyway.

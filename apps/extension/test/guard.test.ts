@@ -315,6 +315,14 @@ describe('pastejacking', () => {
     expect(r.v === 'block' || h.warned[0]?.kind === 'pastejack').toBe(true);
   });
 
+  it('a blocked swap says the selection was replaced', () => {
+    const h = harness({ locale: 'en' });
+    h.guard.copied('git status');
+    expect(h.guard.onWrite({ via: 'setData', text: pipeShell() }).v).toBe('block');
+    expect(h.blocked).toHaveLength(1);
+    expect(h.blocked[0]?.extraReasons.length).toBeGreaterThan(0);
+  });
+
   it('warns about added invisible characters', () => {
     const h = harness({ locale: 'en' });
     h.guard.copied('rm -i file');

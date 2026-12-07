@@ -78,6 +78,26 @@ describe('showClipboardBlocked', () => {
     expect(document.querySelector('paste-warden-overlay')).toBeNull();
   });
 
+  it('lists hidden-character reasons and extra reasons too, not only the command ones', () => {
+    const report = {
+      ...en.clickfix,
+      hidden: {
+        ...en.clickfix.hidden,
+        reasons: [{ id: 'hidden.homoglyph', text: 'Look-alike letters' }],
+      },
+    };
+    void showClipboardBlocked(report, {
+      ...test,
+      locale: 'en',
+      url: 'https://example.invalid/',
+      extraReasons: ['What you copied was swapped'],
+    });
+    const items = [...(shadow?.querySelectorAll('li') ?? [])].map((li) => li.textContent);
+    expect(items[0]).toBe('What you copied was swapped');
+    expect(items).toContain('Look-alike letters');
+    expect(items).toContain(en.clickfix.command.reasons[0]?.text);
+  });
+
   it('allow once resolves allow-once', async () => {
     const result = showClipboardBlocked(en.clickfix, {
       ...test,

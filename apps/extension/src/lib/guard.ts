@@ -25,6 +25,8 @@ export interface BlockedEvent {
   locale: Locale;
   /** Kept in memory only for "allow once"; never stored or logged. */
   original: string;
+  /** Shown first: what the engine cannot know, such as the selection having been swapped. */
+  extraReasons: string[];
 }
 
 export interface WarnEvent {
@@ -278,6 +280,7 @@ export class Guard {
         url: this.env.win.location.href,
         locale,
         original: text,
+        extraReasons: this.pastejackReasons(s, req.via, now, text, t),
       };
       this.later(() => this.env.presentBlocked(event));
     } else {
@@ -289,15 +292,10 @@ export class Guard {
           ...report.hidden.reasons.map((r) => r.text),
         );
       }
-      if (s.pastejack) {
-        const selection = this.selectionFor(req.via, now);
-        if (selection !== null) {
-          const pj = compare(selection, text);
-          if (pj.warn) {
-            kind = 'pastejack';
-            reasons.unshift(...pj.reasons.map((r: PastejackReason) => pastejackReasonText(t, r)));
-          }
-        }
+      const swapped = this.pastejackReasons(s, req.via, now, text, t);
+      if (swapped.length > 0) {
+        kind = 'pastejack';
+        reasons.unshift(...swapped);
       }
       if (warn && reasons.length > 0) {
         this.stats.warned++;
@@ -372,6 +370,21 @@ export class Guard {
    * clipboard-event writes use the selection at the copy; async writes only count within
    * 2 s of a copy with no click or key in between (legacy content.js).
    */
+  /** Why this write looks like pastejacking (the selection was swapped), or none. */
+  private pastejackReasons(
+    s: ExtSettings,
+    via: WriteRequest['via'],
+    now: number,
+    text: string,
+    t: Translate,
+  ): string[] {
+    if (!s.pastejack) return [];
+    const selection = this.selectionFor(via, now);
+    if (selection === null) return [];
+    const pj = compare(selection, text);
+    return pj.warn ? pj.reasons.map((r: PastejackReason) => pastejackReasonText(t, r)) : [];
+  }
+
   private selectionFor(via: WriteRequest['via'], now: number): string | null {
     // execCommand('copy') without a handler copies the selection itself: nothing to compare.
     if (!this.lastCopy || via === 'execCommand') return null;
