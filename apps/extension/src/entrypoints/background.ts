@@ -258,6 +258,11 @@ export default defineBackground(() => {
       case 'clipboard-write':
         if (typeof msg.text !== 'string') return undefined;
         return writeClipboard(msg.text);
+      case 'trust-once':
+        if (typeof msg.text !== 'string') return undefined;
+        // Same budget as records: a page cannot send this, but keep native hosts bounded.
+        if (!records.allow(sender.tab?.id ?? -1, Date.now())) return Promise.resolve(false);
+        return native.trustOnce(msg.text);
       case 'diag': {
         const tab = sender.tab?.id ?? -1;
         const now = Date.now();

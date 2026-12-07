@@ -1268,3 +1268,62 @@ fn waiting_registration_reports_its_own_failure() {
     assert_eq!(failed.message_id, "ui-desktop-error-save-failed");
     assert!(list(&mut r).unwrap().is_empty());
 }
+
+// ---------------------------------------------------------------------------
+// "Allow once" from the linked extension (phase-4.md §4.4, `trust_once`)
+
+fn trust(r: &mut Rig, text: &str) {
+    let d = paste_warden_platform::nmh::text_digest(text);
+    r.w.handle(WorkerMsg::Ui(UiCommand::TrustOnce(d)), r.now);
+}
+
+#[test]
+fn allow_once_from_the_extension_is_not_cleared_again() {
+    let mut r = rig();
+    trust(&mut r, &clickfix());
+    r.at(1_000);
+    let ev = r.host.copy(&clickfix());
+    r.ev(ev);
+    assert_eq!(r.host.st().cleared, 0, "the user allowed it in the page");
+    assert!(r.ui.r().notices.is_empty());
+    assert_eq!(r.ui.r().restore_available.last(), Some(&false));
+}
+
+#[test]
+fn allow_once_matches_crlf_written_by_the_browser() {
+    let mut r = rig();
+    let lf = format!("{}\n{}", clickfix(), clickfix());
+    trust(&mut r, &lf);
+    let ev = r.host.copy(&lf.replace('\n', "\r\n"));
+    r.ev(ev);
+    assert_eq!(r.host.st().cleared, 0);
+}
+
+#[test]
+fn allow_once_is_for_that_text_once_and_expires() {
+    // Another text: still cleared.
+    let mut r = rig();
+    trust(&mut r, &clickfix());
+    let ev = r.host.copy(&format!("{} ", clickfix()));
+    r.ev(ev);
+    assert_eq!(r.host.st().cleared, 1);
+
+    // Too late: cleared.
+    let mut r = rig();
+    trust(&mut r, &clickfix());
+    r.at(paste_warden_platform::nmh::TRUST_ONCE_MS + 1);
+    let ev = r.host.copy(&clickfix());
+    r.ev(ev);
+    assert_eq!(r.host.st().cleared, 1);
+
+    // Used once; copied again after something else: cleared.
+    let mut r = rig();
+    trust(&mut r, &clickfix());
+    let ev = r.host.copy(&clickfix());
+    r.ev(ev);
+    let ev = r.host.copy("hello");
+    r.ev(ev);
+    let ev = r.host.copy(&clickfix());
+    r.ev(ev);
+    assert_eq!(r.host.st().cleared, 1);
+}

@@ -135,6 +135,14 @@ impl ClipboardGuardState {
         }
     }
 
+    /// Trusts `text` (the analyzed, possibly truncated text of the next
+    /// clipboard change) like restored content: the user confirmed it
+    /// elsewhere ("allow once" in the browser extension), so it is not
+    /// quarantined again while the clipboard holds exactly this text.
+    pub fn trust(&mut self, text: &str) {
+        self.trusted = Some(Zeroizing::new(text.to_owned()));
+    }
+
     /// Starts a restore: returns the content to write back (`None` when nothing is
     /// quarantined) and trusts it **first** (the write's notification may arrive
     /// before the write completes).

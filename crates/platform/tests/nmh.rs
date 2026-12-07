@@ -37,6 +37,7 @@ impl DesktopHandler for Desk {
                 matched: false,
                 label_id: None,
             },
+            Request::TrustOnce(_) => Response::Trusted,
         }
     }
 }

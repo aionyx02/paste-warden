@@ -311,6 +311,7 @@ mod tests {
                     matched: true,
                     label_id: Some("reg-3".into()),
                 },
+                Request::TrustOnce(_) => Response::Trusted,
             })
         });
         let hmac = format!("{}=", "A".repeat(43));
