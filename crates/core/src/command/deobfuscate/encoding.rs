@@ -140,7 +140,7 @@ pub(super) fn encoded_command(s: &str) -> Option<(String, usize)> {
 
 /// `[Text.Encoding]::X.GetString([Convert]::FromBase64String('…'))` → literal;
 /// `echo <b64> | base64 -d` / `base64 -d <<< <b64>` → decoded text in place of
-/// the Base64; Python `b64decode('…')` → literal.
+/// the Base64; Python `b64decode('…')` → decoded text in its place.
 pub(super) fn base64(s: &str) -> Option<(String, usize)> {
     let lower = s.to_ascii_lowercase();
     let mut cur = s.to_owned();
@@ -170,7 +170,9 @@ pub(super) fn base64(s: &str) -> Option<(String, usize)> {
     }
     if lower.contains("b64decode")
         && let Some((t, n)) = decode_matches(py_base64().get(), &cur, |c| {
-            utf8_text(&base64_bytes(c.name("b")?.as_str())?).map(|t| quote(&t))
+            // In place, unquoted (like the shell form): PowerShell's `''`
+            // quoting would hide a nested `b64decode('…')` from the next layer.
+            utf8_text(&base64_bytes(c.name("b")?.as_str())?)
         })
     {
         cur = t;

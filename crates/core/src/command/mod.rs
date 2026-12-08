@@ -84,6 +84,7 @@ pub const MESSAGE_IDS: &[&str] = &[
     "cmd-reason-background",
     "cmd-reason-msiexec-quiet",
     "cmd-reason-obfuscated",
+    "cmd-reason-too-deep",
     "cmd-deob-invisible",
     "cmd-deob-dash",
     "cmd-deob-caret",
