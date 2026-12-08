@@ -38,7 +38,7 @@
 | T1 | 假驗證頁叫使用者貼上並執行指令（ClickFix / FileFix） | Elevation | 多層解混淆 + 訊號判定；高風險時清空剪貼簿；擴充功能在網頁寫入當下就擋；執行入口再警告 | 1、3、4 |
 | T2 | 網頁偷換使用者複製的內容（Pastejacking） | Tampering | 比對選取文字和寫入內容 | 3 |
 | T3 | 用看不見的字元藏指令或 prompt（零寬、TAG、BiDi、同形字） | Spoofing | 正規化 + 隱藏字元偵測 | 1 |
-| T4 | 混淆繞過偵測（`^`、反引號、字串拼接、編碼） | Evasion | 解混淆最多 5 層；紅隊 agent 持續找繞過，藍隊修補 | 1、5 |
+| T4 | 混淆繞過偵測（`^`、反引號、字串拼接、編碼） | Evasion | 解混淆最多 5 層，剝不完的直接攔截（`cmd-reason-too-deep`）；紅隊 agent 持續找繞過，藍隊修補 | 1、5 |
 | T5 | 剪貼簿惡意程式把錢包地址換掉（clipper） | Tampering | 時間 + 前後文比對 | 1、4 |
 | T6 | 使用者把機密貼到網頁或聊天軟體 | Info disclosure | 偵測 + 遮罩 + 貼上前確認 | 1、3、4 |
 | T7 | AI agent 被 prompt injection 騙去執行指令 | Elevation | PreToolUse hook 強制檢查（不靠模型自律） | 2 |

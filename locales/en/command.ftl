@@ -47,6 +47,7 @@ cmd-reason-reverse-shell = Hands control of the shell to a remote computer (reve
 cmd-reason-background = Keeps running in the background, detached and silenced
 cmd-reason-msiexec-quiet = Silently installs a remote package with msiexec
 cmd-reason-obfuscated = Hides what it runs behind obfuscation (string building or encoding)
+cmd-reason-too-deep = Wrapped in more than 5 layers of obfuscation, too deep to see what is underneath
 
 ## Deobfuscation steps (onion trace)
 # $count = how many places the step changed.

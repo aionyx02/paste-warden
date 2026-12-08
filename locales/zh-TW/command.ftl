@@ -46,6 +46,7 @@ cmd-reason-reverse-shell = 把 shell 的控制權交給遠端電腦（反向 she
 cmd-reason-background = 在背景脫離執行，而且不顯示任何輸出
 cmd-reason-msiexec-quiet = 用 msiexec 靜默安裝遠端套件
 cmd-reason-obfuscated = 用混淆手法（拼字串、編碼）藏住要執行的東西
+cmd-reason-too-deep = 包了超過 5 層混淆，剝不完，無法確認底下藏了什麼
 
 ## 解混淆步驟（洋蔥 trace）
 # $count = 這一步改了幾處。

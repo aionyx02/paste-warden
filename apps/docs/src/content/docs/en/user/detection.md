@@ -38,7 +38,7 @@ Strong scam signals include:
 | A long run of spaces before a comment | Pushes the real command out of the input box so you only see the tail |
 | Program names assembled through obfuscation | Legitimate commands have no reason to hide |
 
-Attack commands hide behind `^`, quotes, backticks, string concatenation, full-width letters, Base64 and so on. PasteWarden peels these layers off one by one (up to 5) and judges the result; the extension's onion view shows you each layer. Peeling is text analysis only: nothing is ever executed.
+Attack commands hide behind `^`, quotes, backticks, string concatenation, full-width letters, Base64 and so on. PasteWarden peels these layers off one by one (up to 5) and judges the result; anything wrapped deeper than that cannot be checked, so it is always blocked; the extension's onion view shows you each layer. Peeling is text analysis only: nothing is ever executed.
 
 ### Official install commands
 

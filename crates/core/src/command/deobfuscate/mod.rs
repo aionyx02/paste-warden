@@ -12,6 +12,13 @@
 //! Bounded: at most [`MAX_LAYERS`] layers, the text never grows beyond
 //! [`MAX_GROWTH`] × the input (and never beyond [`MAX_OUTPUT_CHARS`]); a step that
 //! would exceed the cap is dropped and peeling stops.
+//!
+//! When a cap stops the peeling while an obfuscation layer is still left
+//! (layer [`MAX_LAYERS`] + 1 would still peel something, or an obfuscation step
+//! of layers 1..=[`MAX_LAYERS`] hit the size cap after obfuscation was already
+//! peeled), the run is
+//! [`Deobfuscated::unfinished`]: what is underneath cannot be known, so the
+//! verdict treats it as a strong signal (`cmd-reason-too-deep`).
 
 mod cmd;
 mod encoding;
@@ -186,6 +193,13 @@ impl StepKind {
         self.is_built() || self == StepKind::FullWidth
     }
 
+    /// Obfuscation steps that peel a layer ([`Deobfuscated::unfinished`]):
+    /// [`StepKind::is_obfuscation`] except [`StepKind::NestedVariable`], which a
+    /// self-referencing `set PATH=%PATH%;…` repeats forever.
+    fn peels_layer(self) -> bool {
+        self.is_obfuscation() && self != StepKind::NestedVariable
+    }
+
     /// Every kind, in pipeline order.
     pub const ALL: [StepKind; 24] = [
         StepKind::Invisible,
@@ -239,6 +253,10 @@ pub struct Deobfuscated {
     /// A cap ([`MAX_GROWTH`], [`MAX_OUTPUT_CHARS`], [`MAX_STEPS`]) stopped
     /// peeling or recording early.
     pub capped: bool,
+    /// Peeling stopped with an obfuscation layer still left (see the module
+    /// docs): more than [`MAX_LAYERS`] layers, or an obfuscation step over the
+    /// size cap.
+    pub unfinished: bool,
 }
 
 /// Peels `text` (layers, steps and output; see the module docs).
@@ -252,6 +270,7 @@ pub fn deobfuscate(text: &str) -> Deobfuscated {
         layers: run.steps.iter().map(RawStep::to_public).collect(),
         output: run.output,
         capped: run.capped || head.len() < text.len(),
+        unfinished: run.unfinished,
     }
 }
 
@@ -302,6 +321,10 @@ pub(crate) struct Run {
     /// An obfuscation step ([`StepKind::is_obfuscation`]) changed the text.
     pub obfuscated: bool,
     pub capped: bool,
+    /// A [`StepKind::peels_layer`] step changed the text.
+    pub peeled: bool,
+    /// [`Deobfuscated::unfinished`].
+    pub unfinished: bool,
 }
 
 /// A transform: returns the new text and how many places changed, or `None`.
@@ -332,10 +355,17 @@ impl Peeler {
         }
         if next.len() > self.limit * 4 || next.chars().count() > self.limit {
             self.run.capped = true;
+            // Layer 0 only normalizes. An obfuscation step over the cap after
+            // obfuscation was already peeled (or past the last layer) leaves the
+            // payload unknown; a plain `for` loop that grows a batch file is not.
+            self.run.unfinished |= self.layer > 0
+                && kind.peels_layer()
+                && (self.run.peeled || usize::from(self.layer) > MAX_LAYERS);
             return false;
         }
         self.run.built |= kind.is_built();
         self.run.obfuscated |= kind.is_obfuscation();
+        self.run.peeled |= kind.peels_layer();
         if self.run.steps.len() < MAX_STEPS {
             self.run.steps.push(RawStep {
                 kind,
@@ -432,9 +462,31 @@ pub(crate) fn run(text: &str) -> Run {
         if s == before {
             break;
         }
+        if ok && layer == MAX_LAYERS && more_layers(&s, p.limit) {
+            p.run.unfinished = true;
+        }
     }
     p.run.output = s;
     p.run
+}
+
+/// Would one more layer (layer [`MAX_LAYERS`] + 1) of `text` still peel an
+/// obfuscation step? The probe's steps are thrown away; an obfuscation step
+/// over the size cap counts as yes (same rule as [`Peeler::apply`]).
+fn more_layers(text: &str, limit: usize) -> bool {
+    let mut p = Peeler {
+        run: Run::default(),
+        limit,
+        layer: u8::try_from(MAX_LAYERS + 1).unwrap_or(u8::MAX),
+    };
+    let mut s = text.to_owned();
+    for (kind, f) in LAYER {
+        if !p.apply(kind, &mut s, f) {
+            return p.run.unfinished;
+        }
+    }
+    p.normalize(&mut s, StepKind::NestedVariable);
+    p.run.peeled || p.run.unfinished
 }
 
 /// Collapses whitespace runs to one space.
@@ -646,6 +698,49 @@ mod tests {
         let d = deobfuscate(&big);
         assert!(d.output.chars().count() <= big.chars().count() * MAX_GROWTH);
         assert!(d.capped);
+        // Plain `%a%` expansion is normalization, not a layer left unpeeled.
+        assert!(!d.unfinished);
+    }
+
+    /// `n` nested `iex ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('…')))`.
+    fn nested_ps_base64(n: usize) -> String {
+        use base64::Engine as _;
+        let mut payload = "Write-Output hi".to_owned();
+        for _ in 0..n {
+            payload = format!(
+                "iex ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{}')))",
+                base64::engine::general_purpose::STANDARD.encode(payload)
+            );
+        }
+        payload
+    }
+
+    #[test]
+    fn more_layers_than_the_cap_are_unfinished() {
+        let five = deobfuscate(&nested_ps_base64(MAX_LAYERS));
+        assert!(five.output.contains("Write-Output hi"));
+        assert!(!five.unfinished);
+        for n in [MAX_LAYERS + 1, MAX_LAYERS + 3] {
+            let d = deobfuscate(&nested_ps_base64(n));
+            assert!(!d.output.contains("Write-Output hi"));
+            assert!(d.unfinished, "{n} layers");
+        }
+    }
+
+    #[test]
+    fn endless_or_growing_benign_text_is_not_unfinished() {
+        // A self-referencing variable changes every layer, forever.
+        let d = deobfuscate("set PATH=%PATH%;C:\\tools & set PATH=%PATH%;C:\\more & echo %PATH%");
+        assert!(!d.unfinished);
+        // A `for` loop may grow a batch line past the growth cap.
+        let d = deobfuscate(
+            "for %i in (a b c d e f g h) do copy %i.txt D:\\backup\\projects\\archive\\2026\\%i.txt",
+        );
+        assert!(!d.unfinished);
+        // Hundreds of concatenated literals are one layer, not hundreds.
+        let parts: Vec<String> = (0..300).map(|i| format!("'p{i}'")).collect();
+        let d = deobfuscate(&format!("$m = {}", parts.join("+")));
+        assert!(!d.unfinished);
     }
 
     #[test]

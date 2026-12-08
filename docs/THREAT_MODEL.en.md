@@ -38,7 +38,7 @@
 | T1 | A fake verification page tells the user to paste and run a command (ClickFix / FileFix) | Elevation | Multi-layer deobfuscation + signal-based verdicts; clear the clipboard when the risk is high; the extension blocks at the moment the page writes; another warning at the run entry | 1, 3, 4 |
 | T2 | A page swaps what the user copied (pastejacking) | Tampering | Compare the selected text with what is written | 3 |
 | T3 | Invisible characters hide a command or prompt (zero-width, TAG, BiDi, homoglyphs) | Spoofing | Normalization + hidden-character detection | 1 |
-| T4 | Obfuscation evades detection (`^`, backticks, string concatenation, encodings) | Evasion | Up to 5 layers of deobfuscation; a red-team agent keeps looking for bypasses and the blue team patches them | 1, 5 |
+| T4 | Obfuscation evades detection (`^`, backticks, string concatenation, encodings) | Evasion | Up to 5 layers of deobfuscation, and text that cannot be fully peeled is blocked (`cmd-reason-too-deep`); a red-team agent keeps looking for bypasses and the blue team patches them | 1, 5 |
 | T5 | Clipboard malware swaps a wallet address (clipper) | Tampering | Timing + before/after comparison | 1, 4 |
 | T6 | The user pastes a secret into a web page or chat app | Info disclosure | Detection + masking + confirm before paste | 1, 3, 4 |
 | T7 | An AI agent is tricked by prompt injection into running a command | Elevation | A PreToolUse hook enforces the check (not left to the model's discretion) | 2 |

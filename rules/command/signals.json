@@ -36,6 +36,16 @@
       "id": "data-exec-007",
       "pattern": "[A-Za-z_][A-Za-z0-9_]*=(?:bash|sh|zsh|ksh|dash)\\b[^\\r\\n]{0,20}?(?:curl|wget)\\b[^\\r\\n]{0,160}?\\|\\s*\\$[A-Za-z_][A-Za-z0-9_]*",
       "reason": "cmd-reason-download-exec"
+    },
+    {
+      "id": "data-exec-008",
+      "pattern": "(?:\\b(?:iex|invoke-expression)\\b|\\[scriptblock\\]\\s*::\\s*create\\b)[^\\r\\n]*?frombase64string\\s*\\(|frombase64string\\s*\\([^\\r\\n]*?(?:\\b(?:iex|invoke-expression)\\b|\\[scriptblock\\]\\s*::\\s*create\\b)",
+      "reason": "cmd-reason-decode-shell"
+    },
+    {
+      "id": "data-exec-009",
+      "pattern": "\\b(?:exec|eval)\\s*\\([^\\r\\n]*?b64decode\\s*\\(",
+      "reason": "cmd-reason-decode-shell"
     }
   ],
   "scam": [
@@ -72,6 +82,16 @@
     {
       "id": "data-scam-007",
       "pattern": "[A-Za-z_][A-Za-z0-9_]*=(?:bash|sh|zsh|ksh|dash)\\b[^\\r\\n]{0,20}?(?:curl|wget)\\b[^\\r\\n]{0,160}?\\|\\s*\\$[A-Za-z_][A-Za-z0-9_]*",
+      "reason": "cmd-reason-encoded"
+    },
+    {
+      "id": "data-scam-008",
+      "pattern": "(?:\\b(?:iex|invoke-expression)\\b|\\[scriptblock\\]\\s*::\\s*create\\b)[^\\r\\n]*?frombase64string\\s*\\(|frombase64string\\s*\\([^\\r\\n]*?(?:\\b(?:iex|invoke-expression)\\b|\\[scriptblock\\]\\s*::\\s*create\\b)",
+      "reason": "cmd-reason-encoded"
+    },
+    {
+      "id": "data-scam-009",
+      "pattern": "\\b(?:exec|eval)\\s*\\([^\\r\\n]*?b64decode\\s*\\(",
       "reason": "cmd-reason-encoded"
     }
   ]
