@@ -12,11 +12,11 @@
     "deploy": "wrangler pages deploy public --project-name paste-warden-demo-target --branch main --force"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.9",
+    "@biomejs/biome": "^2.6.12",
     "@paste-warden/core": "workspace:*",
-    "@playwright/test": "^1.65.1",
-    "@types/node": "^26.6.11",
-    "typescript": "^7.0.2",
-    "wrangler": "^4.168.0"
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.177.0"
   }
 }
