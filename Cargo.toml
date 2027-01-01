@@ -44,7 +44,7 @@ toml = "1"
 unic-langid = "0.9"
 unicode-normalization = "0.1"
 wasm-bindgen = "0.2.130"
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
     "Win32_Security",
